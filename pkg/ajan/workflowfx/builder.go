@@ -48,7 +48,7 @@ func (b *Builder) Include(ids ...string) *Builder {
 	return b
 }
 
-// Vars sets workflow-level variables available as "vars" in Expr predicates.
+// Vars sets workflow-level variables available as "vars" in step expressions.
 func (b *Builder) Vars(vars map[string]any) *Builder {
 	b.variables = vars
 
@@ -58,7 +58,7 @@ func (b *Builder) Vars(vars map[string]any) *Builder {
 // Step appends a step. The optional opts map may include engine directives:
 //   - "continueOnError" (bool) — catch errors, mark step failed, continue
 //   - "timeout" (time.Duration or int seconds) — per-step timeout
-//   - "if" (string) — Expr predicate; step is skipped when it evaluates to false
+//   - "if" (string) — expression predicate; step is skipped when it evaluates to false
 //   - "loop" (*LoopConfig) — iterate step over a collection
 func (b *Builder) Step(name string, opts ...StepOpts) *Builder {
 	cfg := StepConfig{Name: name, Options: map[string]any{}}

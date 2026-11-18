@@ -39,10 +39,10 @@ func newWorkflowError(msg string, cause error) *WorkflowError {
 }
 
 // LoopConfig defines iteration parameters for a step.
-// The engine evaluates Over as an Expr expression, then runs the step once
+// The engine evaluates Over as a step expression, then runs the step once
 // per element, injecting the element as As and optionally the index as AsIndex.
 type LoopConfig struct {
-	Over    string // Expr expression evaluating to a slice
+	Over    string // step expression evaluating to a slice
 	As      string // variable name for the current element in step Options
 	AsIndex string // variable name for the current index (optional)
 }
@@ -56,7 +56,7 @@ type StepConfig struct {
 	Options         map[string]any
 	ContinueOnError bool
 	Timeout         time.Duration   // 0 means use RunOptions.DefaultTimeout
-	If              string          // Expr predicate; empty means always run
+	If              string          // step expression predicate; empty means always run
 	Loop            *LoopConfig     // if non-nil, iterate step over a collection
 	Bypass          bool            // if true, skip tool execution; output = prev step stats
 	InputSchema     json.RawMessage // JSON Schema to validate merged options before tool.Run; nil = no validation
@@ -68,7 +68,7 @@ type WorkflowDefinition struct {
 	On        []string
 	Steps     []StepConfig
 	Includes  []string       // IDs of workflows whose steps are prepended to this one
-	Variables map[string]any // available as "vars" in Expr step predicates
+	Variables map[string]any // available as "vars" in step expressions
 }
 
 // WorkflowIssue is a single problem found by a tool.
@@ -139,7 +139,7 @@ type RunOptions struct {
 	// DefaultTimeout is the fallback timeout for steps with no per-step timeout.
 	// Zero means use DefaultStepTimeout.
 	DefaultTimeout time.Duration
-	// Event is the triggering event name, available as "event" in Expr predicates.
+	// Event is the triggering event name, available as "event" in step expressions.
 	Event string
 	// OnStepStart is called before each step executes.
 	OnStepStart func(name string)

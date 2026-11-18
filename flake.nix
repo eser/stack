@@ -140,7 +140,7 @@
             ];
           };
 
-          vendorHash = "sha256-pqF89za9DlHNZ5xRmro/Tn1VLkOQytx6/N34kFHLZqw=";
+          vendorHash = "sha256-ZwngRFkiarype3J5wk0L/YdKaHblETxc/DaLHvzzdfs=";
 
           subPackages = [ "cmd/noskills" ];
 

@@ -97,7 +97,7 @@ func RunWorkflow(
 			continue
 		}
 
-		// Build the Expr environment for this step.
+		// Build the expression environment for this step.
 		// steps contains results of all previously completed steps (0-based).
 		// variables is the live mutable scope (updated by variable-set).
 		env := buildExprEnv(workflow, opts, prev, steps, variables)

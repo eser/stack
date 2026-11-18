@@ -5,11 +5,9 @@ package workflowfx
 import (
 	"fmt"
 	"reflect"
-
-	"github.com/expr-lang/expr"
 )
 
-// buildExprEnv constructs the map passed to every Expr evaluation.
+// buildExprEnv constructs the map passed to every step expression.
 // Keys: root, fix, event, changedFiles, vars, variables, steps, prev.
 // steps is a snapshot of completed step results (0-based).
 // variables is the live mutable scope; vars is an alias to the same map for backward compat.
@@ -44,7 +42,7 @@ func buildExprEnv(workflow *WorkflowDefinition, opts *RunOptions, prev *Workflow
 }
 
 // stepsToEnvSlice converts accumulated StepResults to a []map[string]any for
-// clean key-based access in Expr expressions: steps[0].stats["key"], steps[0].passed, etc.
+// clean key-based access in step expressions: steps[0].stats["key"], steps[0].passed, etc.
 func stepsToEnvSlice(steps []StepResult) []map[string]any {
 	result := make([]map[string]any, len(steps))
 
@@ -66,14 +64,14 @@ func stepsToEnvSlice(steps []StepResult) []map[string]any {
 	return result
 }
 
-// evalExprAny compiles and runs an Expr expression, returning the raw result.
-func evalExprAny(expression string, env map[string]any) (any, error) {
-	program, err := expr.Compile(expression)
+// runExpression parses and evaluates a step expression (expression.go).
+func runExpression(expression string, env map[string]any) (any, error) {
+	node, err := parseExpression(expression)
 	if err != nil {
 		return nil, fmt.Errorf("compile: %w", err)
 	}
 
-	out, err := expr.Run(program, env)
+	out, err := evaluateExpression(node, env)
 	if err != nil {
 		return nil, fmt.Errorf("eval: %w", err)
 	}
@@ -81,16 +79,21 @@ func evalExprAny(expression string, env map[string]any) (any, error) {
 	return out, nil
 }
 
-// evalBoolExpr compiles and runs an Expr expression, returning a bool result.
-func evalBoolExpr(expression string, env map[string]any) (bool, error) {
-	program, err := expr.Compile(expression)
+// evalExprAny parses and runs a step expression, returning the raw result.
+func evalExprAny(expression string, env map[string]any) (any, error) {
+	out, err := runExpression(expression, env)
 	if err != nil {
-		return false, fmt.Errorf("compile: %w", err)
+		return nil, err
 	}
 
-	out, err := expr.Run(program, env)
+	return out, nil
+}
+
+// evalBoolExpr parses and runs a step expression, returning a bool result.
+func evalBoolExpr(expression string, env map[string]any) (bool, error) {
+	out, err := runExpression(expression, env)
 	if err != nil {
-		return false, fmt.Errorf("eval: %w", err)
+		return false, err
 	}
 
 	b, ok := out.(bool)
@@ -101,17 +104,12 @@ func evalBoolExpr(expression string, env map[string]any) (bool, error) {
 	return b, nil
 }
 
-// evalSliceExpr compiles and runs an Expr expression, returning a []any result.
+// evalSliceExpr parses and runs a step expression, returning a []any result.
 // Handles both []any and any concrete slice type via reflection.
 func evalSliceExpr(expression string, env map[string]any) ([]any, error) {
-	program, err := expr.Compile(expression)
+	out, err := runExpression(expression, env)
 	if err != nil {
-		return nil, fmt.Errorf("compile: %w", err)
-	}
-
-	out, err := expr.Run(program, env)
-	if err != nil {
-		return nil, fmt.Errorf("eval: %w", err)
+		return nil, err
 	}
 
 	if out == nil {

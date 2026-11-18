@@ -8,6 +8,17 @@ and this project adheres to
 
 ## Unreleased
 
+### Migration
+
+- Workflow step expressions (`if`, `loop.over` and `${{ }}`) run on a smaller
+  evaluator instead of the Expr library, which kept about 2.5 MB of unused
+  methods in the native library. It takes literals, member and index access,
+  `len`, arithmetic, comparisons, `in`, `contains`, `startsWith`, `endsWith`,
+  the logic operators, `??` and `?:` (the table in the `@eserstack/workflows`
+  README). Expr's other built-in functions, closures, method calls, ranges,
+  slicing, `matches` and string indexing now fail with an error; compute such
+  a value in an earlier step and read it from `steps` or `variables`.
+
 ## 5.1.0 - 2026-11-17
 
 ### Added

@@ -220,7 +220,7 @@
         },
         "if": {
           "type": "string",
-          "description": "An Expr predicate; the step runs only when it is true."
+          "description": "An expression (the subset of Expr in the @eserstack/workflows README); the step runs only when it is true."
         },
         "bypass": {
           "type": "boolean",
@@ -233,7 +233,7 @@
             "over": {
               "type": "string",
               "minLength": 1,
-              "description": "An Expr expression that gives the collection."
+              "description": "An expression that gives the collection."
             },
             "as": {
               "type": "string",

@@ -231,6 +231,40 @@ A step that runs past its `timeout` fails with "Step 'validate-json' ran past
 its 120s timeout". The engine then aborts the signal it gave the tool and waits
 up to five seconds for the tool to stop before the workflow goes on.
 
+On the Go engine a step can also run only when an expression is true, run once
+per element of a collection, and take option values from expressions:
+
+```yaml
+- shell:
+    if: event == "prepush" && len(changedFiles) > 0
+    command: "echo ${{ vars.message }}"
+- my-tool:
+    loop:
+      over: vars.packages # one run per element
+      as: package # the element, as the option "package"
+      asIndex: index # its position, as the option "index"
+```
+
+A whole option value of `${{ expr }}` keeps the value's type, an embedded one is
+turned into text, and `\${{` stays literal. Expressions read `root`, `fix`,
+`event`, `changedFiles`, `variables` (also `vars`), `steps` (the earlier
+steps' `name`, `passed`, `issues`, `stats` and `durationMs`) and `prev` (the
+previous step's result, with Go field names such as `prev.Passed`).
+
+The expression language is a subset of [Expr](https://expr-lang.org):
+
+| Kind       | Syntax                                                                  |
+| ---------- | ----------------------------------------------------------------------- |
+| Literals   | `42`, `2.5`, `"text"`, `'text'`, `true`, `nil`, `[1, 2]`, `{a: 1}`      |
+| Access     | `vars.name`, `vars["name"]`, `steps[0]`, `list[-1]`, `prev?.Passed`     |
+| Functions  | `len(x)` for strings, lists and maps                                    |
+| Arithmetic | `+ - * / %` (`/` gives a float), `+` joins strings                      |
+| Comparison | `== != < > <= >=`, `in`, `not in`, `contains`, `startsWith`, `endsWith` |
+| Logic      | `&&` `\|\|` `!` (or `and` `or` `not`), `a ?? b`, `a ? b : c`            |
+
+A name the environment lacks is `nil`. Reading a field of `nil` fails unless
+it uses `?.`, and `&&`, `||`, `!` and `?:` need booleans.
+
 ## 🔗 Workflow Composition
 
 Reuse steps across workflows with `includes`:
@@ -266,6 +300,16 @@ composing and running workflows. File loading is a separate entry point.
 values (from `@eserstack/functions`). Use `functions.task.runTask()` to execute
 one and get a `Result`, then check it with `primitives.results.isOk()` or
 `primitives.results.isFail()`.
+
+## Upgrading from 5.1.0
+
+Step expressions (`if`, `loop.over` and `${{ }}`) run on a smaller evaluator
+instead of the Expr library, with the syntax listed under Step Options. Expr's
+built-in functions other than `len` (such as `upper`, `filter` or `map`),
+closures, method calls, ranges, slicing, `matches` and string indexing are
+refused with an error; rewrite such an expression with the supported operators
+or compute the value in an earlier step and read it from `steps` or
+`variables`.
 
 ## Upgrading from 5.0.0
 

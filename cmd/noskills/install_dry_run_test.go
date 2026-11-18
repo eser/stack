@@ -575,12 +575,23 @@ func testHomebrewFormula(t *testing.T, brew, name string, host codebasefx.Releas
 	}
 
 	tap := "eser-dry-run/t" + hex.EncodeToString(suffix[:])
+	// HOMEBREW_NO_AUTOREMOVE: without it the cleanup's brew uninstall also
+	// removes every formula of the machine that was installed as a dependency
+	// and that nothing needs any more.
+	brewEnv := append(os.Environ(), "HOMEBREW_NO_AUTO_UPDATE=1", "HOMEBREW_NO_INSTALL_CLEANUP=1",
+		"HOMEBREW_NO_AUTOREMOVE=1", "HOMEBREW_NO_ANALYTICS=1", "HOMEBREW_NO_ENV_HINTS=1")
+	brewCleanup := func(args ...string) {
+		t.Cleanup(func() {
+			cmd := exec.Command(brew, args...) //nolint:gosec,noctx // cleanup of the test's own tap
+			cmd.Env = brewEnv
+			_ = cmd.Run()
+		})
+	}
 	brewRun := func(args ...string) string {
 		t.Helper()
 
 		cmd := exec.CommandContext(t.Context(), brew, args...) //nolint:gosec // G204: brew from PATH with the test's own tap
-		cmd.Env = append(os.Environ(), "HOMEBREW_NO_AUTO_UPDATE=1", "HOMEBREW_NO_INSTALL_CLEANUP=1",
-			"HOMEBREW_NO_ANALYTICS=1", "HOMEBREW_NO_ENV_HINTS=1")
+		cmd.Env = brewEnv
 
 		out, err := cmd.CombinedOutput()
 		if err != nil {
@@ -591,7 +602,7 @@ func testHomebrewFormula(t *testing.T, brew, name string, host codebasefx.Releas
 	}
 
 	brewRun("tap-new", "--no-git", tap)
-	t.Cleanup(func() { _ = exec.Command(brew, "untap", "--force", tap).Run() }) //nolint:gosec,noctx // cleanup
+	brewCleanup("untap", "--force", tap)
 
 	tapDir := brewRun("--repository", tap)
 	if err := os.MkdirAll(filepath.Join(tapDir, "Formula"), 0o750); err != nil {
@@ -603,7 +614,7 @@ func testHomebrewFormula(t *testing.T, brew, name string, host codebasefx.Releas
 	}
 
 	brewRun("install", "--formula", tap+"/"+name)
-	t.Cleanup(func() { _ = exec.Command(brew, "uninstall", "--formula", tap+"/"+name).Run() }) //nolint:gosec,noctx // cleanup
+	brewCleanup("uninstall", "--formula", tap+"/"+name)
 
 	brewRun("test", tap+"/"+name)
 

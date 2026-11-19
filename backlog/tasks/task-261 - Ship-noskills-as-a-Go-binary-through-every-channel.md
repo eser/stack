@@ -1,10 +1,10 @@
 ---
 id: TASK-261
 title: Ship noskills as a Go binary through every channel
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-10-15 20:38'
-updated_date: '2026-11-17 09:58'
+updated_date: '2026-11-18 09:04'
 labels:
   - go
   - distribution
@@ -32,7 +32,7 @@ Plan key: M4-T6. Effort: medium.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Dry runs of install.sh, install.ps1, Homebrew and Nix install a working noskills
+- [x] #1 Dry runs of install.sh, install.ps1, Homebrew and Nix install a working noskills
 - [x] #2 A preflight test self-updates from a v4.5.2-named noskills archive to the Go binary
 - [x] #3 `npx noskills --version` and `npx <packed eser> noskills --version` from the packed launchers run the Go binary
 <!-- AC:END -->
@@ -57,4 +57,11 @@ From TASK-257: cmd/noskills forwards non-ported commands to 'npx --yes noskills@
 - Node port on the cutover branch (after merging main): npm-launcher.test.ts runs under node:test (tests codemod), npm-launcher.ts lost its deno-lint pragma (node: imports need no oxlint pragma), and etc/scripts/preflight-noskills-launcher.ts uses node:fs, node:os and node:process and the run() of preflight-npm-consumer.ts instead of Deno.*. The preflight gets compile-current (the Go `eser dev compile --current-only`) back before npm-binaries-current, which stages from its archive. `pnpm cli ok` (all steps but validate-case-conflict, which counts the unmerged index entries of the merge) and `pnpm cli preflight` (12 steps) passed on Node 26.12.1.
 
 AC #3 (2026-11-17, TASK-254): the npm-launchers-install preflight runs npx noskills --version and eser noskills --version from the packed eser and noskills launchers; both run the Go noskills.
+
+2026-11-18, AC #1 closed:
+- install.ps1: the Windows Smoke Test of Integrity Pipeline run 44204369261 (main, eb784e71) passed TestInstallPs1InstallsTheGoBinaries/eser and /noskills and TestInstallPs1DecidesFromTheRelease.
+- install.sh: TestInstallShInstallsTheGoBinaries passes in go test ./....
+- Homebrew: ESER_HOMEBREW_DRY_RUN=1 TestHomebrewFormulaInstallsTheGoBinaries passed for eser and noskills on macOS arm64 with Homebrew 7.0.14. Its cleanup's brew uninstall autoremoved an unrelated orphaned formula (python@3.13) of the machine; the brew calls now set HOMEBREW_NO_AUTOREMOVE=1, and a rerun left the formula and tap lists unchanged.
+- Nix: in nixos/nix:2.28.3 (aarch64-linux), nix build .#eser with the v5.1.0 nix/hashes.json of main installs eser 5.1.0 (version --json), and nix build .#noskills builds 5.1.0 from source (runtime go) with the new vendorHash.
+- Found: the repository has no flake.lock, so every nix build resolves nixpkgs and flake-utils at HEAD through the GitHub API; unauthenticated, it hit the rate limit (403), and the build passed with a GitHub token in NIX_CONFIG.
 <!-- SECTION:NOTES:END -->

@@ -289,17 +289,18 @@ response has finished, and `request.signal` follows it. `onListen` in the option
 is called with the bound address, the chosen port when `port` is 0, before
 `serve` resolves.
 
-| Option               | Default     | Effect                                                                   |
-| -------------------- | ----------- | ------------------------------------------------------------------------ |
-| `hostname`           | `127.0.0.1` | The address to listen on                                                 |
-| `unixSocket`         | none        | A socket path to listen on, instead of `hostname` and `port`             |
-| `signal`             | none        | Stops the server when aborted                                            |
-| `shutdownTimeoutMs`  | `10000`     | How long a stopping server waits for in-flight requests; 0 does not wait |
-| `headersTimeoutMs`   | `60000`     | Time to receive the headers, then 408; 0 turns it off                    |
-| `requestTimeoutMs`   | `300000`    | Time to receive the whole request, then 408; 0 turns it off              |
-| `keepAliveTimeoutMs` | `5000`      | How long an idle connection stays open, plus 1 s; 0 keeps it open        |
-| `trustProxy`         | off         | The proxies whose forwarded headers count                                |
-| `onListen`           | none        | Called with the bound address before `serve` resolves                    |
+| Option                    | Default     | Effect                                                                     |
+| ------------------------- | ----------- | -------------------------------------------------------------------------- |
+| `hostname`                | `127.0.0.1` | The address to listen on                                                   |
+| `unixSocket`              | none        | A socket path to listen on, instead of `hostname` and `port`               |
+| `signal`                  | none        | Stops the server when aborted                                              |
+| `shutdownTimeoutMs`       | `10000`     | How long a stopping server waits for in-flight requests; 0 does not wait   |
+| `webSocketCloseTimeoutMs` | `5000`      | How long a closing WebSocket waits for the client's close; 0 does not wait |
+| `headersTimeoutMs`        | `60000`     | Time to receive the headers, then 408; 0 turns it off                      |
+| `requestTimeoutMs`        | `300000`    | Time to receive the whole request, then 408; 0 turns it off                |
+| `keepAliveTimeoutMs`      | `5000`      | How long an idle connection stays open, plus 1 s; 0 keeps it open          |
+| `trustProxy`              | off         | The proxies whose forwarded headers count                                  |
+| `onListen`                | none        | Called with the bound address before `serve` resolves                      |
 
 The three timeouts keep Node's defaults when you leave them out. The headers and
 request timeouts limit how long the client takes to send, never the handler. `headersTimeoutMs` cannot
@@ -307,7 +308,8 @@ be above `requestTimeoutMs`, and `serve` rejects a timeout that is not a whole
 number, 0 or more.
 
 **Stopping.** When `signal` aborts, the server stops listening, closes idle
-connections and sends each WebSocket a 1001 close frame. In-flight requests go on
+connections and sends each WebSocket a 1001 close frame, dropping one whose
+client does not answer within `webSocketCloseTimeoutMs`. In-flight requests go on
 to finish, and their responses carry `connection: close`. After
 `shutdownTimeoutMs` it closes every connection that is left, which aborts their
 `info.signal`. `finished` resolves once the last connection has closed. A stream

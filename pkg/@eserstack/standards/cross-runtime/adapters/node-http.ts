@@ -31,9 +31,9 @@ const MAX_MESSAGE_BYTES = 16 * 1024 * 1024;
 
 /**
  * How long a closing WebSocket waits for the client's close frame and its end
- * of the connection before it drops the connection.
+ * of the connection before it drops the connection, by default.
  */
-const CLOSE_TIMEOUT_MS = 5_000;
+const DEFAULT_WEBSOCKET_CLOSE_TIMEOUT_MS = 5_000;
 
 /** How long a stopping server waits for in-flight requests by default. */
 const DEFAULT_SHUTDOWN_TIMEOUT_MS = 10_000;
@@ -185,6 +185,8 @@ type UpgradeContext = {
   readonly socket: RawSocket;
   /** The open WebSockets of the server that received the request. */
   readonly connections: Set<Connection>;
+  /** The server's webSocketCloseTimeoutMs. */
+  readonly closeTimeoutMs: number;
   /** Set by upgradeWebSocket. */
   accepted: {
     readonly response: Response;
@@ -419,12 +421,14 @@ const writeResponse = async (
  * @param raw - The socket Node handed over with the upgrade request
  * @param url - The socket URL
  * @param key - The client's Sec-WebSocket-Key
+ * @param closeTimeoutMs - How long a close waits for the client before it drops the connection
  * @param onEnded - Called once the connection has ended
  */
 const createConnection = (
   raw: RawSocket,
   url: string,
   key: string,
+  closeTimeoutMs: number,
   onEnded: (connection: Connection) => void,
 ): Connection => {
   const reader = frames.createFrameReader(MAX_MESSAGE_BYTES);
@@ -447,7 +451,7 @@ const createConnection = (
     if (closeReceived !== null) {
       raw.end();
     }
-    closeTimer = setTimeout(() => raw.destroy(), CLOSE_TIMEOUT_MS);
+    closeTimer = setTimeout(() => raw.destroy(), closeTimeoutMs);
   };
 
   const { socket, events } = serverWebSocket.ServerWebSocket.create(url, {
@@ -600,6 +604,10 @@ export const createNodeHttp = (): RuntimeHttp => {
         "shutdownTimeoutMs",
         options.shutdownTimeoutMs ?? DEFAULT_SHUTDOWN_TIMEOUT_MS,
       );
+      const closeTimeoutMs = requireTimeout(
+        "webSocketCloseTimeoutMs",
+        options.webSocketCloseTimeoutMs ?? DEFAULT_WEBSOCKET_CLOSE_TIMEOUT_MS,
+      );
       const trustPolicy =
         options.trustProxy !== undefined
           ? trustProxy.parseTrustProxy(options.trustProxy)
@@ -746,6 +754,7 @@ export const createNodeHttp = (): RuntimeHttp => {
         const context: UpgradeContext = {
           socket: raw,
           connections,
+          closeTimeoutMs,
           accepted: null,
         };
         upgrades.set(request, context);
@@ -929,6 +938,7 @@ export const createNodeHttp = (): RuntimeHttp => {
       context.socket,
       serverWebSocket.toSocketUrl(request.url),
       key,
+      context.closeTimeoutMs,
       (ended) => context.connections.delete(ended),
     );
     // The fetch Response cannot carry status 101; the server recognizes this

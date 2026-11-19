@@ -1004,6 +1004,12 @@ export interface ServeOptions {
    */
   readonly shutdownTimeoutMs?: number;
   /**
+   * Milliseconds a closing WebSocket waits for the client's close frame and
+   * the end of its connection before it drops the connection. 0 drops it right
+   * after the server's close frame. Default: 5000.
+   */
+  readonly webSocketCloseTimeoutMs?: number;
+  /**
    * The proxies whose forwarded headers count: IP addresses, CIDRs such as
    * "10.0.0.0/8", and "unix:" for a peer on a unix socket. Off by default, and
    * only a request whose socket peer is listed has these headers read:

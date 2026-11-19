@@ -519,57 +519,83 @@ nodeTest.describe("Node adapter graceful drain", () => {
     },
   );
 
+  // A raw client that never answers the close frame, and that keeps its side
+  // open when the server ends its own, on a server whose two timeouts are
+  // given. Only one of them can then end the server.
+  const serveStubbornClient = async (timeouts: {
+    readonly shutdownTimeoutMs: number;
+    readonly webSocketCloseTimeoutMs: number;
+  }) => {
+    const http = nodeHttp.createNodeHttp();
+    const controller = new AbortController();
+    const opened = Promise.withResolvers<void>();
+
+    const server = await http.serve(
+      { port: 0, signal: controller.signal, ...timeouts },
+      (request) => {
+        const { socket, response } = http.upgradeWebSocket(request);
+        socket.addEventListener("open", () => opened.resolve());
+        return response;
+      },
+    );
+
+    const client = connectRaw({ ...tcpTarget(server), allowHalfOpen: true });
+    const serverEnded = new Promise<void>((resolve) => {
+      client.connection.once("end", () => resolve());
+    });
+
+    client.connection.write(handshakeRequest("/socket"));
+    await opened.promise;
+
+    return { server, controller, client, serverEnded };
+  };
+
   nodeTest.it(
-    "sends a WebSocket 1001 at once and drops it at the timeout if the client stays",
+    "sends a WebSocket 1001 at once and drops it at the shutdown timeout if the client stays",
     TEST_LIMITS,
     async () => {
-      const http = nodeHttp.createNodeHttp();
-      const controller = new AbortController();
-      const opened = Promise.withResolvers<void>();
-
-      const server = await http.serve(
-        { port: 0, signal: controller.signal, shutdownTimeoutMs: 20 },
-        (request) => {
-          const { socket, response } = http.upgradeWebSocket(request);
-          socket.addEventListener("open", () => opened.resolve());
-          return response;
-        },
-      );
-
-      // A raw client that never answers the close frame, and that keeps its
-      // side open when the server ends its own.
-      const client = connectRaw({ ...tcpTarget(server), allowHalfOpen: true });
-      const serverEnded = new Promise<void>((resolve) => {
-        client.connection.once("end", () => resolve());
-      });
+      const { server, controller, client, serverEnded } =
+        await serveStubbornClient({
+          shutdownTimeoutMs: 20,
+          webSocketCloseTimeoutMs: NEVER_MS,
+        });
 
       try {
-        client.connection.write(handshakeRequest("/socket"));
-        await opened.promise;
-
         controller.abort();
 
-        // Under the 5 s a closing socket otherwise waits for its client.
-        const closeWait = Promise.withResolvers<string>();
-        const timer = setTimeout(
-          () => closeWait.resolve("the close wait ran out"),
-          4_000,
-        );
-        const outcome = await Promise.race([
-          server.finished.then(() => "stopped"),
-          closeWait.promise,
-        ]);
-        clearTimeout(timer);
-
-        assert.assertEquals(outcome, "stopped");
+        // The close wait never runs out, so only the shutdown timeout can
+        // close the connection and end the server.
+        await server.finished;
 
         // The close frame with 1001 (going away) came first.
         await serverEnded;
         assert.assertEquals(client.bytes().slice(-4), [0x88, 0x02, 0x03, 0xe9]);
       } finally {
         client.connection.destroy();
+      }
+    },
+  );
+
+  nodeTest.it(
+    "drops a closing WebSocket at webSocketCloseTimeoutMs if the client stays",
+    TEST_LIMITS,
+    async () => {
+      const { server, controller, client, serverEnded } =
+        await serveStubbornClient({
+          shutdownTimeoutMs: NEVER_MS,
+          webSocketCloseTimeoutMs: 20,
+        });
+
+      try {
         controller.abort();
+
+        // The shutdown timeout never runs out, so only the close wait can
+        // drop the connection and end the server.
         await server.finished;
+        await serverEnded;
+        assert.assertEquals(client.bytes().slice(-4), [0x88, 0x02, 0x03, 0xe9]);
+      } finally {
+        client.connection.destroy();
       }
     },
   );
@@ -579,6 +605,7 @@ nodeTest.describe("Node adapter graceful drain", () => {
 
     for (const name of [
       "shutdownTimeoutMs",
+      "webSocketCloseTimeoutMs",
       "headersTimeoutMs",
       "requestTimeoutMs",
       "keepAliveTimeoutMs",

@@ -11,45 +11,50 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/eser/stack/pkg/ajan/functionsfx"
 )
 
+// The bubble's clock holds every task in its sleep until all running tasks are
+// blocked, so each batch fills the limit and the peak is exact.
 func TestAllParRunsAtMostTheLimitAtOnce(t *testing.T) {
 	t.Parallel()
 
-	var running, peak atomic.Int32
+	synctest.Test(t, func(t *testing.T) {
+		var running, peak atomic.Int32
 
-	task := func(context.Context) (int, error) {
-		now := running.Add(1)
+		task := func(context.Context) (int, error) {
+			now := running.Add(1)
 
-		for {
-			seen := peak.Load()
-			if now <= seen || peak.CompareAndSwap(seen, now) {
-				break
+			for {
+				seen := peak.Load()
+				if now <= seen || peak.CompareAndSwap(seen, now) {
+					break
+				}
 			}
+
+			time.Sleep(10 * time.Millisecond)
+			running.Add(-1)
+
+			return 1, nil
 		}
 
-		time.Sleep(10 * time.Millisecond)
-		running.Add(-1)
+		tasks := make([]functionsfx.Task[int], 20)
+		for i := range tasks {
+			tasks[i] = task
+		}
 
-		return 1, nil
-	}
+		values, err := functionsfx.AllPar(tasks, functionsfx.WithParallelism(3))(t.Context())
+		if err != nil || len(values) != 20 {
+			t.Fatalf("AllPar = (%d values, %v)", len(values), err)
+		}
 
-	tasks := make([]functionsfx.Task[int], 20)
-	for i := range tasks {
-		tasks[i] = task
-	}
-
-	values, err := functionsfx.AllPar(tasks, functionsfx.WithParallelism(3))(t.Context())
-	if err != nil || len(values) != 20 {
-		t.Fatalf("AllPar = (%d values, %v)", len(values), err)
-	}
-
-	if got := peak.Load(); got > 3 {
-		t.Errorf("%d tasks ran at once, want at most 3", got)
-	}
+		if got := peak.Load(); got != 3 {
+			t.Errorf("%d tasks ran at once, want the limit of 3", got)
+		}
+	})
 }
 
 func TestAllParCancelsTheOthersAtTheFirstFailure(t *testing.T) {
@@ -178,25 +183,28 @@ func TestWithTimeoutEndsATaskThatRunsTooLong(t *testing.T) {
 func TestWithTimeoutDoesNotWaitForATaskThatIgnoresItsContext(t *testing.T) {
 	t.Parallel()
 
-	release := make(chan struct{})
-	defer close(release)
+	synctest.Test(t, func(t *testing.T) {
+		release := make(chan struct{})
+		defer close(release)
 
-	stubborn := func(context.Context) (string, error) {
-		<-release
+		stubborn := func(context.Context) (string, error) {
+			<-release
 
-		return "late", nil
-	}
+			return "late", nil
+		}
 
-	start := time.Now()
-	_, err := functionsfx.WithTimeout(stubborn, 20*time.Millisecond)(t.Context())
+		start := time.Now()
+		_, err := functionsfx.WithTimeout(stubborn, 20*time.Millisecond)(t.Context())
 
-	if !functionsfx.IsKind(err, functionsfx.KindAbort) {
-		t.Errorf("error = %v, want an abort", err)
-	}
+		if !functionsfx.IsKind(err, functionsfx.KindAbort) {
+			t.Errorf("error = %v, want an abort", err)
+		}
 
-	if elapsed := time.Since(start); elapsed > 2*time.Second {
-		t.Errorf("WithTimeout waited %v for a task that ignores its context", elapsed)
-	}
+		// The bubble's clock moves only by the timers that fire.
+		if elapsed := time.Since(start); elapsed != 20*time.Millisecond {
+			t.Errorf("WithTimeout answered after %v, want at its 20ms deadline", elapsed)
+		}
+	})
 }
 
 func TestWithTimeoutAnswersAFastTaskAsItIs(t *testing.T) {
@@ -219,15 +227,19 @@ func TestWithTimeoutOfZeroLeavesTheContextToEndIt(t *testing.T) {
 	t.Parallel()
 
 	ctx, cancel := context.WithCancel(t.Context())
+	started := make(chan struct{})
 
 	task := functionsfx.WithTimeout(func(ctx context.Context) (string, error) {
+		close(started)
 		<-ctx.Done()
 
 		return "", ctx.Err()
 	}, 0)
 
+	// Cancel only once the task runs; an earlier cancel is the already-aborted
+	// case.
 	go func() {
-		time.Sleep(20 * time.Millisecond)
+		<-started
 		cancel()
 	}()
 
@@ -352,30 +364,34 @@ func TestRetryStopsWhenTheContextEnds(t *testing.T) {
 	}
 }
 
+// The default sleeper waits on a real timer, which the bubble's clock measures
+// exactly.
 func TestRetryWaitsForReal(t *testing.T) {
 	t.Parallel()
 
-	var calls int
+	synctest.Test(t, func(t *testing.T) {
+		var calls int
 
-	start := time.Now()
+		start := time.Now()
 
-	got, err := functionsfx.Retry(func(context.Context) (string, error) {
-		calls++
+		got, err := functionsfx.Retry(func(context.Context) (string, error) {
+			calls++
 
-		if calls < 3 {
-			return "", errors.New("flaky") //nolint:err113
+			if calls < 3 {
+				return "", errors.New("flaky") //nolint:err113
+			}
+
+			return "done", nil
+		}, 3, 15*time.Millisecond)(t.Context())
+
+		if err != nil || got != "done" {
+			t.Fatalf("Retry = (%q, %v)", got, err)
 		}
 
-		return "done", nil
-	}, 3, 15*time.Millisecond)(t.Context())
-
-	if err != nil || got != "done" {
-		t.Fatalf("Retry = (%q, %v)", got, err)
-	}
-
-	if elapsed := time.Since(start); elapsed < 25*time.Millisecond {
-		t.Errorf("Retry took %v, want it to wait twice 15ms", elapsed)
-	}
+		if elapsed := time.Since(start); elapsed != 30*time.Millisecond {
+			t.Errorf("Retry took %v, want it to wait twice 15ms", elapsed)
+		}
+	})
 }
 
 func TestRetryWithBackoffUsesTheDefaultsOfAnEmptyBackoff(t *testing.T) {

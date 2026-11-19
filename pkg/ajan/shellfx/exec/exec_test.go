@@ -449,16 +449,22 @@ func TestLeakGate_1000Cycles(t *testing.T) {
 		h.Close()
 	}
 
-	// Allow GC to collect
-	runtime.GC()
-	time.Sleep(50 * time.Millisecond)
-	runtime.GC()
-
-	after := runtime.NumGoroutine()
+	// Close returns once the child is reaped, a step before the handle's
+	// last goroutines finish. Nothing signals their exit, so poll the count.
 	limit := baseline + 10
+	deadline := time.Now().Add(10 * time.Second)
 
-	if after > limit {
-		t.Errorf("goroutine leak: baseline=%d, after=%d (limit=%d)", baseline, after, limit)
+	for {
+		after := runtime.NumGoroutine()
+		if after <= limit {
+			return
+		}
+
+		if time.Now().After(deadline) {
+			t.Fatalf("goroutine leak: baseline=%d, after=%d (limit=%d)", baseline, after, limit)
+		}
+
+		time.Sleep(10 * time.Millisecond)
 	}
 }
 

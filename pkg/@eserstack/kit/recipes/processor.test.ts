@@ -59,15 +59,15 @@ bdd.describe("shouldIgnore", () => {
 
   bdd.it("takes linear time on a long run of slashes", () => {
     // A trailing-slash regex retried the run from every start position: 100k
-    // slashes took seconds. A linear scan takes about a millisecond, so the
-    // bound leaves room for a slow runner and still fails the quadratic one.
-    const slashes = "/".repeat(100_000);
+    // slashes took seconds, so a million take minutes. A linear scan takes
+    // about a millisecond; the 5 s bound only catches the quadratic hang.
+    const slashes = "/".repeat(1_000_000);
     const started = performance.now();
 
     assert.assertEquals(processor.shouldIgnore(`${slashes}x`, []), false);
 
     const elapsedMs = performance.now() - started;
-    assert.assert(elapsedMs < 1000, `took ${elapsedMs.toFixed(0)} ms`);
+    assert.assert(elapsedMs < 5_000, `took ${elapsedMs.toFixed(0)} ms`);
   });
 
   bdd.it("still strips trailing slashes and backslashes", () => {

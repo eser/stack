@@ -196,7 +196,9 @@ nodeTest.test("Node adapter exec stops a process on an abort", async (t) => {
     const pending = runtime.exec.spawn(runtime.process.execPath(), sleep, {
       signal: controller.signal,
     });
-    setTimeout(() => controller.abort(), 50);
+    // child_process.spawn starts the child before spawn returns, so this
+    // aborts a running process.
+    controller.abort();
 
     const result = await pending;
 
@@ -214,14 +216,20 @@ nodeTest.test("Node adapter exec stops a process on an abort", async (t) => {
 
   await t.test("spawnChild status resolves with the signal", async () => {
     const controller = new AbortController();
-    const child = runtime.exec.spawnChild(runtime.process.execPath(), sleep, {
-      stdout: "null",
-      stderr: "null",
-      signal: controller.signal,
-    });
-    setTimeout(() => controller.abort(), 50);
+    const child = runtime.exec.spawnChild(
+      runtime.process.execPath(),
+      ["-e", 'process.stdout.write("ready\\n"); setTimeout(() => {}, 30_000)'],
+      { stdout: "piped", stderr: "null", signal: controller.signal },
+    );
+
+    // The child has started its script once it writes "ready".
+    const reader = child.stdout!.getReader();
+    const first = await reader.read();
+    assert.assertEquals(decoder.decode(first.value), "ready\n");
+    controller.abort();
 
     const status = await child.status;
+    await reader.cancel();
 
     assert.assertEquals(status.success, false);
     assert.assertEquals(status.signal, "SIGTERM");

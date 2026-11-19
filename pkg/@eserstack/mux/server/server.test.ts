@@ -171,7 +171,7 @@ nodeTest.test(
 nodeTest.test(
   "a spawn failure surfaces an error in the pane instead of being swallowed",
   async () => {
-    const received: ServerToFrontend[] = [];
+    const output = Promise.withResolvers<ServerToFrontend>();
     const server = muxServer.createServer({
       initialState: reducer.createInitialState({ cols: 80, rows: 24 }),
       resolveSpawn: () => ({ command: "nope", args: [] }),
@@ -190,14 +190,18 @@ nodeTest.test(
       ServerToFrontend,
       FrontendToServer
     >();
-    frontendSide.onMessage((m) => received.push(m));
+    frontendSide.onMessage((m) => {
+      if (m.t === "output") {
+        output.resolve(m);
+      }
+    });
     server.connect(serverSide);
 
     server.dispatch({ type: "newTab" });
-    await new Promise((r) => setTimeout(r, 0)); // let the rejected spawn settle
 
-    const out = received.find((m) => m.t === "output");
-    assert.assert(out !== undefined && out.t === "output");
+    // The rejected spawn writes its error to the pane once it settles.
+    const out = await output.promise;
+    assert.assert(out.t === "output");
     assert.assert(out.data.includes("failed to start"));
   },
 );

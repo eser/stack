@@ -5,7 +5,9 @@ package noskillsserverfx
 import (
 	"bufio"
 	"context"
+	"net"
 	"net/http"
+	"net/http/httptest"
 	"sync"
 	"testing"
 	"time"
@@ -123,54 +125,58 @@ func TestEventsStreamFollowsTheEventsLog(t *testing.T) {
 }
 
 // The stream's timer and source belong to it: once the client disconnects,
-// nothing polls for it any more.
+// the handler returns, and nothing polls for it any more.
 func TestEventsStreamStopsPollingWhenTheClientDisconnects(t *testing.T) {
 	t.Parallel()
 
 	f := newDashboardFixture(t)
-	source := &countingEventSource{} //nolint:exhaustruct
+	source := newPolledEventSource()
 	f.d.newEventSource = func() dashboardEventSource { return source }
 	f.d.eventPoll = 2 * time.Millisecond
-	base := liveDashboard(t, f)
+
+	// The test serves the one request itself, so it sees the handler return.
+	handlerDone := make(chan struct{})
+	server := httptest.NewUnstartedServer(nil)
+	handler := f.d.Handler(server.Listener.Addr().(*net.TCPAddr).Port) //nolint:forcetypeassert // httptest listens on TCP
+	server.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer close(handlerDone)
+
+		handler.ServeHTTP(w, r)
+	})
+	server.Start()
+	t.Cleanup(server.Close)
 
 	ctx, cancel := context.WithCancel(t.Context())
-	_, reader := openEvents(t, ctx, base)
+	_, reader := openEvents(t, ctx, server.URL)
 	require.Equal(t, ": connected\n\n", readFrame(t, reader))
-	require.Eventually(t, func() bool { return source.count() > 0 }, time.Second, time.Millisecond)
+
+	select {
+	case <-source.polled:
+	case <-time.After(muxWait):
+		t.Fatal("the stream never polled its source")
+	}
 
 	cancel()
 
-	// Stable for 50 ms in a row means the handler returned.
-	last := source.count()
-	stableSince := time.Now()
-
-	require.Eventually(t, func() bool {
-		if now := source.count(); now != last {
-			last, stableSince = now, time.Now()
-		}
-
-		return time.Since(stableSince) > 50*time.Millisecond
-	}, 5*time.Second, 5*time.Millisecond)
+	select {
+	case <-handlerDone:
+	case <-time.After(muxWait):
+		t.Fatal("the events handler did not return after the client disconnected")
+	}
 }
 
-// countingEventSource counts its polls.
-type countingEventSource struct {
-	mu    sync.Mutex
-	polls int
+// polledEventSource closes polled on its first poll.
+type polledEventSource struct {
+	once   sync.Once
+	polled chan struct{}
 }
 
-func (s *countingEventSource) Poll() ([]*noskillsfx.JSObject, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+func newPolledEventSource() *polledEventSource {
+	return &polledEventSource{polled: make(chan struct{})} //nolint:exhaustruct
+}
 
-	s.polls++
+func (s *polledEventSource) Poll() ([]*noskillsfx.JSObject, error) {
+	s.once.Do(func() { close(s.polled) })
 
 	return nil, nil
-}
-
-func (s *countingEventSource) count() int {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	return s.polls
 }

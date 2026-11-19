@@ -257,11 +257,12 @@ func TestLoopbackPermissionRoundTripDuringTurn(t *testing.T) {
 		t.Fatal("the turn completed without ever asking permission")
 	}
 
-	waitFor(t, "both chunks to arrive", func() bool {
-		return len(client.snapshot()) >= 2
-	})
-
+	// Prompt returns only after every update of the turn is delivered.
 	updates := client.snapshot()
+	if len(updates) != 2 {
+		t.Fatalf("Prompt returned with %d updates delivered, want 2", len(updates))
+	}
+
 	if updates[0].SessionUpdate != acpfx.UpdateAgentThoughtChunk {
 		t.Fatalf("first update = %q, want agent_thought_chunk", updates[0].SessionUpdate)
 	}

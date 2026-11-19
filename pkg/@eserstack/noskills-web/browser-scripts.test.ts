@@ -407,13 +407,28 @@ nodeTest.test(
 // sw-register.js
 // =============================================================================
 
-/** Loads sw-register.js on a page served over `protocol`. */
+/**
+ * Loads sw-register.js on a page served over `protocol` and returns once the
+ * script has handled the registration and, over HTTPS, has handed the
+ * fingerprint to the worker.
+ */
 const registerServiceWorker = async (
   protocol: string,
 ): Promise<{ fetched: string[]; posted: unknown[]; registered: string[] }> => {
   const fetched: string[] = [];
   const posted: unknown[] = [];
   const registered: string[] = [];
+  const handled: Promise<unknown>[] = [];
+  const firstPost = Promise.withResolvers<void>();
+
+  const registration = Promise.resolve({
+    active: {
+      postMessage: (message: unknown) => {
+        posted.push(message);
+        firstPost.resolve();
+      },
+    },
+  });
 
   const restore = await runScript("sw-register.js", {
     location: { protocol },
@@ -421,9 +436,18 @@ const registerServiceWorker = async (
       serviceWorker: {
         register: (url: string) => {
           registered.push(url);
-          return Promise.resolve({
-            active: { postMessage: (message: unknown) => posted.push(message) },
-          });
+          // The promise each then() returns settles once the script's handler
+          // has run, which is when the test reads what the handler did.
+          return {
+            then: (
+              onFulfilled?: (value: Awaited<typeof registration>) => unknown,
+              onRejected?: (reason: unknown) => unknown,
+            ) => {
+              const next = registration.then(onFulfilled, onRejected);
+              handled.push(next);
+              return next;
+            },
+          };
         },
       },
     },
@@ -434,8 +458,13 @@ const registerServiceWorker = async (
   });
 
   try {
-    // Lets the registration and the fingerprint request settle.
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.assertEquals(handled.length, 1);
+    await Promise.allSettled(handled);
+    // The fingerprint request is not chained to the registration handler, so
+    // over HTTPS the test waits for the message it ends in.
+    if (protocol === "https:") {
+      await firstPost.promise;
+    }
   } finally {
     restore();
   }

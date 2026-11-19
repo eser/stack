@@ -2,6 +2,7 @@
 
 import * as bdd from "node:test";
 import * as assert from "@eserstack/test-kit/assert";
+import * as mock from "@eserstack/test-kit/mock";
 import * as events from "./events.ts";
 import { runtime } from "@eserstack/standards/cross-runtime";
 
@@ -15,6 +16,40 @@ const makeTempDir = async (): Promise<string> => {
   const dir = `${base}/noskills-test-${tempCounter++}`;
   await runtime.fs.mkdir(`${dir}/.eser/.state/events`, { recursive: true });
   return dir;
+};
+
+/**
+ * Watches the reads of the event log: `nextRead()` resolves once the next
+ * read has finished. The watcher reads the log only in a poll, and a poll
+ * runs only after the watcher knows where the log ended, so the first read
+ * shows that a line appended after it is new to the watcher.
+ */
+const watchLogReads = (): Disposable & {
+  readonly nextRead: () => Promise<void>;
+} => {
+  const readFile = runtime.fs.readFile.bind(runtime.fs);
+  const waiters: (() => void)[] = [];
+  const wake = (): void => {
+    for (const resolve of waiters.splice(0)) {
+      resolve();
+    }
+  };
+
+  const reads = mock.stub(runtime.fs, "readFile", (path, options) => {
+    const reading = readFile(path, options);
+    // Registered before the caller's own handler, so a waiter wakes after
+    // the bytes are read and before the poll goes on with them.
+    reading.then(wake, wake);
+    return reading;
+  });
+
+  return {
+    [Symbol.dispose]: () => reads.restore(),
+    nextRead: () =>
+      new Promise<void>((resolve) => {
+        waiters.push(resolve);
+      }),
+  };
 };
 
 const makeEvent = (
@@ -279,21 +314,24 @@ bdd.describe("watchEvents", () => {
     // Create initial file
     await events.appendEvent(root, makeEvent("spec-created", "s1"));
 
+    using logReads = watchLogReads();
     const received: events.DashboardEvent[] = [];
+    const firstEvent = Promise.withResolvers<void>();
     const unsub = events.watchEvents(root, (event) => {
       received.push(event);
+      firstEvent.resolve();
     });
 
-    // Wait for initial size detection
-    await new Promise((r) => setTimeout(r, 100));
+    try {
+      // The first poll has read the log, so the watcher knows where it ended.
+      await logReads.nextRead();
 
-    // Write a new event
-    await events.appendEvent(root, makeEvent("phase-change", "s1"));
+      await events.appendEvent(root, makeEvent("phase-change", "s1"));
+      await firstEvent.promise;
+    } finally {
+      unsub();
+    }
 
-    // Wait for poll interval
-    await new Promise((r) => setTimeout(r, 700));
-
-    unsub();
     assert.assertEquals(received.length, 1);
     assert.assertEquals(received[0]!.type, "phase-change");
   });
@@ -308,19 +346,27 @@ bdd.describe("watchEvents", () => {
         await events.appendEvent(root, makeEvent("note", `old-${i}`));
       }
 
+      using logReads = watchLogReads();
       const received: events.DashboardEvent[] = [];
+      const newEvent = Promise.withResolvers<void>();
       const unsub = events.watchEvents(
         root,
         (event) => {
           received.push(event);
+          if (event.spec === "new") {
+            newEvent.resolve();
+          }
         },
         { intervalMs: 1 },
       );
 
       try {
-        await new Promise((r) => setTimeout(r, 50));
+        // Polls start before the watcher knows where the log ended; the first
+        // one that reads the log waited for that.
+        await logReads.nextRead();
         await events.appendEvent(root, makeEvent("note", "new"));
-        await new Promise((r) => setTimeout(r, 100));
+        // An old event would be delivered before the new one.
+        await newEvent.promise;
       } finally {
         unsub();
       }

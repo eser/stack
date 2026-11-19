@@ -9,6 +9,57 @@ import type { FontFile } from "./types.ts";
 // extractFontUrls tests
 // ============================================================================
 
+/**
+ * A view of `css` that counts the characters a scan reads: one per index
+ * read, the characters indexOf passes over, and the length startsWith or
+ * slice covers. Any other way of reading the text throws, so a scan that
+ * hands the whole string to something else (a regular expression, for one)
+ * fails here instead of going uncounted.
+ */
+const countedScan = (
+  css: string,
+): { readonly view: string; readonly reads: () => number } => {
+  let reads = 0;
+  const methods: Record<string, (...args: never[]) => unknown> = {
+    indexOf: (search: string, from = 0) => {
+      const found = css.indexOf(search, from);
+      reads += (found === -1 ? css.length : found + search.length) - from;
+      return found;
+    },
+    startsWith: (search: string, position = 0) => {
+      reads += search.length;
+      return css.startsWith(search, position);
+    },
+    slice: (start = 0, end = css.length) => {
+      reads += Math.max(0, end - start);
+      return css.slice(start, end);
+    },
+  };
+
+  const view = new Proxy(new String(css), {
+    get: (_target, property) => {
+      if (property === "length") {
+        return css.length;
+      }
+      if (typeof property === "string" && /^\d+$/.test(property)) {
+        reads += 1;
+        return css[Number(property)];
+      }
+      const method =
+        typeof property === "string" ? methods[property] : undefined;
+      if (method !== undefined) {
+        return method;
+      }
+      throw new Error(
+        `the scan read the CSS through ${String(property)}, which this test does not count`,
+      );
+    },
+  });
+
+  // The proxy stands in for the string; it answers every read the scan makes.
+  return { view: view as unknown as string, reads: () => reads };
+};
+
 nodeTest.test("extractFontUrls extracts woff2 URLs from CSS", () => {
   const css = `
     @font-face {
@@ -147,14 +198,16 @@ nodeTest.test(
     // offset before failing, so this shape cost quadratic time: 16k repeats
     // already took ~1.5s and a fetched stylesheet is attacker-influenced input.
     const css = "url(".repeat(20_000) + "a".repeat(20_000) + ".woff2";
+    const scan = countedScan(css);
 
-    const started = performance.now();
-    assert.assertEquals(fonts.extractFontUrls(css), []);
-    const elapsed = performance.now() - started;
+    assert.assertEquals(fonts.extractFontUrls(scan.view), []);
 
-    assert.assert(
-      elapsed < 1_000,
-      `extractFontUrls took ${elapsed.toFixed(0)}ms on adversarial CSS`,
+    // The linear scan reads each character about three times; the quadratic
+    // one read the input thousands of times over.
+    assert.assertLess(
+      scan.reads(),
+      8 * css.length,
+      `extractFontUrls read ${scan.reads()} characters of ${css.length}`,
     );
   },
 );

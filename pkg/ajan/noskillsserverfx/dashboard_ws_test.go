@@ -26,6 +26,8 @@ type recordingSocket struct {
 	hold    bool
 	pending int
 	drain   func()
+	// sent is closed by the next send; nil while nobody waits.
+	sent chan struct{}
 }
 
 func (s *recordingSocket) send(frame []byte) bool {
@@ -37,6 +39,11 @@ func (s *recordingSocket) send(frame []byte) bool {
 	}
 
 	s.frames = append(s.frames, string(frame))
+
+	if s.sent != nil {
+		close(s.sent)
+		s.sent = nil
+	}
 
 	if s.hold {
 		s.pending++
@@ -91,6 +98,41 @@ func (s *recordingSocket) state() ([]string, bool) {
 	defer s.mu.Unlock()
 
 	return append([]string(nil), s.frames...), s.closed
+}
+
+// nextSend returns a channel closed by the next frame sent. Take it before
+// looking at state, so a frame sent in between is not missed.
+func (s *recordingSocket) nextSend() <-chan struct{} {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if s.sent == nil {
+		s.sent = make(chan struct{})
+	}
+
+	return s.sent
+}
+
+// waitFrames returns once done holds for the frames sent so far, waking on
+// each send, and fails the test after muxWait.
+func (s *recordingSocket) waitFrames(t *testing.T, what string, done func(frames []string) bool) {
+	t.Helper()
+
+	deadline := time.After(muxWait)
+
+	for {
+		next := s.nextSend()
+
+		if frames, _ := s.state(); done(frames) {
+			return
+		}
+
+		select {
+		case <-next:
+		case <-deadline:
+			t.Fatalf("timed out waiting for %s", what)
+		}
+	}
 }
 
 func TestMuxHubForwardsToTheAttachedSocketOnly(t *testing.T) {
@@ -309,11 +351,9 @@ func TestASlowBrowserGetsTheLatestScreenInsteadOfAQueue(t *testing.T) {
 
 	last := fmt.Sprintf("line %d", lines-1)
 
-	require.Eventually(t, func() bool {
-		frames, _ := socket.state()
-
+	socket.waitFrames(t, "the browser to get the latest screen after it drained", func(frames []string) bool {
 		return strings.Contains(frames[len(frames)-1], last)
-	}, muxWait, 5*time.Millisecond, "the browser did not get the latest screen after it drained")
+	})
 }
 
 // countScreens counts the screen messages among frames.

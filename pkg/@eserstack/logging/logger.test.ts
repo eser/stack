@@ -1266,6 +1266,7 @@ nodeTest.test(
     const { sink, records } = log.sinks.getRecordCollectorSink();
     let throwingCalls = 0;
     let rejectingCalls = 0;
+    const rejections: Promise<void>[] = [];
 
     await configure({
       sinks: {
@@ -1275,8 +1276,10 @@ nodeTest.test(
         },
         rejecting: () => {
           rejectingCalls += 1;
+          const rejection = Promise.reject(new Error("sink rejected"));
+          rejections.push(rejection);
 
-          return Promise.reject(new Error("sink rejected"));
+          return rejection;
         },
         test: sink,
       },
@@ -1292,8 +1295,9 @@ nodeTest.test(
       const logger = getLogger(["faulty"]);
       assert.assertEquals(await logger.error("first"), "first");
       assert.assertEquals(await logger.error("second"), "second");
-      // The rejection is reported once the promise settles.
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      // The logger's report handler was attached to each rejection before
+      // this wait's, so it has run once the rejections are settled here.
+      await Promise.allSettled(rejections);
     });
 
     assert.assertEquals(

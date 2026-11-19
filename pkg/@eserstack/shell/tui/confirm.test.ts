@@ -5,21 +5,16 @@ import * as assert from "@eserstack/test-kit/assert";
 import * as types from "./types.ts";
 import * as confirmMod from "./confirm.ts";
 
-// Helper: create a context with pre-loaded key sequence
 const ctxWithKeys = (
   ...keys: Uint8Array[]
 ): ReturnType<typeof types.createTestContext> => {
   const test = types.createTestContext();
 
-  // Push keys with a small delay between them via microtask scheduling
-  (async () => {
-    for (const key of keys) {
-      // Keys go in one at a time, in order, as a user would type them.
-      // oxlint-disable-next-line no-await-in-loop
-      await new Promise((r) => setTimeout(r, 10));
-      test.pushInput(key);
-    }
-  })();
+  // Each key is its own chunk on the input stream, and the prompt reads one
+  // chunk per keypress, so the keys arrive in order as a user types them.
+  for (const key of keys) {
+    test.pushInput(key);
+  }
 
   return test;
 };

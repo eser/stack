@@ -7,7 +7,6 @@ import (
 	"io"
 	"runtime"
 	"testing"
-	"time"
 
 	"github.com/eser/stack/pkg/ajan/shellfx/tui"
 )
@@ -290,19 +289,21 @@ func TestKeypressReader_ContextCancellation(t *testing.T) {
 	t.Parallel()
 
 	ctx, cancel := context.WithCancel(context.Background())
-	pr, pw := io.Pipe()
-	defer pw.Close() //nolint:errcheck
-	defer pr.Close() //nolint:errcheck
+	r := newBlockingReader()
 
-	reader := tui.NewKeypressReader(ctx, pr)
+	reader := tui.NewKeypressReader(ctx, r)
 
+	waitClosed(t, r.entered, "the read goroutine to reach its Read")
 	cancel()
 
-	// Give the goroutine a moment to detect cancellation.
-	// Then close the pipe so the read unblocks.
-	time.Sleep(5 * time.Millisecond)
-	_ = pw.Close()
+	// A read parked before the cancellation cannot see it; the end of the
+	// input releases it.
+	close(r.release)
 	reader.Close()
+
+	if _, ok := reader.Read(); ok {
+		t.Error("expected Read to return false after Close")
+	}
 }
 
 // ---------------------------------------------------------------------------

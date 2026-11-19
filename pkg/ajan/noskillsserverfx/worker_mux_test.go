@@ -7,11 +7,13 @@ package noskillsserverfx
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -371,7 +373,16 @@ func TestMuxWorkerStopTaskEndsTheSession(t *testing.T) {
 // events either.
 func TestMuxWorkerCloseReturnsWhileNobodyReads(t *testing.T) {
 	bin := t.TempDir()
-	t.Setenv("SHELL", writeScript(t, bin, "flood", "while :; do echo flood; done\n"))
+	more := filepath.Join(bin, "more")
+	wrote := filepath.Join(bin, "wrote")
+	require.NoError(t, syscall.Mkfifo(wrote, 0o600))
+
+	// The pane floods until more exists, then writes far more than a
+	// pseudo-terminal buffers, says so on the wrote FIFO and floods on.
+	t.Setenv("SHELL", writeScript(t, bin, "flood", fmt.Sprintf(
+		"while [ ! -e '%[1]s' ]; do echo flood; done\nyes flood | head -n 20000\necho > '%[2]s'\nwhile :; do echo flood; done\n",
+		more, wrote,
+	)))
 
 	worker := newTestMuxWorker(t, t.TempDir())
 	socket := joinTestSocket(t, worker)
@@ -387,9 +398,28 @@ func TestMuxWorkerCloseReturnsWhileNobodyReads(t *testing.T) {
 		}
 	}
 
-	// The pane keeps flooding for many frame intervals; no screen joins the
-	// queue.
-	time.Sleep(20 * muxfx.ScreenFrameInterval)
+	// The pane writes more than the pseudo-terminal holds, so the server has
+	// read it; no screen joins the queue.
+	flooded := make(chan error, 1)
+
+	go func() {
+		_, err := os.ReadFile(wrote) //nolint:gosec // G304: the test's FIFO; returns once the pane wrote and closed it
+		flooded <- err
+	}()
+
+	require.NoError(t, os.WriteFile(more, nil, 0o600))
+
+	select {
+	case err := <-flooded:
+		require.NoError(t, err)
+	case <-time.After(muxWait):
+		// Open the write end once, so the pending read ends.
+		if writer, err := os.OpenFile(wrote, os.O_WRONLY|syscall.O_NONBLOCK, 0); err == nil { //nolint:gosec // G304: the test's FIFO
+			_ = writer.Close()
+		}
+
+		t.Fatal("the pane did not write more output")
+	}
 
 	assert.LessOrEqual(t, socket.backlog(), muxScreenWindow, "frames waiting")
 

@@ -93,8 +93,9 @@ func TestPtyServerLeavesNoGoroutines(t *testing.T) {
 	serverSide, frontendSide := muxfx.NewInProcessPair[muxfx.ServerToFrontend, muxfx.FrontendToServer]()
 
 	var (
-		mu    sync.Mutex
-		ready = map[muxfx.PaneID]bool{}
+		mu        sync.Mutex
+		ready     = map[muxfx.PaneID]bool{}
+		bothReady = make(chan struct{})
 	)
 
 	frontendSide.OnMessage(func(msg muxfx.ServerToFrontend) {
@@ -105,10 +106,18 @@ func TestPtyServerLeavesNoGoroutines(t *testing.T) {
 		mu.Lock()
 		defer mu.Unlock()
 
+		if len(ready) >= 2 {
+			return
+		}
+
 		for _, line := range msg.Screen.Lines {
 			if strings.Contains(runsText(line.Runs), "READY") {
 				ready[msg.Pane] = true
 			}
+		}
+
+		if len(ready) >= 2 {
+			close(bothReady)
 		}
 	})
 	server.Connect(serverSide)
@@ -116,12 +125,11 @@ func TestPtyServerLeavesNoGoroutines(t *testing.T) {
 	server.Dispatch(&muxfx.Action{Type: muxfx.ActionNewTab})
 	server.Dispatch(&muxfx.Action{Type: muxfx.ActionSplitPane, Direction: string(muxfx.SplitVertical)})
 
-	waitFor(t, "both panes to show READY", func() bool {
-		mu.Lock()
-		defer mu.Unlock()
-
-		return len(ready) >= 2
-	})
+	select {
+	case <-bothReady:
+	case <-time.After(leakWait):
+		t.Fatal("timed out waiting for both panes to show READY")
+	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
@@ -169,7 +177,7 @@ func TestTuiFrontendEndToEnd(t *testing.T) {
 
 	go func() { runDone <- frontend.Run(context.Background()) }()
 
-	waitFor(t, "the pane to render READY", func() bool { return strings.Contains(output.String(), "READY") })
+	output.waitFor(t, "READY", leakWait)
 
 	if _, err := inputWriter.Write([]byte("hello\r")); err != nil {
 		t.Fatalf("type: %v", err)

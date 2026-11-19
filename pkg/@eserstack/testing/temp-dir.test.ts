@@ -63,11 +63,38 @@ nodeTest.test("withTmpDir should accept options", async () => {
 });
 
 nodeTest.test("delay should pause execution", async () => {
-  const start = Date.now();
-  await tempDir.delay(50);
-  const elapsed = Date.now() - start;
+  // delay sleeps with the global setTimeout and takes no clock, so a stand-in
+  // records the delay it asks for and fires when the test says.
+  const timers: { readonly handler: () => void; readonly ms?: number }[] = [];
+  const original = globalThis.setTimeout;
+  globalThis.setTimeout = ((handler: () => void, ms?: number) => {
+    timers.push({ handler, ms });
 
-  assert.assertEquals(elapsed >= 45, true); // Allow for timing variance
+    return 0;
+  }) as unknown as typeof setTimeout;
+
+  let resolved = false;
+  let pending: Promise<void>;
+  try {
+    pending = tempDir.delay(50).then(() => {
+      resolved = true;
+    });
+  } finally {
+    globalThis.setTimeout = original;
+  }
+
+  assert.assertEquals(
+    timers.map((timer) => timer.ms),
+    [50],
+  );
+  // Every microtask has run by the next macrotask, and the timer has not
+  // fired, so delay is still waiting.
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.assertEquals(resolved, false);
+
+  timers[0]!.handler();
+  await pending;
+  assert.assertEquals(resolved, true);
 });
 
 nodeTest.test("writeFiles should create files with directories", async () => {

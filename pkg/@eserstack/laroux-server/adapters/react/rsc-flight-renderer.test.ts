@@ -212,16 +212,13 @@ for (const { name, value, message } of UNSUPPORTED_CASES) {
 nodeTest.test(
   "track-l-delete: renderToReadableStream escapes text and props that start with $",
   async () => {
-    const RSCTreeRoot = await larouxClient.createFromReadableStream(
+    // Resolves once the stream has delivered the element and its props.
+    const element = (await larouxClient.createValueFromReadableStream(
       rscFlightRenderer.renderToReadableStream(
         React.createElement("p", { title: "$5 off" }, "$D-day"),
         {},
       ),
-    );
-    // Let the stream apply before the tree is read.
-    await new Promise((resolve) => setTimeout(resolve, 0));
-
-    const element = RSCTreeRoot() as React.ReactElement<{
+    )) as React.ReactElement<{
       title: string;
       children: string;
     }>;

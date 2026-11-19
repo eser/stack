@@ -5,6 +5,7 @@
  * test server's URL as its argument: makes requests through the Go-backed
  * httpclient on the WASM fallback and prints one JSON line with what it saw.
  * It runs under plain Node from the source tree and writes with console.log.
+ * The test writes a line to its stdin once the server holds /slow.
  *
  * @module
  */
@@ -16,7 +17,11 @@ import * as ffi from "../ffi/mod.ts";
 // object; the cross-runtime layer is not importable from here.
 const nodeProcess = (
   globalThis as unknown as {
-    process: { argv: string[]; exitCode?: number };
+    process: {
+      argv: string[];
+      exitCode?: number;
+      stdin: { once: (event: "data", listener: () => void) => void };
+    };
   }
 ).process;
 
@@ -72,6 +77,9 @@ const main = async (): Promise<void> => {
   const streamed = await new Response(stream.body).text();
 
   // While the slow request waits on the host, synchronous calls go on.
+  const slowHeld = new Promise<void>((resolve) => {
+    nodeProcess.stdin.once("data", () => resolve());
+  });
   const controller = new AbortController();
   const slow = client.request({
     method: "GET",
@@ -79,16 +87,15 @@ const main = async (): Promise<void> => {
     signal: controller.signal,
   });
   const formatsDuringWait = lib.call("formatList");
-  setTimeout(() => controller.abort(), 100);
+  await slowHeld;
+  controller.abort();
   let aborted = "";
-  const startedAt = Date.now();
   try {
     await slow;
   } catch (error) {
     // The signal's reason, as fetch rejects on an abort.
     aborted = error instanceof Error ? error.name : String(error);
   }
-  const abortMs = Date.now() - startedAt;
 
   const afterAbort = await client.request({ method: "GET", url: "/hello" });
   client.close();
@@ -125,7 +132,6 @@ const main = async (): Promise<void> => {
       streamed,
       formatsDuringWait: formatsDuringWait.error === undefined,
       aborted,
-      abortMs,
       afterAbort: afterAbort.body,
       retried: {
         status: retried.status,

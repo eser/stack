@@ -15,6 +15,8 @@ type Dial = {
   readonly url: string;
   readonly options: WebTransportOptions | undefined;
   readonly closeCalls: number;
+  /** Resolves on the first close() of this dial. */
+  readonly closed: Promise<void>;
   /** Sends text to the client, as the daemon would. */
   readonly serverWrite: (text: string | Uint8Array) => void;
   /** Ends the stream from the daemon's side. */
@@ -36,18 +38,37 @@ type DialBehavior = {
 
 const pending = <T>(): Promise<T> => new Promise<T>(() => {});
 
+/**
+ * The dials a fake WebTransport made, and `dialed(n)`, which resolves with the
+ * n-th dial (counted from 1) once the client has made it.
+ */
+type DialLog = {
+  readonly dials: ReadonlyArray<Dial>;
+  readonly dialed: (count: number) => Promise<Dial>;
+};
+
 const withFakeWebTransport = async (
-  fn: (dials: ReadonlyArray<Dial>) => Promise<void>,
+  fn: (dials: ReadonlyArray<Dial>, log: DialLog) => Promise<void>,
   behave: (
     options: WebTransportOptions | undefined,
   ) => DialBehavior = () => ({}),
 ): Promise<void> => {
   const dials: Dial[] = [];
+  const dialWaiters: { count: number; resolve: (dial: Dial) => void }[] = [];
+  const dialed = (count: number): Promise<Dial> => {
+    const made = dials[count - 1];
+    if (made !== undefined) {
+      return Promise.resolve(made);
+    }
+    return new Promise<Dial>((resolve) => {
+      dialWaiters.push({ count, resolve });
+    });
+  };
 
   class FakeWebTransport {
     readonly ready: Promise<void>;
     #stream: WebTransportBidirectionalStream;
-    #dial: { closeCalls: number };
+    #dial: { closeCalls: number; markClosed: () => void };
     #behavior: DialBehavior;
 
     constructor(url: string, options?: WebTransportOptions) {
@@ -66,7 +87,10 @@ const withFakeWebTransport = async (
       let server!: ReadableStreamDefaultController<Uint8Array>;
       const chunks: Uint8Array[] = [];
       const encoder = new TextEncoder();
-      const state = { closeCalls: 0 };
+      const state = { closeCalls: 0, markClosed: () => {} };
+      const closed = new Promise<void>((resolve) => {
+        state.markClosed = resolve;
+      });
 
       this.#dial = state;
       this.#stream = {
@@ -82,12 +106,13 @@ const withFakeWebTransport = async (
         }),
       } as unknown as WebTransportBidirectionalStream;
 
-      dials.push({
+      const dial: Dial = {
         url,
         options,
         get closeCalls() {
           return state.closeCalls;
         },
+        closed,
         serverWrite: (text) =>
           server.enqueue(
             typeof text === "string" ? encoder.encode(text) : text,
@@ -95,7 +120,13 @@ const withFakeWebTransport = async (
         serverEnd: () => server.close(),
         written: () =>
           chunks.map((chunk) => new TextDecoder().decode(chunk)).join(""),
-      });
+      };
+      dials.push(dial);
+      for (const waiter of dialWaiters.filter(
+        (candidate) => candidate.count === dials.length,
+      )) {
+        waiter.resolve(dial);
+      }
     }
 
     createBidirectionalStream(): Promise<WebTransportBidirectionalStream> {
@@ -106,13 +137,14 @@ const withFakeWebTransport = async (
 
     close(): void {
       this.#dial.closeCalls++;
+      this.#dial.markClosed();
     }
   }
 
   const original = globalThis.WebTransport;
   globalThis.WebTransport = FakeWebTransport as unknown as typeof WebTransport;
   try {
-    await fn(dials);
+    await fn(dials, { dials, dialed });
   } finally {
     globalThis.WebTransport = original;
   }
@@ -155,9 +187,6 @@ const pinnedFills = (dial: Dial | undefined): number[] | null => {
     ? null
     : hashes.map((hash) => new Uint8Array(hash.value as ArrayBuffer)[0]!);
 };
-
-const sleep = (ms: number) =>
-  new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 const collect = async (
   session: noskillsClient.AttachSession,
@@ -421,7 +450,7 @@ nodeTest.test(
         assert.assertEquals(error.operation, "attach app/s-1");
 
         // The WebTransport client's dialTimeout closes the abandoned handshake.
-        await sleep(60);
+        await dials[0]!.closed;
         assert.assertEquals(dials[0]?.closeCalls, 1);
       },
       () => ({ ready: "never" }),
@@ -475,12 +504,13 @@ nodeTest.test(
   "attachSession rejects with the caller's reason when its signal aborts",
   async () => {
     await withFakeWebTransport(
-      async (dials) => {
+      async (dials, log) => {
         const controller = new AbortController();
         const reason = new Error("user left the session");
 
         const attaching = attach({}, { signal: controller.signal });
-        await sleep(5);
+        // Abort while the handshake is in flight.
+        await log.dialed(1);
         controller.abort(reason);
 
         assert.assertStrictEquals(
@@ -503,20 +533,22 @@ nodeTest.test(
     });
 
     await withFakeWebTransport(
-      async (dials) => {
+      async (_dials, log) => {
         const reason = new Error("gave up");
         const controller = new AbortController();
         const attaching = attach({}, { signal: controller.signal });
-        await sleep(5);
+        const dial = await log.dialed(1);
         controller.abort(reason);
         assert.assertStrictEquals(
           await attaching.catch((error: unknown) => error),
           reason,
         );
+        assert.assertEquals(dial.closeCalls, 0);
 
         connect();
-        await sleep(5);
-        assert.assertEquals(dials[0]?.closeCalls, 1);
+        // The late session is closed as soon as its handshake completes.
+        await dial.closed;
+        assert.assertEquals(dial.closeCalls, 1);
       },
       () => ({ ready: late }),
     );

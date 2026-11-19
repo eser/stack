@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/eser/stack/pkg/ajan/httpfx"
@@ -39,7 +40,7 @@ func TestResponseTimeMiddleware(t *testing.T) { //nolint:funlen
 			method: http.MethodPost,
 			path:   "/slow",
 			handler: func(c *httpfx.Context) httpfx.Result {
-				lib.SleepContext(t.Context(), 100*time.Millisecond)
+				lib.SleepContext(c.Request.Context(), 100*time.Millisecond)
 
 				return c.Results.Ok()
 			},
@@ -52,38 +53,27 @@ func TestResponseTimeMiddleware(t *testing.T) { //nolint:funlen
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			// Create a router with the response time middleware
-			router := newTestRouter()
-			router.Use(middlewares.ResponseTimeMiddleware())
+			// The bubble's clock moves only by the handler's sleep, so the
+			// measured time is exact.
+			synctest.Test(t, func(t *testing.T) {
+				router := newTestRouter()
+				router.Use(middlewares.ResponseTimeMiddleware())
+				router.Route(tt.method+" "+tt.path, tt.handler)
 
-			// Add a test route
-			router.Route(tt.method+" "+tt.path, tt.handler)
+				req := httptest.NewRequest(tt.method, tt.path, nil)
+				responseRecorder := httptest.NewRecorder()
+				router.GetMux().ServeHTTP(responseRecorder, req)
 
-			// Create and execute test request
-			req := httptest.NewRequest(tt.method, tt.path, nil)
-			responseRecorder := httptest.NewRecorder()
-			router.GetMux().ServeHTTP(responseRecorder, req)
+				assert.Equal(t, tt.expectedStatus, responseRecorder.Code)
 
-			// Verify the response status
-			assert.Equal(t, tt.expectedStatus, responseRecorder.Code)
+				responseTime := responseRecorder.Header().Get(middlewares.ResponseTimeHeader)
+				require.NotEmpty(t, responseTime)
 
-			// Verify response time header exists and has a valid duration
-			responseTime := responseRecorder.Header().Get(middlewares.ResponseTimeHeader)
-			require.NotEmpty(t, responseTime)
+				duration, err := time.ParseDuration(responseTime)
+				require.NoError(t, err)
 
-			// Parse the duration
-			duration, err := time.ParseDuration(responseTime)
-			require.NoError(t, err)
-
-			// For fast requests the elapsed time can legitimately be 0 on
-			// platforms with coarse monotonic-clock resolution (e.g. Windows),
-			// so only require a valid, non-negative duration here.
-			if tt.delay == 0 {
-				assert.GreaterOrEqual(t, duration.Nanoseconds(), int64(0))
-			} else {
-				// For slow requests, verify it's at least the expected delay
-				assert.GreaterOrEqual(t, duration.Nanoseconds(), tt.delay.Nanoseconds())
-			}
+				assert.Equal(t, tt.delay, duration)
+			})
 		})
 	}
 }

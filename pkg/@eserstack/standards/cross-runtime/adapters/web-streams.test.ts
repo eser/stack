@@ -30,8 +30,9 @@ nodeTest.test(
       return sourceOf("a");
     });
 
-    // Give the stream a chance to pull ahead of a read.
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    // A stream starts and pulls in microtasks, and every microtask runs
+    // before the next macrotask, so a pull ahead of a read has run by then.
+    await new Promise((resolve) => setImmediate(resolve));
     assert.assertEquals(opens, 0);
 
     const reader = stream.getReader();

@@ -8,6 +8,7 @@ import (
 	"bufio"
 	"errors"
 	"io"
+	"runtime"
 	"strings"
 	"syscall"
 	"testing"
@@ -179,8 +180,8 @@ func TestStreamCloseReleasesParkedReader(t *testing.T) {
 		parked <- readErr
 	}()
 
-	// Give the reader time to actually block rather than racing Close.
-	time.Sleep(200 * time.Millisecond)
+	// Wait for the reader to block rather than racing Close.
+	waitForParkedRead(t, "TestStreamCloseReleasesParkedReader")
 
 	closed := make(chan struct{})
 
@@ -251,6 +252,33 @@ func TestStreamCloseKillsProcessGroup(t *testing.T) {
 		}
 
 		time.Sleep(50 * time.Millisecond)
+	}
+}
+
+// waitForParkedRead waits until a goroutine started by the test fn sits in
+// a file read waiting for data. Nothing signals that state, so it polls the
+// goroutine stacks.
+func waitForParkedRead(t *testing.T, fn string) {
+	t.Helper()
+
+	deadline := time.Now().Add(10 * time.Second)
+	buf := make([]byte, 1<<20)
+
+	for {
+		stacks := string(buf[:runtime.Stack(buf, true)])
+
+		for stack := range strings.SplitSeq(stacks, "\n\n") {
+			if strings.Contains(stack, "[IO wait") && strings.Contains(stack, "(*File).Read") &&
+				strings.Contains(stack, fn+".func") {
+				return
+			}
+		}
+
+		if time.Now().After(deadline) {
+			t.Fatalf("the reader never parked in Read; stacks:\n%s", stacks)
+		}
+
+		time.Sleep(time.Millisecond)
 	}
 }
 

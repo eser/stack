@@ -5,6 +5,9 @@ package tui_test
 import (
 	"context"
 	"io"
+	"os"
+	"runtime"
+	"sync"
 	"testing"
 	"time"
 
@@ -13,14 +16,57 @@ import (
 
 // blockingReader parks in Read until the test releases it, standing in for
 // raw-mode stdin: a descriptor with no pending input and no deadline support.
+// entered is closed once the first Read has begun.
 type blockingReader struct {
 	release chan struct{}
+	entered chan struct{}
+	once    sync.Once
+}
+
+func newBlockingReader() *blockingReader {
+	return &blockingReader{release: make(chan struct{}), entered: make(chan struct{})}
 }
 
 func (b *blockingReader) Read(_ []byte) (int, error) {
+	b.once.Do(func() { close(b.entered) })
 	<-b.release
 
 	return 0, io.EOF
+}
+
+// deadlineReader is an os.Pipe read end that reports when a Read begins and
+// when it returns; it keeps the file's SetReadDeadline.
+type deadlineReader struct {
+	*os.File
+
+	entered  chan struct{}
+	returned chan struct{}
+	once     sync.Once
+}
+
+func (d *deadlineReader) Read(p []byte) (int, error) {
+	d.once.Do(func() { close(d.entered) })
+
+	defer func() {
+		select {
+		case <-d.returned:
+		default:
+			close(d.returned)
+		}
+	}()
+
+	return d.File.Read(p)
+}
+
+// waitClosed fails the test unless ch closes within 10 seconds.
+func waitClosed(t *testing.T, ch <-chan struct{}, what string) {
+	t.Helper()
+
+	select {
+	case <-ch:
+	case <-time.After(10 * time.Second):
+		t.Fatalf("timed out waiting for %s", what)
+	}
 }
 
 // TestCloseWithReaderParkedInRead pins the fix for the uninterruptible Close.
@@ -33,12 +79,11 @@ func (b *blockingReader) Read(_ []byte) (int, error) {
 func TestCloseWithReaderParkedInRead(t *testing.T) {
 	t.Parallel()
 
-	r := &blockingReader{release: make(chan struct{})}
+	r := newBlockingReader()
 
 	kr := tui.NewKeypressReader(context.Background(), r)
 
-	// Let the read goroutine reach its blocking Read.
-	time.Sleep(50 * time.Millisecond)
+	waitClosed(t, r.entered, "the read goroutine to reach its blocking Read")
 
 	done := make(chan struct{})
 
@@ -67,7 +112,7 @@ func TestCloseWithReaderParkedInRead(t *testing.T) {
 func TestCloseIsIdempotent(t *testing.T) {
 	t.Parallel()
 
-	r := &blockingReader{release: make(chan struct{})}
+	r := newBlockingReader()
 	kr := tui.NewKeypressReader(context.Background(), r)
 
 	done := make(chan struct{})
@@ -92,18 +137,38 @@ func TestCloseIsIdempotent(t *testing.T) {
 func TestCloseUnblocksPollableReader(t *testing.T) {
 	t.Parallel()
 
-	pr, pw := io.Pipe()
+	if runtime.GOOS == "windows" {
+		t.Skip("an os.Pipe has no read deadline on Windows")
+	}
+
+	pr, pw, err := os.Pipe()
+	if err != nil {
+		t.Fatalf("pipe: %v", err)
+	}
 
 	defer func() { _ = pw.Close() }()
+	defer func() { _ = pr.Close() }()
 
-	kr := tui.NewKeypressReader(context.Background(), pr)
+	r := &deadlineReader{File: pr, entered: make(chan struct{}), returned: make(chan struct{})}
+	kr := tui.NewKeypressReader(context.Background(), r)
 
-	time.Sleep(50 * time.Millisecond)
+	waitClosed(t, r.entered, "the read goroutine to reach its Read")
 
-	start := time.Now()
-	kr.Close()
+	done := make(chan struct{})
 
-	if elapsed := time.Since(start); elapsed > 8*time.Second {
-		t.Fatalf("Close took %v; expected to return promptly", elapsed)
+	go func() {
+		kr.Close()
+		close(done)
+	}()
+
+	waitClosed(t, done, "Close to return")
+
+	// Close returns early only once the read goroutine is gone, so the read
+	// has returned by now; had the deadline not reached it, Close would have
+	// waited out its bound with the read still parked.
+	select {
+	case <-r.returned:
+	default:
+		t.Fatal("Close returned while the read was still parked; the deadline did not interrupt it")
 	}
 }

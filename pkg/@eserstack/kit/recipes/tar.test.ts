@@ -27,13 +27,16 @@ const gzippedTarball = testing.gzippedTarball;
 
 /**
  * Serves the bytes of `source` and then stays open, like a download that is
- * still in progress, and records whether extraction cancelled it.
+ * still in progress; `cancelled` resolves once extraction cancels it.
  */
 const openDownload = (
   source: ReadableStream<Uint8Array>,
-): { stream: ReadableStream<Uint8Array>; isCancelled: () => boolean } => {
+): { stream: ReadableStream<Uint8Array>; cancelled: Promise<void> } => {
   const reader = source.getReader();
-  let cancelled = false;
+  let markCancelled = (): void => {};
+  const cancelled = new Promise<void>((resolve) => {
+    markCancelled = resolve;
+  });
 
   const stream = new ReadableStream<Uint8Array>({
     async pull(controller) {
@@ -46,16 +49,12 @@ const openDownload = (
       controller.enqueue(value);
     },
     cancel() {
-      cancelled = true;
+      markCancelled();
     },
   });
 
-  return { stream, isCancelled: () => cancelled };
+  return { stream, cancelled };
 };
-
-/** Lets the stream pipes settle after extraction returns. */
-const settle = (): Promise<void> =>
-  new Promise((resolve) => setTimeout(resolve, 0));
 
 /** Lists the files under `dir`, relative to it, in sorted order. */
 const listFiles = async (dir: string): Promise<string[]> => {
@@ -278,8 +277,9 @@ bdd.describe("extractTarball", () => {
         assert.assertEquals(error.limit, "maxBytes");
         assert.assertEquals(error.max, 64 * 1024);
         assert.assertEquals(await listFiles(dir), []);
-        await settle();
-        assert.assertEquals(source.isCancelled(), true);
+        // The pipe cancels the download after extraction returns; a missing
+        // cancel leaves this waiting until the test times out.
+        await source.cancelled;
       });
     });
 
@@ -327,8 +327,9 @@ bdd.describe("extractTarball", () => {
         assert.assertEquals(error.limit, "maxEntries");
         assert.assertEquals(error.max, 2);
         assert.assertEquals(await listFiles(dir), ["a.txt", "b.txt"]);
-        await settle();
-        assert.assertEquals(source.isCancelled(), true);
+        // The pipe cancels the download after extraction returns; a missing
+        // cancel leaves this waiting until the test times out.
+        await source.cancelled;
       });
     });
 

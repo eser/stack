@@ -13,6 +13,8 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -617,9 +619,16 @@ func TestHttpStreamCloseDoesNotWaitForAStalledRead(t *testing.T) {
 
 	go func() { readDone <- bridgeHttpStreamRead(opened.Handle) }()
 
-	// Give the read time to reach body.Read and park there. Too short only
-	// weakens the test; it can never make it fail spuriously.
-	time.Sleep(100 * time.Millisecond)
+	// Nothing signals that the read parked in body.Read, so look for it in
+	// the goroutine stacks.
+	deadline := time.Now().Add(10 * time.Second)
+	for !goroutineParkedOnNetwork("bridgeHttpStreamRead") {
+		if time.Now().After(deadline) {
+			t.Fatal("the read never parked on the network")
+		}
+
+		time.Sleep(time.Millisecond)
+	}
 
 	closeDone := make(chan string, 1)
 
@@ -638,6 +647,21 @@ func TestHttpStreamCloseDoesNotWaitForAStalledRead(t *testing.T) {
 	case <-time.After(limit):
 		t.Fatalf("the stalled read was not unblocked within %s of the close", limit)
 	}
+}
+
+// goroutineParkedOnNetwork reports whether a goroutine running the package
+// function fn waits on a network read.
+func goroutineParkedOnNetwork(fn string) bool {
+	buf := make([]byte, 1<<20)
+	buf = buf[:runtime.Stack(buf, true)]
+
+	for stack := range strings.SplitSeq(string(buf), "\n\n") {
+		if strings.Contains(stack, "[IO wait") && strings.Contains(stack, "."+fn+"(") {
+			return true
+		}
+	}
+
+	return false
 }
 
 // ─── ai models: close waits for in-flight calls ──────────────────────────────

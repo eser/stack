@@ -60,9 +60,6 @@ func TestServer_Health_HTTP3(t *testing.T) {
 	cert := srv.Cert()
 	require.NotNil(t, cert, "cert must be set after Start")
 
-	// Give the QUIC listener a moment to be ready.
-	time.Sleep(50 * time.Millisecond)
-
 	// Create an HTTP/3 client that pins by the self-signed cert fingerprint.
 	rt := httpclient.NewHTTP3RoundTripper(
 		httpclient.WithH3CertHashes([][]byte{cert.FingerprintBytes}),
@@ -119,8 +116,6 @@ func TestServer_CertFingerprint_HTTP3(t *testing.T) {
 
 	cert := srv.Cert()
 	require.NotNil(t, cert)
-
-	time.Sleep(50 * time.Millisecond)
 
 	rt := httpclient.NewHTTP3RoundTripper(
 		httpclient.WithH3CertHashes([][]byte{cert.FingerprintBytes}),

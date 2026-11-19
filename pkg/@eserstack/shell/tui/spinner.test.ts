@@ -5,6 +5,34 @@ import * as assert from "@eserstack/test-kit/assert";
 import * as types from "./types.ts";
 import * as spinnerMod from "./spinner.ts";
 
+/**
+ * A test context whose `firstWrite` resolves on the first write to its
+ * output. The spinner writes only its animation frames with write(), and its
+ * final lines with writeln(), so this is the first frame.
+ */
+const ctxWithFrameSignal = (): ReturnType<typeof types.createTestContext> & {
+  readonly firstWrite: Promise<void>;
+} => {
+  const test = types.createTestContext();
+  const firstWrite = Promise.withResolvers<void>();
+  const output = test.ctx.output;
+
+  return {
+    ...test,
+    ctx: {
+      ...test.ctx,
+      output: {
+        ...output,
+        write: (...args) => {
+          output.write(...args);
+          firstWrite.resolve();
+        },
+      },
+    },
+    firstWrite: firstWrite.promise,
+  };
+};
+
 nodeTest.test("createSpinner returns handle with all methods", () => {
   const { ctx } = types.createTestContext();
   const s = spinnerMod.createSpinner(ctx, "Loading...");
@@ -80,25 +108,29 @@ nodeTest.test(
 );
 
 nodeTest.test("spinner.start with message overrides initial", async () => {
-  const { ctx, getOutput } = types.createTestContext();
+  const { ctx, getOutput, firstWrite } = ctxWithFrameSignal();
   const s = spinnerMod.createSpinner(ctx, "Original");
   s.start("Override");
-  // Let one frame tick
-  await new Promise((r) => setTimeout(r, 100));
+  await firstWrite;
   s.succeed();
   await ctx.output.flush();
   const out = getOutput();
-  assert.assertStringIncludes(out, "Override");
+  // The frame and the final line both show the new message.
+  assert.assertStringIncludes(out, "⠋ Override");
+  assert.assertStringIncludes(out, "◇  Override");
+  assert.assertEquals(out.includes("Original"), false);
 });
 
 nodeTest.test("spinner.stop clears without output", async () => {
-  const { ctx, getOutput } = types.createTestContext();
+  const { ctx, getOutput, firstWrite } = ctxWithFrameSignal();
   const s = spinnerMod.createSpinner(ctx, "Working...");
   s.start();
-  await new Promise((r) => setTimeout(r, 100));
+  await firstWrite;
   s.stop();
   await ctx.output.flush();
   // After stop, output should just have the clearing \r sequences, no final line
   const out = getOutput();
-  assert.assertNotEquals(out, undefined);
+  assert.assertStringIncludes(out, "⠋ Working...");
+  assert.assertEquals(out.endsWith(`\r${" ".repeat(14)}\r`), true);
+  assert.assertEquals(out.includes("\n"), false);
 });

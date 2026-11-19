@@ -237,6 +237,22 @@ func (b *safeBuffer) String() string {
 	return b.buf.String()
 }
 
+// eofSignallingReader closes eof when the wrapped reader reports io.EOF.
+type eofSignallingReader struct {
+	reader io.Reader
+	eof    chan struct{}
+	once   sync.Once
+}
+
+func (r *eofSignallingReader) Read(p []byte) (int, error) {
+	n, err := r.reader.Read(p)
+	if errors.Is(err, io.EOF) {
+		r.once.Do(func() { close(r.eof) })
+	}
+
+	return n, err //nolint:wrapcheck
+}
+
 // TestReplyIsWrittenAfterReaderEOF pins that the read side ending does not
 // discard replies the write side can still deliver.
 //
@@ -248,17 +264,23 @@ func TestReplyIsWrittenAfterReaderEOF(t *testing.T) {
 	t.Parallel()
 
 	// One request, then immediate EOF -- the reader is done before the handler
-	// has even started.
+	// answers.
 	request := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}` + "\n"
+	reader := &eofSignallingReader{
+		reader: strings.NewReader(request),
+		eof:    make(chan struct{}),
+		once:   sync.Once{},
+	}
 
 	var out safeBuffer
 
 	conn := acpfx.NewConn(
-		strings.NewReader(request), &out, nil,
+		reader, &out, nil,
 		funcHandler{ //nolint:exhaustruct
 			request: func(_ context.Context, _ string, _ json.RawMessage) (any, error) {
-				// Long enough that an undrained connection is certain to lose it.
-				time.Sleep(200 * time.Millisecond)
+				// Answer only once the reader has hit EOF, so the reply can get
+				// out through the drain alone.
+				<-reader.eof
 
 				return map[string]string{"handled": "yes"}, nil
 			},
@@ -402,8 +424,11 @@ func TestLargeMessageSurvives(t *testing.T) {
 func TestCloseUnblocksPendingCalls(t *testing.T) {
 	t.Parallel()
 
+	entered := make(chan struct{})
+
 	client, _ := pair(t, funcHandler{}, funcHandler{ //nolint:exhaustruct
 		request: func(ctx context.Context, _ string, _ json.RawMessage) (any, error) {
+			close(entered)
 			<-ctx.Done() // never answers
 
 			return nil, ctx.Err() //nolint:wrapcheck
@@ -414,7 +439,12 @@ func TestCloseUnblocksPendingCalls(t *testing.T) {
 
 	go func() { done <- client.Call(t.Context(), "session/prompt", nil, nil) }()
 
-	time.Sleep(100 * time.Millisecond)
+	// The far end holds the request, so the Call is pending.
+	select {
+	case <-entered:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the request never reached the far end")
+	}
 
 	_ = client.Close()
 
@@ -431,8 +461,11 @@ func TestCloseUnblocksPendingCalls(t *testing.T) {
 func TestContextCancellationUnblocksCall(t *testing.T) {
 	t.Parallel()
 
+	entered := make(chan struct{})
+
 	client, _ := pair(t, funcHandler{}, funcHandler{ //nolint:exhaustruct
 		request: func(ctx context.Context, _ string, _ json.RawMessage) (any, error) {
+			close(entered)
 			<-ctx.Done()
 
 			return nil, ctx.Err() //nolint:wrapcheck
@@ -445,7 +478,12 @@ func TestContextCancellationUnblocksCall(t *testing.T) {
 
 	go func() { done <- client.Call(ctx, "session/prompt", nil, nil) }()
 
-	time.Sleep(100 * time.Millisecond)
+	// The far end holds the request, so the Call is pending.
+	select {
+	case <-entered:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the request never reached the far end")
+	}
 	cancel()
 
 	select {

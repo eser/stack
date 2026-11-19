@@ -4,14 +4,32 @@ import * as nodeTest from "node:test";
 import * as assert from "@eserstack/test-kit/assert";
 import * as serverWebSocket from "./server-websocket.ts";
 
-/** A wire that records what the socket sends and closes with. */
+/**
+ * A wire that records what the socket sends and closes with; `untilSent`
+ * resolves once it has sent `count` messages.
+ */
 const createFakeWire = (bufferedAfterSend = 0) => {
   const sent: (string | Uint8Array)[] = [];
   const closes: { code: number | null; reason: string }[] = [];
+  const waiters: { count: number; resolve: () => void }[] = [];
+
+  const untilSent = (count: number): Promise<void> => {
+    if (sent.length >= count) {
+      return Promise.resolve();
+    }
+
+    return new Promise<void>((resolve) => {
+      waiters.push({ count, resolve });
+    });
+  };
 
   const wire: serverWebSocket.WebSocketWire = {
     send: (data) => {
       sent.push(data);
+      for (const waiter of waiters.filter((w) => sent.length >= w.count)) {
+        waiters.splice(waiters.indexOf(waiter), 1);
+        waiter.resolve();
+      }
       return bufferedAfterSend;
     },
     close: (code, reason) => {
@@ -19,7 +37,7 @@ const createFakeWire = (bufferedAfterSend = 0) => {
     },
   };
 
-  return { wire, sent, closes };
+  return { wire, sent, closes, untilSent };
 };
 
 const createSocket = (bufferedAfterSend = 0) => {
@@ -199,12 +217,14 @@ nodeTest.test("ServerWebSocket sends strings and every kind of bytes", () => {
 nodeTest.test(
   "ServerWebSocket keeps a Blob in order with the messages after it",
   async () => {
-    const { socket, events, sent } = createSocket();
+    const { socket, events, sent, untilSent } = createSocket();
     events.opened();
 
     socket.send(new Blob(["blob"]));
     socket.send("after");
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    // The Blob's bytes are read asynchronously; both messages are on the
+    // wire once two sends happened.
+    await untilSent(2);
 
     assert.assertEquals(sent, [new TextEncoder().encode("blob"), "after"]);
   },

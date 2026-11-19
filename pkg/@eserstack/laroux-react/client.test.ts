@@ -11,7 +11,64 @@ import * as client from "./client.ts";
 import * as protocol from "./protocol.ts";
 import type { RSCChunk } from "./protocol.ts";
 
-const TEST_STREAM_PROCESSING_DELAY_MS = 10;
+/**
+ * Read a root component the way React renders it: while it suspends on a
+ * chunk that has not arrived, wait for that chunk and read again. Resolves
+ * with what the root returns once its chunks are there, and rejects with the
+ * error a failed chunk carries.
+ */
+// The root component and its value come from the RSC parser, untyped.
+// oxlint-disable-next-line typescript/no-explicit-any
+async function readWhenReady(root: () => any): Promise<any> {
+  while (true) {
+    try {
+      return root();
+    } catch (thrown) {
+      if (!isThenable(thrown)) {
+        throw thrown;
+      }
+      // Each round waits for the chunk the root suspended on.
+      // oxlint-disable-next-line no-await-in-loop
+      await toPromise(thrown);
+    }
+  }
+}
+
+/** A value with a `then` method, such as the chunk a suspending read throws. */
+type Thenable = {
+  then: (
+    onResolve: (value: unknown) => void,
+    onReject: (error: unknown) => void,
+  ) => void;
+};
+
+const isThenable = (value: unknown): value is Thenable =>
+  typeof value === "object" &&
+  value !== null &&
+  "then" in value &&
+  typeof value.then === "function";
+
+/**
+ * The chunk a read suspends on: an internal thenable the client throws and
+ * does not export.
+ */
+const suspensionOf = (read: () => unknown): Thenable => {
+  try {
+    read();
+  } catch (thrown) {
+    if (isThenable(thrown)) {
+      return thrown;
+    }
+    throw thrown;
+  }
+  throw new Error("the read returned a value instead of suspending");
+};
+
+/** A promise that settles as the thenable does. */
+const toPromise = (thenable: Thenable): Promise<unknown> =>
+  new Promise((resolve, reject) => {
+    thenable.then(resolve, reject);
+  });
 
 nodeTest.test(
   "track-l-delete: RSC Client - Parse Simple JSON Stream",
@@ -22,13 +79,7 @@ nodeTest.test(
 
     const stream = createMockStream(chunks);
     const RSCTreeRoot = await client.createFromReadableStream(stream);
-
-    // Wait for stream processing to complete
-    await new Promise((resolve) =>
-      setTimeout(resolve, TEST_STREAM_PROCESSING_DELAY_MS),
-    );
-
-    const result = RSCTreeRoot();
+    const result = await readWhenReady(RSCTreeRoot);
 
     assert.assertExists(result);
     assert.assertEquals(result.message, "Hello");
@@ -59,13 +110,7 @@ nodeTest.test("track-l-delete: RSC Client - Parse Array", async () => {
 
   const stream = createMockStream(chunks);
   const RSCTreeRoot = await client.createFromReadableStream(stream);
-
-  // Wait for stream processing to complete
-  await new Promise((resolve) =>
-    setTimeout(resolve, TEST_STREAM_PROCESSING_DELAY_MS),
-  );
-
-  const result = RSCTreeRoot();
+  const result = await readWhenReady(RSCTreeRoot);
 
   assert.assertExists(result);
   assert.assertEquals(Array.isArray(result), true);
@@ -76,13 +121,7 @@ nodeTest.test("track-l-delete: RSC Client - Parse Primitive", async () => {
 
   const stream = createMockStream(chunks);
   const RSCTreeRoot = await client.createFromReadableStream(stream);
-
-  // Wait for stream processing to complete
-  await new Promise((resolve) =>
-    setTimeout(resolve, TEST_STREAM_PROCESSING_DELAY_MS),
-  );
-
-  const result = RSCTreeRoot();
+  const result = await readWhenReady(RSCTreeRoot);
 
   assert.assertEquals(result, "Hello, RSC!");
 });
@@ -92,13 +131,7 @@ nodeTest.test("track-l-delete: RSC Client - Parse Null", async () => {
 
   const stream = createMockStream(chunks);
   const RSCTreeRoot = await client.createFromReadableStream(stream);
-
-  // Wait for stream processing to complete
-  await new Promise((resolve) =>
-    setTimeout(resolve, TEST_STREAM_PROCESSING_DELAY_MS),
-  );
-
-  const result = RSCTreeRoot();
+  const result = await readWhenReady(RSCTreeRoot);
 
   assert.assertEquals(result, null);
 });
@@ -108,13 +141,7 @@ nodeTest.test("track-l-delete: RSC Client - Parse Number", async () => {
 
   const stream = createMockStream(chunks);
   const RSCTreeRoot = await client.createFromReadableStream(stream);
-
-  // Wait for stream processing to complete
-  await new Promise((resolve) =>
-    setTimeout(resolve, TEST_STREAM_PROCESSING_DELAY_MS),
-  );
-
-  const result = RSCTreeRoot();
+  const result = await readWhenReady(RSCTreeRoot);
 
   assert.assertEquals(result, 42);
 });
@@ -126,13 +153,7 @@ nodeTest.test("track-l-delete: RSC Client - Parse Nested Object", async () => {
 
   const stream = createMockStream(chunks);
   const RSCTreeRoot = await client.createFromReadableStream(stream);
-
-  // Wait for stream processing to complete
-  await new Promise((resolve) =>
-    setTimeout(resolve, TEST_STREAM_PROCESSING_DELAY_MS),
-  );
-
-  const result = RSCTreeRoot();
+  const result = await readWhenReady(RSCTreeRoot);
 
   assert.assertExists(result);
   assert.assertEquals(result.nested.deep.value, 123);
@@ -161,24 +182,38 @@ function createMockStream(chunks: RSCChunk[]): ReadableStream<Uint8Array> {
 // Stream failures
 // ============================================================================
 
-/** Let every queued microtask run, so the client applies what it was sent. */
-const flushMicrotasks = (): Promise<void> =>
-  new Promise((resolve) => setTimeout(resolve, 0));
-
-/** A stream the test feeds line by line and then closes or fails. */
+/**
+ * A stream the test feeds line by line and then closes or fails.
+ * `waitForRead` resolves once the client has applied every line sent so far
+ * and asks the stream for the next one.
+ */
 function createControlledStream(): {
   stream: ReadableStream<Uint8Array>;
   send: (chunk: RSCChunk) => void;
   close: () => void;
   fail: (error: Error) => void;
+  waitForRead: () => Promise<void>;
 } {
   const encoder = new TextEncoder();
   let controller: ReadableStreamDefaultController<Uint8Array> | null = null;
-  const stream = new ReadableStream<Uint8Array>({
-    start(streamController) {
-      controller = streamController;
+  // With a high-water mark of 0 the stream calls pull only when a reader
+  // waits on an empty queue, which is the client asking for the next line.
+  let reading = false;
+  const readWaiters: (() => void)[] = [];
+  const stream = new ReadableStream<Uint8Array>(
+    {
+      start(streamController) {
+        controller = streamController;
+      },
+      pull() {
+        reading = true;
+        for (const wake of readWaiters.splice(0)) {
+          wake();
+        }
+      },
     },
-  });
+    { highWaterMark: 0 },
+  );
 
   const requireController = () => {
     if (controller === null) {
@@ -189,12 +224,20 @@ function createControlledStream(): {
 
   return {
     stream,
-    send: (chunk) =>
+    send: (chunk) => {
+      reading = false;
       requireController().enqueue(
         encoder.encode(protocol.serializeChunk(chunk)),
-      ),
+      );
+    },
     close: () => requireController().close(),
     fail: (error) => requireController().error(error),
+    waitForRead: () =>
+      reading
+        ? Promise.resolve()
+        : new Promise<void>((resolve) => {
+            readWaiters.push(resolve);
+          }),
   };
 }
 
@@ -256,9 +299,8 @@ for (const entryPoint of STREAM_ENTRY_POINTS) {
       for (const chunk of SUSPENSE_WITH_FORWARD_REFERENCE) {
         feed.send(chunk);
       }
-      await flushMicrotasks();
 
-      const reader = findChunkReader(RSCTreeRoot());
+      const reader = findChunkReader(await readWhenReady(RSCTreeRoot));
 
       // React suspends on the chunk it is thrown and waits on its listeners.
       // The thrown chunk is an internal thenable the client does not export.
@@ -293,7 +335,8 @@ nodeTest.test(
     for (const chunk of SUSPENSE_WITH_FORWARD_REFERENCE) {
       feed.send(chunk);
     }
-    await flushMicrotasks();
+    // Render once the root has arrived, so the boundary is what waits.
+    await readWhenReady(RSCTreeRoot);
 
     const renderErrors: unknown[] = [];
     const html = await ReactDOMServer.renderToReadableStream(
@@ -303,10 +346,11 @@ nodeTest.test(
 
     feed.fail(new Error("connection reset"));
 
-    // Without the rejection the boundary waits forever, so bound the wait.
+    // Without the rejection the boundary waits forever. The bound only stops
+    // that hang with a clear failure; a render that works ends long before.
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timedOut = new Promise<"timed out">((resolve) => {
-      timer = setTimeout(() => resolve("timed out"), 2000);
+      timer = setTimeout(() => resolve("timed out"), 10_000);
     });
     const outcome = await Promise.race([
       html.allReady.then(() => "ready" as const),
@@ -360,11 +404,17 @@ nodeTest.test(
     for (const chunk of SUSPENSE_WITH_FORWARD_REFERENCE) {
       feed.send(chunk);
     }
-    await flushMicrotasks();
-    const reader = findChunkReader(RSCTreeRoot());
+    const reader = findChunkReader(await readWhenReady(RSCTreeRoot));
+
+    const suspendedOn = suspensionOf(() => reader.read());
 
     feed.close();
-    await flushMicrotasks();
+    // Closing the stream fails chunk 2, which rejects what the read waits on.
+    await assert.assertRejects(
+      () => toPromise(suspendedOn),
+      Error,
+      "the stream ended before chunk 2 arrived",
+    );
 
     assert.assertThrows(
       () => reader.read(),
@@ -386,8 +436,11 @@ nodeTest.test(
         }),
       ),
     );
-    await flushMicrotasks();
-
+    await assert.assertRejects(
+      () => readWhenReady(RSCTreeRoot),
+      Error,
+      "503 Service Unavailable",
+    );
     assert.assertThrows(() => RSCTreeRoot(), Error, "503 Service Unavailable");
   },
 );
@@ -542,9 +595,9 @@ nodeTest.test(
         },
       ]),
     );
-    await flushMicrotasks();
-
-    const boundary = RSCTreeRoot() as React.ReactElement<{ children: string }>;
+    const boundary = (await readWhenReady(RSCTreeRoot)) as React.ReactElement<{
+      children: string;
+    }>;
     assert.assertEquals(boundary.type, React.Suspense);
     assert.assertEquals(boundary.props.children, "$5 off");
   },
@@ -600,7 +653,8 @@ nodeTest.test(
     const valuePromise = client.createValueFromReadableStream(feed.stream);
 
     feed.send({ type: "J", id: 0, value: { title: "$1" } });
-    await flushMicrotasks();
+    // The client has applied chunk 0 and waits for chunk 1 when it fails.
+    await feed.waitForRead();
     feed.fail(new Error("connection reset"));
 
     await assert.assertRejects(() => valuePromise, Error, "connection reset");

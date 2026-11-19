@@ -3,7 +3,8 @@ package noskillsserverfx
 import (
 	"context"
 	"encoding/json"
-	"sync"
+	"fmt"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -11,35 +12,55 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// ledgerLineCount returns how many lines the session's ledger holds.
-func ledgerLineCount(entry *SessionEntry) (int, error) {
-	count := 0
-	err := entry.Ledger.Replay(context.Background(), func([]byte) bool {
-		count++
-
-		return true
-	})
-
-	return count, err
-}
-
 // waitForLedgerEvent waits until the session's ledger holds the sdk_event
 // with text.
 func waitForLedgerEvent(t *testing.T, entry *SessionEntry, text string) {
 	t.Helper()
 
-	require.Eventually(t, func() bool {
-		found := false
-		err := entry.Ledger.Replay(context.Background(), func(raw []byte) bool {
-			var line seqLine
+	require.NoError(t, awaitLedgerEvent(entry, text))
+}
 
-			found = json.Unmarshal(raw, &line) == nil && line.Type == "sdk_event" && line.Text == text
+// awaitLedgerEvent returns once the session's ledger holds the sdk_event
+// with text. A session broadcasts an event only after the ledger took its
+// line, so a probe client registered before the ledger is read sees the
+// event if the read did not.
+func awaitLedgerEvent(entry *SessionEntry, text string) error {
+	probeID := "probe-" + text
+	probe := entry.Broadcaster.Register(probeID)
 
-			return !found
-		})
+	defer entry.Broadcaster.Unregister(probeID)
 
-		return err == nil && found
-	}, 10*time.Second, 10*time.Millisecond, "the ledger never held the sdk_event %q", text)
+	isEvent := func(raw []byte) bool {
+		var line seqLine
+
+		return json.Unmarshal(raw, &line) == nil && line.Type == "sdk_event" && line.Text == text
+	}
+
+	found := false
+	if err := entry.Ledger.Replay(context.Background(), func(raw []byte) bool {
+		found = isEvent(raw)
+
+		return !found
+	}); err != nil {
+		return fmt.Errorf("replay the ledger: %w", err)
+	}
+
+	deadline := time.After(10 * time.Second)
+
+	for !found {
+		select {
+		case evt, ok := <-probe:
+			if !ok {
+				return fmt.Errorf("the session closed before it journalled the sdk_event %q", text)
+			}
+
+			found = evt.Type == "sdk_event" && isEvent(evt.Payload)
+		case <-deadline:
+			return fmt.Errorf("the ledger never held the sdk_event %q", text)
+		}
+	}
+
+	return nil
 }
 
 // readUntil reads lines until the sdk_event with text and returns every line
@@ -134,19 +155,8 @@ func TestAttachEventsCarryTheirLedgerLine(t *testing.T) {
 				// stopping the test.
 				worker.Push(ledgerEvent("late"))
 
-				deadline := time.Now().Add(10 * time.Second)
-				for {
-					if count, err := ledgerLineCount(entry); err == nil && count == 3 {
-						return
-					}
-
-					if time.Now().After(deadline) {
-						t.Errorf("the pump never journalled the event pushed before the replay")
-
-						return
-					}
-
-					time.Sleep(10 * time.Millisecond)
+				if err := awaitLedgerEvent(entry, "late"); err != nil {
+					t.Errorf("the pump never journalled the event pushed before the replay: %v", err)
 				}
 			},
 		},
@@ -164,11 +174,15 @@ func TestAttachEventsCarryTheirLedgerLine(t *testing.T) {
 			require.NoError(t, entry.Ledger.Append([]byte(`{"type":"sdk_event","text":"two"}`)))
 
 			if tt.beforeReplay != nil {
-				var once sync.Once
+				// Not a sync.Once: beforeReplay registers a probe client,
+				// which runs this hook again from inside it.
+				var ran atomic.Bool
 
 				entry.Broadcaster.mu.Lock()
 				entry.Broadcaster.onRegister = func() {
-					once.Do(func() { tt.beforeReplay(t, worker, entry) })
+					if ran.CompareAndSwap(false, true) {
+						tt.beforeReplay(t, worker, entry)
+					}
 				}
 				entry.Broadcaster.mu.Unlock()
 			}

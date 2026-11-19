@@ -4,6 +4,7 @@ import (
 	"context"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/eser/stack/pkg/ajan/processfx"
@@ -56,66 +57,82 @@ func TestStartGoroutineIsConcurrencySafe(t *testing.T) {
 	process.Shutdown()
 }
 
-// TestShutdownWaitsForGoroutines guards that Shutdown actually blocks on the
-// managed goroutines rather than returning immediately -- the property that
-// makes calling it after Wait meaningful.
-func TestShutdownWaitsForGoroutines(t *testing.T) {
-	t.Parallel()
+// newBubbleProcess builds a Process without New, whose signal registration
+// cannot run inside a synctest bubble. Shutdown and StartGoroutine need none of
+// it.
+func newBubbleProcess(baseCtx context.Context, shutdownTimeout time.Duration) *processfx.Process {
+	ctx, cancel := context.WithCancel(baseCtx)
 
-	process := processfx.New(t.Context(), nil)
-	process.ShutdownTimeout = 10 * time.Second
-
-	finished := make(chan struct{})
-
-	process.StartGoroutine("slow", func(ctx context.Context) error {
-		<-ctx.Done()
-		time.Sleep(150 * time.Millisecond)
-		close(finished)
-
-		return nil
-	})
-
-	process.Cancel()
-	process.Shutdown()
-
-	select {
-	case <-finished:
-		// Shutdown returned only after the goroutine completed.
-	default:
-		t.Fatal("Shutdown returned before its managed goroutine finished")
+	return &processfx.Process{ //nolint:exhaustruct
+		BaseCtx:         baseCtx,
+		Ctx:             ctx,
+		Cancel:          cancel,
+		ShutdownTimeout: shutdownTimeout,
 	}
 }
 
+// TestShutdownWaitsForGoroutines guards that Shutdown actually blocks on the
+// managed goroutines rather than returning immediately -- the property that
+// makes calling it after Wait meaningful.
+//
+// The goroutine's sleep runs on the bubble's clock, which only moves once
+// Shutdown is blocked as well, so a Shutdown that returned early is caught
+// every time.
+func TestShutdownWaitsForGoroutines(t *testing.T) {
+	t.Parallel()
+
+	synctest.Test(t, func(t *testing.T) {
+		process := newBubbleProcess(t.Context(), 10*time.Second)
+
+		finished := make(chan struct{})
+
+		process.StartGoroutine("slow", func(ctx context.Context) error {
+			<-ctx.Done()
+			time.Sleep(150 * time.Millisecond)
+			close(finished)
+
+			return nil
+		})
+
+		process.Cancel()
+		process.Shutdown()
+
+		select {
+		case <-finished:
+			// Shutdown returned only after the goroutine completed.
+		default:
+			t.Fatal("Shutdown returned before its managed goroutine finished")
+		}
+	})
+}
+
 // TestShutdownHonoursTimeout ensures a goroutine that ignores cancellation
-// cannot wedge shutdown forever.
+// cannot wedge shutdown forever. On the bubble's clock Shutdown returns at
+// exactly its timeout.
 func TestShutdownHonoursTimeout(t *testing.T) {
 	t.Parallel()
 
-	process := processfx.New(t.Context(), nil)
-	process.ShutdownTimeout = 200 * time.Millisecond
+	synctest.Test(t, func(t *testing.T) {
+		const timeout = 200 * time.Millisecond
 
-	release := make(chan struct{})
+		process := newBubbleProcess(t.Context(), timeout)
 
-	process.StartGoroutine("stuck", func(_ context.Context) error {
-		<-release
+		release := make(chan struct{})
+		defer close(release)
 
-		return nil
-	})
+		process.StartGoroutine("stuck", func(_ context.Context) error {
+			<-release
 
-	process.Cancel()
+			return nil
+		})
 
-	done := make(chan struct{})
+		process.Cancel()
 
-	go func() {
+		start := time.Now()
 		process.Shutdown()
-		close(done)
-	}()
 
-	select {
-	case <-done:
-	case <-time.After(5 * time.Second):
-		t.Fatal("Shutdown ignored ShutdownTimeout")
-	}
-
-	close(release)
+		if elapsed := time.Since(start); elapsed != timeout {
+			t.Errorf("Shutdown returned after %v, want its timeout of %v", elapsed, timeout)
+		}
+	})
 }

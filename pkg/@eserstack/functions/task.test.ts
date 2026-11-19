@@ -340,12 +340,10 @@ bdd.describe("task", () => {
     });
 
     bdd.it("times out after specified duration", async () => {
-      let slowTimerId: ReturnType<typeof setTimeout> | undefined;
-      const slow: Task<number, string> = task.task(() => {
-        return new Promise<results.Result<number, string>>((resolve) => {
-          slowTimerId = setTimeout(() => resolve(results.ok(42)), 500);
-        });
-      });
+      // Never settles, so only the timeout can end the run.
+      const slow: Task<number, string> = task.task(
+        () => new Promise<results.Result<number, string>>(() => {}),
+      );
 
       const abortable = task.withAbort(slow, 10);
       const controller = new AbortController();
@@ -353,8 +351,6 @@ bdd.describe("task", () => {
       const result = await task.runTask(abortable, {
         signal: controller.signal,
       });
-      // Clean up the slow task's timer that was abandoned by the race
-      if (slowTimerId !== undefined) clearTimeout(slowTimerId);
 
       assert.assert(results.isFail(result));
       assert.assertEquals((result.error as AbortError)._tag, "AbortError");

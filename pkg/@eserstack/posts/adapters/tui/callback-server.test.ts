@@ -4,6 +4,8 @@ import * as net from "node:net";
 import * as os from "node:os";
 import * as nodeTest from "node:test";
 import * as assert from "@eserstack/test-kit/assert";
+import * as mock from "@eserstack/test-kit/mock";
+import { runtime } from "@eserstack/standards/cross-runtime";
 import * as callbackServer from "./callback-server.ts";
 
 const freePort = async (): Promise<number> => {
@@ -36,6 +38,34 @@ const canConnect = (host: string, port: number): Promise<boolean> =>
       resolve(false);
     });
   });
+
+/**
+ * Starts waitForOAuthCallback and resolves once its server listens. The
+ * receiver starts the server through runtime.http.serve, which resolves when
+ * the address is bound; the stub hands that promise to the test.
+ */
+const startReceiver = async (
+  expected: callbackServer.CallbackExpectation,
+  timeoutMs: number,
+): Promise<{ pending: Promise<{ code: string; state: string }> }> => {
+  const serve = runtime.http.serve.bind(runtime.http);
+  const started = Promise.withResolvers<void>();
+  using _serve = mock.stub(runtime.http, "serve", (options, handler) => {
+    const serving = serve(options, handler);
+    serving.then(
+      () => started.resolve(),
+      (error: unknown) => started.reject(error),
+    );
+    return serving;
+  });
+
+  const pending = callbackServer.waitForOAuthCallback(expected, timeoutMs);
+  // A failure to bind rejects `pending` as well; this await reports it first.
+  pending.catch(() => {});
+  await started.promise;
+
+  return { pending };
+};
 
 nodeTest.test("expectationFor accepts loopback redirect URIs only", () => {
   const e = callbackServer.expectationFor(
@@ -89,8 +119,7 @@ nodeTest.test("a foreign request does not end the pending login", async () => {
     `http://127.0.0.1:${port}/callback`,
     "issued-state",
   );
-  const pending = callbackServer.waitForOAuthCallback(expected, 5_000);
-  await new Promise((r) => setTimeout(r, 50));
+  const { pending } = await startReceiver(expected, 5_000);
 
   const foreignQueries = [
     "/?code=ATTACKER",
@@ -129,8 +158,7 @@ nodeTest.test("the receiver binds loopback, not every interface", async () => {
     `http://127.0.0.1:${port}/callback`,
     "s",
   );
-  const pending = callbackServer.waitForOAuthCallback(expected, 5_000);
-  await new Promise((r) => setTimeout(r, 50));
+  const { pending } = await startReceiver(expected, 5_000);
 
   const external = Object.values(os.networkInterfaces())
     .flat()

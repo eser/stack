@@ -58,7 +58,7 @@ case "$mode" in
     ;;
   hang)
     say "turn $n is working"
-    touch "$FAKE_DIR/started"
+    echo > "$FAKE_DIR/started"
     exec sleep 600
     ;;
 esac
@@ -231,6 +231,13 @@ func TestRunBinaryInterruptReleasesTheTurn(t *testing.T) {
 	root := writeRunProject(t, noskillsfx.PhaseExecuting, "  allowGit: true\n")
 	binDir, fakeDir := fakeClaude(t, "hang")
 
+	// The hanging turn writes to this FIFO, so the test learns the moment it
+	// started.
+	startedFIFO := filepath.Join(fakeDir, "started")
+	if err := syscall.Mkfifo(startedFIFO, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
 	cmd := exec.Command(binary, "run", "--unattended") //nolint:noctx // the test ends it with SIGINT
 	cmd.Dir = root
 	cmd.Env = runEnviron(binDir, fakeDir, binary)
@@ -248,19 +255,27 @@ func TestRunBinaryInterruptReleasesTheTurn(t *testing.T) {
 
 	go func() { exited <- cmd.Wait() }()
 
-	deadline := time.Now().Add(30 * time.Second)
-	for {
-		if _, err := os.Stat(filepath.Join(fakeDir, "started")); err == nil {
-			break
+	started := make(chan error, 1)
+
+	go func() {
+		_, err := os.ReadFile(startedFIFO) //nolint:gosec // G304: the test's FIFO; returns once the turn wrote and closed it
+		started <- err
+	}()
+
+	select {
+	case err := <-started:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(30 * time.Second):
+		_ = cmd.Process.Kill()
+
+		// Open the write end once, so the pending read ends.
+		if writer, err := os.OpenFile(startedFIFO, os.O_WRONLY|syscall.O_NONBLOCK, 0); err == nil { //nolint:gosec // G304: the test's FIFO
+			_ = writer.Close()
 		}
 
-		if time.Now().After(deadline) {
-			_ = cmd.Process.Kill()
-
-			t.Fatalf("the turn never started:\n%s\n%s", stdout.String(), stderr.String())
-		}
-
-		time.Sleep(20 * time.Millisecond)
+		t.Fatalf("the turn never started:\n%s\n%s", stdout.String(), stderr.String())
 	}
 
 	// The turn is in flight: the loop holds it, as this process.
@@ -312,8 +327,10 @@ func TestRunBinaryInterruptReleasesTheTurn(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	// Once the run is gone the agent may be a zombie until init reaps it,
+	// which signals nothing here, so poll.
 	gone := false
-	for range 100 {
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); {
 		if err := syscall.Kill(pid, 0); errors.Is(err, syscall.ESRCH) {
 			gone = true
 

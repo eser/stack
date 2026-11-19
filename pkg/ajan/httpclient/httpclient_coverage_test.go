@@ -7,6 +7,7 @@ import (
 	"crypto/tls"
 	"net/http"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/eser/stack/pkg/ajan/httpclient"
@@ -69,32 +70,46 @@ func TestCircuitBreaker_State_TransitionsToOpen(t *testing.T) {
 	}
 }
 
+// The breaker reads time.Now, so the reset timeout passes on the bubble's
+// clock.
 func TestCircuitBreaker_HalfOpen_TransitionsToClosed(t *testing.T) {
 	t.Parallel()
 
-	cb := httpclient.NewCircuitBreaker(&httpclient.CircuitBreakerConfig{
-		Enabled:               true,
-		FailureThreshold:      1,
-		ResetTimeout:          time.Nanosecond, // immediate reset
-		HalfOpenSuccessNeeded: 1,
+	synctest.Test(t, func(t *testing.T) {
+		const resetTimeout = 10 * time.Second
+
+		cb := httpclient.NewCircuitBreaker(&httpclient.CircuitBreakerConfig{
+			Enabled:               true,
+			FailureThreshold:      1,
+			ResetTimeout:          resetTimeout,
+			HalfOpenSuccessNeeded: 1,
+		})
+
+		cb.OnFailure()
+
+		time.Sleep(resetTimeout)
+
+		if cb.IsAllowed() {
+			t.Fatal("IsAllowed = true at the reset timeout, want the circuit still open")
+		}
+
+		time.Sleep(time.Nanosecond)
+
+		if !cb.IsAllowed() {
+			t.Fatal("IsAllowed = false past the reset timeout, want a trial request")
+		}
+
+		if cb.State() != httpclient.StateHalfOpen {
+			t.Fatalf("expected StateHalfOpen past the reset timeout, got %s", cb.State())
+		}
+
+		// Success in HalfOpen → Closed
+		cb.OnSuccess()
+
+		if cb.State() != httpclient.StateClosed {
+			t.Fatalf("expected StateClosed after success in HalfOpen, got %s", cb.State())
+		}
 	})
-
-	cb.OnFailure()
-	// Wait for reset timeout to pass
-	time.Sleep(5 * time.Millisecond)
-
-	// IsAllowed transitions to HalfOpen
-	cb.IsAllowed()
-
-	if cb.State() != httpclient.StateHalfOpen {
-		t.Logf("state=%s (may have transitioned)", cb.State())
-	}
-
-	// Success in HalfOpen → Closed
-	cb.OnSuccess()
-	if cb.State() != httpclient.StateClosed {
-		t.Fatalf("expected StateClosed after success in HalfOpen, got %s", cb.State())
-	}
 }
 
 func TestCircuitBreaker_OnSuccess_InClosed_ResetsCount(t *testing.T) {

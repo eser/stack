@@ -33,6 +33,9 @@ const nodeMajor = Number(crossRuntime.runtime.version.split(".")[0]);
 
 let flakyCalls = 0;
 
+/** Tells the fixture that the server holds its /slow request. */
+let slowArrived: (() => void) | null = null;
+
 const handler = async (request: Request): Promise<Response> => {
   const url = new URL(request.url);
   switch (url.pathname) {
@@ -59,13 +62,11 @@ const handler = async (request: Request): Promise<Response> => {
         }),
       );
     case "/slow":
-      // Until the client goes away, which the abort makes it do.
+      // Until the client goes away, which only the abort makes it do before
+      // the client's own timeout.
+      slowArrived?.();
       await new Promise((resolve) => {
-        const timer = setTimeout(resolve, 3_000);
-        request.signal.addEventListener("abort", () => {
-          clearTimeout(timer);
-          resolve(undefined);
-        });
+        request.signal.addEventListener("abort", resolve, { once: true });
       });
       return new Response("too late");
     case "/flaky":
@@ -140,7 +141,7 @@ nodeTest.test(
 
     try {
       // Asynchronous on purpose: the server above runs on this thread.
-      const { stdout } = await util.promisify(childProcess.execFile)(
+      const run = util.promisify(childProcess.execFile)(
         crossRuntime.runtime.process.execPath(),
         [
           "--no-experimental-ffi",
@@ -150,6 +151,12 @@ nodeTest.test(
         ],
         { encoding: "utf8", timeout: 60_000 },
       );
+      // The fixture aborts its /slow request once this line arrives, so the
+      // abort lands on a request the server holds.
+      slowArrived = () => {
+        run.child.stdin?.end("slow\n");
+      };
+      const { stdout } = await run;
 
       const seen = JSON.parse(stdout.trim());
       assert.assertEquals(seen.reactor, true);
@@ -169,12 +176,8 @@ nodeTest.test(
       assert.assertStringIncludes(seen.otherScheme.location, "https://");
       assert.assertEquals(seen.streamed, "one two three");
       assert.assertEquals(seen.formatsDuringWait, true);
+      // The server never answers /slow, so the AbortError is what ended it.
       assert.assertEquals(seen.aborted, "AbortError");
-      assert.assertEquals(
-        seen.abortMs < 2_000,
-        true,
-        `abort took ${seen.abortMs} ms`,
-      );
       assert.assertEquals(seen.afterAbort, "hello wasm");
       // Two 503s, then the answer: the retry rules of the native bridge.
       assert.assertEquals(seen.retried, {
@@ -183,6 +186,7 @@ nodeTest.test(
         retries: 2,
       });
     } finally {
+      slowArrived = null;
       server.closeAllConnections();
       await new Promise((done) => server.close(done));
     }

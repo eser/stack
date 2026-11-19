@@ -410,12 +410,12 @@ nodeTest.test("pipeline should propagate layer errors", async () => {
 });
 
 nodeTest.test("pipeline timeout should reject with TimeoutError", async () => {
-  // Use a slow layer that delays longer than the timeout
+  // A layer whose transform never settles, so only the timeout ends the run.
   const slowLayer = defineLayer.defineLayer({
     name: "slow",
     create: () => ({
       transform(_chunk, _controller) {
-        return new Promise((resolve) => setTimeout(resolve, 10000));
+        return new Promise<void>(() => {});
       },
     }),
   });
@@ -428,7 +428,7 @@ nodeTest.test("pipeline timeout should reject with TimeoutError", async () => {
         .through(slowLayer)
         .to(sinks.nullSink())
         .run({ timeout: 50 }),
-    Error,
+    types.TimeoutError,
   );
 });
 
@@ -489,7 +489,7 @@ nodeTest.test("output with layers should transform data", async () => {
 });
 
 nodeTest.test("output error handler should receive context", async () => {
-  let receivedContext: ErrorContext | undefined;
+  const received = Promise.withResolvers<ErrorContext>();
 
   const failLayer = defineLayer.defineLayer({
     name: "fail",
@@ -504,18 +504,18 @@ nodeTest.test("output error handler should receive context", async () => {
     sink: sinks.buffer(),
     layers: [failLayer],
     onError: (ctx) => {
-      receivedContext = ctx;
+      received.resolve(ctx);
     },
   });
 
   out.write("trigger");
   await out.flush();
 
-  // Give async error propagation time to fire
-  await new Promise((r) => setTimeout(r, 100));
-
-  assert.assertExists(receivedContext);
-  assert.assertExists(receivedContext!.error);
+  // The layer's error reaches the handler through the sink pipe, after the
+  // flush; a handler that is never called leaves this waiting until the test
+  // times out.
+  const receivedContext = await received.promise;
+  assert.assertExists(receivedContext.error);
 });
 
 nodeTest.test("output pipe() should return a new independent output", () => {
@@ -528,8 +528,8 @@ nodeTest.test("output pipe() should return a new independent output", () => {
 
 // A stalled drain leaves the promise pending with nothing else in the event
 // loop, so the bound turns that into a test failure with a message instead of
-// a runner abort.
-const STALL_BOUND_MS = 1_000;
+// a runner abort. It only catches that hang, so it is far above a drain's time.
+const STALL_BOUND_MS = 10_000;
 
 const resolvesWithin = async (
   promise: Promise<void>,
@@ -590,9 +590,10 @@ nodeTest.test(
     await gated.firstWriteStarted;
 
     out.writeln("second, enqueued while the first write is in flight");
-    // Gives any drain the second writeln scheduled the chance to run while the
-    // first write still waits on the gate.
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    // Drains run as microtasks, and every microtask runs before the next
+    // macrotask, so any drain the second writeln scheduled has run by the end
+    // of this one while the first write still waits on the gate.
+    await new Promise((resolve) => setImmediate(resolve));
 
     gated.open();
     await resolvesWithin(out.flush(), "flush after the overlapping write");
@@ -638,7 +639,8 @@ nodeTest.test("output write after close should be ignored", async () => {
   out.write("before");
   await out.close();
   out.write("after"); // should be silently ignored
-  await new Promise((r) => setTimeout(r, 20));
+  // Waits for any drain the ignored write could have scheduled.
+  await out.flush();
 
   assert.assertEquals(buf.items().length, 1);
   assert.assertEquals(buf.items()[0], "before");

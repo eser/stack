@@ -10,14 +10,11 @@ const ctxWithKeys = (
 ): ReturnType<typeof types.createTestContext> => {
   const test = types.createTestContext();
 
-  (async () => {
-    for (const key of keys) {
-      // Keys go in one at a time, in order, as a user would type them.
-      // oxlint-disable-next-line no-await-in-loop
-      await new Promise((r) => setTimeout(r, 10));
-      test.pushInput(key);
-    }
-  })();
+  // Each key is its own chunk on the input stream, and the prompt reads one
+  // chunk per keypress, so the keys arrive in order as a user types them.
+  for (const key of keys) {
+    test.pushInput(key);
+  }
 
   return test;
 };

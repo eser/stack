@@ -427,25 +427,28 @@ func TestDashboardPaintsTheClaudeCodeCorpus(t *testing.T) {
 
 		var frames []json.RawMessage
 
-		deadline := time.Now().Add(screenSettle)
+		deadline := time.After(screenSettle)
+		timedOut := false
 
 		for {
+			next := socket.nextSend()
 			all, _ := socket.state()
 			frames = screenFrames(t, all, pane)
 
 			stepPainter := newScreenPainter()
 			paintFrames(t, stepPainter, frames)
 
-			if stepPainter.cols == corpus.Cols && stepPainter.rows == corpus.Rows {
-				got := stepPainter.scene()
-				if assert.ObjectsAreEqual(want, got) || time.Now().After(deadline) {
-					break
-				}
-			} else if time.Now().After(deadline) {
-				break
+			painted := stepPainter.cols == corpus.Cols && stepPainter.rows == corpus.Rows &&
+				assert.ObjectsAreEqual(want, stepPainter.scene())
+			if painted || timedOut {
+				break // on a timeout the checks below report the difference
 			}
 
-			time.Sleep(5 * time.Millisecond)
+			select {
+			case <-next:
+			case <-deadline:
+				timedOut = true
+			}
 		}
 
 		stepFrames := frames[seen:]

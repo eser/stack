@@ -214,13 +214,15 @@ func TestForwardEventsEndsWhenTheMuxSocketFellBehind(t *testing.T) {
 type pipeReader struct {
 	mu    sync.Mutex
 	lines []remoteLine
-	done  chan struct{}
+	// read is closed and replaced on every line, so a waiter wakes on it.
+	read chan struct{}
+	done chan struct{}
 }
 
 func readPipe(t *testing.T, conn net.Conn) *pipeReader {
 	t.Helper()
 
-	reader := &pipeReader{done: make(chan struct{})} //nolint:exhaustruct
+	reader := &pipeReader{read: make(chan struct{}), done: make(chan struct{})} //nolint:exhaustruct
 
 	go func() {
 		defer close(reader.done)
@@ -238,6 +240,8 @@ func readPipe(t *testing.T, conn net.Conn) *pipeReader {
 
 			reader.mu.Lock()
 			reader.lines = append(reader.lines, line)
+			close(reader.read)
+			reader.read = make(chan struct{})
 			reader.mu.Unlock()
 		}
 	}()
@@ -251,6 +255,42 @@ func (r *pipeReader) painted(pane muxfx.PaneID) (*screenPainter, int) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
+	return r.paintedLocked(pane)
+}
+
+// waitPainted returns once the screens read so far paint want in pane,
+// waking on each line read.
+func (r *pipeReader) waitPainted(t *testing.T, pane muxfx.PaneID, want string) {
+	t.Helper()
+
+	deadline := time.After(muxWait)
+	ended := false
+
+	for {
+		r.mu.Lock()
+		painter, _ := r.paintedLocked(pane)
+		read := r.read
+		r.mu.Unlock()
+
+		if strings.Contains(painter.text(), want) {
+			return
+		}
+
+		if ended {
+			t.Fatalf("the stream ended before the client painted %q", want)
+		}
+
+		select {
+		case <-read:
+		case <-r.done:
+			ended = true // look once more at the lines read before the end
+		case <-deadline:
+			t.Fatalf("the client did not paint %q", want)
+		}
+	}
+}
+
+func (r *pipeReader) paintedLocked(pane muxfx.PaneID) (*screenPainter, int) {
 	painter := newScreenPainter()
 	screens := 0
 
@@ -273,7 +313,8 @@ func TestARemoteClientThatStopsReadingGetsTheLatestScreen(t *testing.T) {
 	t.Parallel()
 
 	host := newFakePtyHost()
-	worker := newFakeHostMuxWorker(t, host, nil)
+	clock := newSteppedClock()
+	worker := newFakeHostMuxWorker(t, host, clock)
 	logger := logfx.NewLogger(logfx.WithWriter(io.Discard))
 
 	daemonEnd, clientEnd := net.Pipe()
@@ -303,7 +344,7 @@ func TestARemoteClientThatStopsReadingGetsTheLatestScreen(t *testing.T) {
 	for i := range lines {
 		host.output(pane, fmt.Sprintf("line %d\r\n", i))
 		// Past the frame interval, so each line could be a frame of its own.
-		time.Sleep(2 * muxfx.ScreenFrameInterval)
+		clock.Advance(2 * muxfx.ScreenFrameInterval)
 	}
 
 	// The forwarder holds one frame in its blocked write; the rest wait.
@@ -316,13 +357,7 @@ func TestARemoteClientThatStopsReadingGetsTheLatestScreen(t *testing.T) {
 	}
 
 	reader := readPipe(t, clientEnd)
-	last := fmt.Sprintf("line %d", lines-1)
-
-	require.Eventually(t, func() bool {
-		painter, _ := reader.painted(pane)
-
-		return strings.Contains(painter.text(), last)
-	}, muxWait, 5*time.Millisecond, "the client did not get the latest screen after it read again")
+	reader.waitPainted(t, pane, fmt.Sprintf("line %d", lines-1))
 
 	_, screens := reader.painted(pane)
 	assert.Less(t, screens, lines, "the client got a screen per line instead of the latest one")

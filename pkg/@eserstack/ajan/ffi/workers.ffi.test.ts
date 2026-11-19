@@ -19,33 +19,10 @@ import type * as types from "./types.ts";
 
 const encoder = new TextEncoder();
 
-/** Records the largest lateness of a 10 ms interval until `stop` runs. */
-const watchTimer = (): { readonly stop: () => number } => {
-  let last = performance.now();
-  let worst = 0;
-  const timer = setInterval(() => {
-    const now = performance.now();
-    worst = Math.max(worst, now - last - 10);
-    last = now;
-  }, 10);
-
-  return {
-    stop: () => {
-      clearInterval(timer);
-      return worst;
-    },
-  };
-};
-
-/** How long a read of a small file takes, in milliseconds. */
-const timeSmallRead = async (): Promise<number> => {
-  const startedAt = performance.now();
-  await runtime.fs.readFile(import.meta.filename);
-
-  return performance.now() - startedAt;
-};
-
-/** Waits until the library's workers are idle again, up to `withinMs`. */
+/**
+ * Waits until the library's workers are idle again. `withinMs` only bounds a
+ * hang; the counts, not the time, are what the callers check.
+ */
 const waitIdle = async (
   lib: types.FFILibrary,
   withinMs: number,
@@ -66,15 +43,28 @@ const waitIdle = async (
 };
 
 /**
- * A local server that answers like Ollama's /api/chat (the fake AI provider)
- * and serves an HTTP body that stalls after its first chunk.
+ * A local server that answers like Ollama's /api/chat (the fake AI provider),
+ * holds /slow requests until the test releases them and serves an HTTP body
+ * that stalls after its first chunk.
  */
 const startServer = async (): Promise<{
   readonly url: string;
+  /** Resolves once `count` /slow requests are held at the same time. */
+  readonly holding: (count: number) => Promise<void>;
+  /** Answers every held /slow request. */
+  readonly release: () => void;
+  /** Resolves once a request for the "stall" model has arrived. */
+  readonly stallArrived: Promise<void>;
   readonly stop: () => Promise<void>;
 }> => {
   const controller = new AbortController();
   const timers = new Set<ReturnType<typeof setInterval>>();
+  const held: (() => void)[] = [];
+  let onHeld: (() => void) | null = null;
+  let markStallArrived = (): void => {};
+  const stallArrived = new Promise<void>((resolve) => {
+    markStallArrived = resolve;
+  });
 
   const server = await runtime.http.serve(
     { port: 0, signal: controller.signal },
@@ -89,6 +79,7 @@ const startServer = async (): Promise<{
 
         // Never answers: the request waits until it is cancelled.
         if (body.model === "stall") {
+          markStallArrived();
           return new Response(new ReadableStream({}));
         }
 
@@ -115,9 +106,12 @@ const startServer = async (): Promise<{
         );
       }
 
-      // Answers after one second.
+      // Answers once the test releases it.
       if (path === "/slow") {
-        await new Promise((resolve) => setTimeout(resolve, 1_000));
+        await new Promise<void>((resolve) => {
+          held.push(resolve);
+          onHeld?.();
+        });
         return new Response("slow");
       }
 
@@ -135,9 +129,29 @@ const startServer = async (): Promise<{
     },
   );
 
+  const release = (): void => {
+    for (const answer of held.splice(0)) {
+      answer();
+    }
+  };
+
   return {
     url: `http://127.0.0.1:${server.port}`,
+    holding: (count) =>
+      new Promise<void>((resolve) => {
+        const check = (): void => {
+          if (held.length >= count) {
+            onHeld = null;
+            resolve();
+          }
+        };
+        onHeld = check;
+        check();
+      }),
+    release,
+    stallArrived,
     stop: async () => {
+      release();
       for (const timer of timers) {
         clearInterval(timer);
       }
@@ -163,10 +177,10 @@ const userMessage = {
 };
 
 nodeTest.test(
-  "8 one-second blocking calls leave the timers and fs reads of the main thread on time",
+  "8 blocking calls in flight leave the timers and fs reads of the main thread running",
   async () => {
     // httpRequest rather than shellExec: a command forks this whole process,
-    // and 8 forks at once on a loaded machine stall it, which would measure
+    // and 8 forks at once on a loaded machine stall it, which would test
     // fork() rather than the workers.
     const server = await startServer();
     const lib = await ffi.loadEserAjan({ wasm: false });
@@ -177,58 +191,31 @@ nodeTest.test(
         url: `${server.url}/slow`,
       };
 
-      // Start the pool, so the measurement covers the calls rather than the
-      // workers' start (about 100 to 300 ms of module loading each, off this
-      // thread).
-      await Promise.all(
+      let settled = 0;
+      const calls = Promise.all(
         Array.from({ length: 8 }, () =>
-          lib.call("httpRequest", { ...request, url: `${server.url}/` }),
+          lib.call("httpRequest", request).finally(() => {
+            settled += 1;
+          }),
         ),
       );
 
-      // The gate runs test files side by side, so one lateness spike from
-      // another process can pass the bound once. A round is measured up to
-      // three times and the test fails only when every round misses; on the
-      // main thread the calls make the timer seconds late in each round.
-      const rounds: { lateness: number; readMs: number }[] = [];
-      for (let round = 0; round < 3; round++) {
-        const watch = watchTimer();
-        const startedAt = performance.now();
-        const calls = Promise.all(
-          Array.from({ length: 8 }, () => lib.call("httpRequest", request)),
-        );
+      // The server runs on this thread and holds every /slow request, so the
+      // 8 calls are in flight side by side once it holds all 8; calls on this
+      // thread would hold the event loop the server needs.
+      await server.holding(8);
+      assert.assertEquals(lib.workers().busy, 8);
 
-        // Rounds run one after another, so each measures 8 calls in flight.
-        // oxlint-disable-next-line no-await-in-loop
-        await new Promise((resolve) => setTimeout(resolve, 300));
-        assert.assertEquals(lib.workers().busy, 8);
-        // oxlint-disable-next-line no-await-in-loop
-        const readMs = await timeSmallRead();
+      // A timer fires and an fs read completes while the 8 calls still block.
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      await runtime.fs.readFile(import.meta.filename);
+      assert.assertEquals(settled, 0);
 
-        // oxlint-disable-next-line no-await-in-loop
-        const answers = await calls;
-        const elapsed = performance.now() - startedAt;
-        const lateness = watch.stop();
-
-        for (const answer of answers) {
-          assert.assertEquals([answer.status, answer.body], [200, "slow"]);
-        }
-        // The 8 ran side by side, not one after another.
-        assert.assertLess(elapsed, 3_000, `the 8 calls took ${elapsed} ms`);
-
-        rounds.push({ lateness, readMs });
-        if (lateness < 50 && readMs < 100) {
-          break;
-        }
+      server.release();
+      const answers = await calls;
+      for (const answer of answers) {
+        assert.assertEquals([answer.status, answer.body], [200, "slow"]);
       }
-
-      const summary = rounds
-        .map((r) => `timer ${r.lateness} ms late, fs read ${r.readMs} ms`)
-        .join("; ");
-      assert.assert(
-        rounds.some((r) => r.lateness < 50 && r.readMs < 100),
-        `every round missed the 50 ms timer or 100 ms read bound: ${summary}`,
-      );
       lib.call("httpClose", client.handle ?? "");
     } finally {
       lib.close();
@@ -238,7 +225,7 @@ nodeTest.test(
 );
 
 nodeTest.test(
-  "with 4 PTY panes and an AI stream open, an fs read completes on time",
+  "with 4 PTY panes and an AI stream open, an fs read completes while they block",
   async () => {
     const server = await startServer();
     const lib = await ffi.loadEserAjan({ wasm: false });
@@ -255,7 +242,12 @@ nodeTest.test(
         assert.assertEquals(pane.opened.error, undefined);
       }
       // Each pane waits on its child in its own worker.
-      const paneReads = panes.map((pane) => pane.read());
+      let panesSettled = 0;
+      const paneReads = panes.map((pane) =>
+        pane.read().finally(() => {
+          panesSettled += 1;
+        }),
+      );
 
       const modelHandle = createModel(lib, server.url, "fake");
       const aiStream = await lib.stream("aiTextStream", {
@@ -267,9 +259,11 @@ nodeTest.test(
       assert.assertEquals(firstEvent?.["type"], "content_delta");
       const pendingEvent = aiStream.read();
 
+      // The fs read completes while every pane reader still blocks on its
+      // child (`sleep 30`).
       assert.assertEquals(lib.workers().readers, 5);
-      const readMs = await timeSmallRead();
-      assert.assertLess(readMs, 100, `the fs read took ${readMs} ms`);
+      await runtime.fs.readFile(import.meta.filename);
+      assert.assertEquals(panesSettled, 0);
 
       await pendingEvent;
       aiStream.close();
@@ -279,7 +273,7 @@ nodeTest.test(
       await Promise.allSettled(paneReads);
       lib.call("aiCloseModel", modelHandle);
 
-      const idle = await waitIdle(lib, 2_000);
+      const idle = await waitIdle(lib, 10_000);
       assert.assertEquals(idle.readers, 0);
     } finally {
       lib.close();
@@ -304,15 +298,13 @@ nodeTest.test(
         { modelHandle, options: userMessage },
         { signal: aiAbort.signal },
       );
-      await new Promise((resolve) => setTimeout(resolve, 200));
+      // The provider has the request, so the Go call is in flight.
+      await server.stallArrived;
       assert.assertEquals(lib.workers().busy, 1);
 
-      let abortedAt = performance.now();
       aiAbort.abort();
       const aiError = await assert.assertRejects(() => generating);
-      const aiMs = performance.now() - abortedAt;
       assert.assertEquals((aiError as Error).name, "AbortError");
-      assert.assertLess(aiMs, 1_000, `the AI abort took ${aiMs} ms`);
 
       // The HTTP stream: the body stalls after its first chunk.
       const client = lib.call("httpCreate", { timeoutMs: 30_000 });
@@ -325,18 +317,19 @@ nodeTest.test(
 
       const readAbort = new AbortController();
       const reading = httpStream.read({ signal: readAbort.signal });
+      // Nothing outside the worker shows when the Go read starts to block, so
+      // this pause gives it the time to; an abort that comes earlier ends the
+      // read all the same.
       await new Promise((resolve) => setTimeout(resolve, 200));
       assert.assertEquals(lib.workers().readers, 1);
 
-      abortedAt = performance.now();
       readAbort.abort();
       const readError = await assert.assertRejects(() => reading);
-      const readMs = performance.now() - abortedAt;
       assert.assertEquals((readError as Error).name, "AbortError");
-      assert.assertLess(readMs, 1_000, `the read abort took ${readMs} ms`);
 
-      // Both Go calls ended, so their workers are idle again within 1 s.
-      const after = await waitIdle(lib, 1_000);
+      // Both Go calls ended, so their workers are idle again: the provider
+      // never answers and the body never ends, so only the aborts end them.
+      const after = await waitIdle(lib, 10_000);
       assert.assertEquals(
         { busy: after.busy, readers: after.readers },
         { busy: idle.busy, readers: idle.readers },

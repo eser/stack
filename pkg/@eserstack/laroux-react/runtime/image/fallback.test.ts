@@ -10,6 +10,8 @@ type FakeSource = imageFallback.FallbackSourceElement & {
 
 type FakeImage = imageFallback.FallbackImageElement & {
   readonly attributes: Map<string, string>;
+  /** The promise of each decode() call, in call order. */
+  readonly decodes: Promise<void>[];
 };
 
 type FakeImageOptions = {
@@ -34,9 +36,11 @@ const createSource = (srcset: string): FakeSource => {
 const createImage = (options: FakeImageOptions): FakeImage => {
   const attributes = new Map(Object.entries(options.attributes));
   const sources = options.sources ?? [];
+  const decodes: Promise<void>[] = [];
 
   return {
     attributes,
+    decodes,
     tagName: "IMG",
     baseURI: "http://localhost/",
     complete: options.complete ?? false,
@@ -52,10 +56,14 @@ const createImage = (options: FakeImageOptions): FakeImage => {
     removeAttribute: (name) => {
       attributes.delete(name);
     },
-    decode: () =>
-      options.decodes === true
-        ? Promise.resolve()
-        : Promise.reject(new Error("EncodingError")),
+    decode: () => {
+      const decoding =
+        options.decodes === true
+          ? Promise.resolve()
+          : Promise.reject(new Error("EncodingError"));
+      decodes.push(decoding);
+      return decoding;
+    },
   };
 };
 
@@ -93,9 +101,14 @@ const dispatchError = (document: FakeDocument, target: unknown): void => {
   }
 };
 
-// The startup check settles in promise callbacks; one macrotask runs them all.
-const settle = (): Promise<void> =>
-  new Promise((resolve) => setTimeout(resolve, 0));
+/**
+ * Wait until every decode the images were asked for has settled. The startup
+ * check attached its handlers to each decode before this call does, so they
+ * have run when the returned promise resolves.
+ */
+const decodesSettled = async (images: readonly FakeImage[]): Promise<void> => {
+  await Promise.allSettled(images.flatMap((image) => image.decodes));
+};
 
 nodeTest.test("applyImageFallback switches the src to the fallback", () => {
   const image = createImage({
@@ -259,7 +272,7 @@ nodeTest.test(
     const document = createDocument([broken, unsizedSvg, loading]);
 
     imageFallback.installImageFallbacks(document);
-    await settle();
+    await decodesSettled([broken, unsizedSvg, loading]);
 
     assert.assertEquals(document.queries, [
       `img[${imageFallback.FALLBACK_ATTRIBUTE}]`,
@@ -270,6 +283,11 @@ nodeTest.test(
     );
     assert.assertEquals(unsizedSvg.attributes.get("src"), "/logo.svg");
     assert.assertEquals(loading.attributes.get("src"), "/later.jpg");
+    // Only the images that finished loading with no width are decoded.
+    assert.assertEquals(
+      [broken, unsizedSvg, loading].map((image) => image.decodes.length),
+      [1, 1, 0],
+    );
   },
 );
 

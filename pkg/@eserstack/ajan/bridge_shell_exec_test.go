@@ -75,12 +75,12 @@ func TestBridgeShellExec_Timeout(t *testing.T) {
 	}{
 		{
 			name:      "a command past its timeout is stopped and reported",
-			request:   map[string]any{"command": "sleep", "args": []string{"5"}, "timeout": "100ms"},
+			request:   map[string]any{"command": "sleep", "args": []string{"60"}, "timeout": "100ms"},
 			wantError: "ran past its 100ms timeout",
 		},
 		{
 			name:      "a zero timeout is rejected before the command starts",
-			request:   map[string]any{"command": "sleep", "args": []string{"5"}, "timeout": "0s"},
+			request:   map[string]any{"command": "sleep", "args": []string{"60"}, "timeout": "0s"},
 			wantError: "timeout must be a positive duration",
 		},
 		{
@@ -106,7 +106,9 @@ func TestBridgeShellExec_Timeout(t *testing.T) {
 				t.Fatalf("unmarshal response: %v", err)
 			}
 
-			if elapsed := time.Since(started); elapsed > 4*time.Second {
+			// Far below the command's own 60 s: only a stopped command
+			// returns this early.
+			if elapsed := time.Since(started); elapsed > 30*time.Second {
 				t.Fatalf("bridgeShellExec took %s; the timeout did not stop the command", elapsed)
 			}
 

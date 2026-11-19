@@ -96,6 +96,15 @@ func runFakeClaude(mode string) {
 		os.Exit(1)
 
 	case fakeClaudeHang:
+		// The chunk tells the test the turn is running before it cancels.
+		emit(map[string]any{
+			"type":       "assistant",
+			"session_id": "sess-hang",
+			"message": map[string]any{"content": []map[string]any{
+				{"type": "text", "text": "working"},
+			}},
+		})
+
 		// A plain `select {}` would trip Go's all-goroutines-asleep detector and
 		// exit, which looks like a clean turn end rather than a hang. Sleeping
 		// keeps the process genuinely alive with stdout open, so only a kill
@@ -147,6 +156,9 @@ func fakeClaude(t *testing.T, mode string) *shim.ClaudeCode {
 
 // collectingClient records everything the agent streams.
 type collectingClient struct {
+	// updated receives a value, without blocking, for each update recorded.
+	updated chan struct{}
+
 	mu      sync.Mutex
 	updates []acpfx.SessionUpdate
 }
@@ -160,9 +172,13 @@ func (c *collectingClient) RequestPermission(
 
 func (c *collectingClient) SessionUpdate(_ context.Context, note *acpfx.SessionNotification) {
 	c.mu.Lock()
-	defer c.mu.Unlock()
-
 	c.updates = append(c.updates, note.Update)
+	c.mu.Unlock()
+
+	select {
+	case c.updated <- struct{}{}:
+	default:
+	}
 }
 
 func (c *collectingClient) snapshot() []acpfx.SessionUpdate {
@@ -197,7 +213,7 @@ func connectShim(
 
 	served := acpfx.NewAgent(agentReader, agentWriter, nil, shim.New(backend, "test"))
 
-	handler := &collectingClient{} //nolint:exhaustruct
+	handler := &collectingClient{updated: make(chan struct{}, 1)} //nolint:exhaustruct
 
 	client, err := acpfx.NewClient(
 		t.Context(), clientReader, clientWriter, nil, handler,
@@ -244,7 +260,10 @@ func TestShimTranslatesAVendorTurn(t *testing.T) {
 		t.Fatalf("stopReason = %q, want end_turn", resp.StopReason)
 	}
 
-	waitFor(t, "the turn's updates", func() bool { return len(handler.snapshot()) >= 3 })
+	// Prompt returns only after every update of the turn is delivered.
+	if got := len(handler.snapshot()); got < 3 {
+		t.Fatalf("Prompt returned with %d updates delivered, want at least 3", got)
+	}
 
 	if got := handler.texts(acpfx.UpdateAgentMessageChunk); got != "Here is the answer." {
 		t.Fatalf("message text = %q", got)
@@ -309,9 +328,9 @@ func TestShimMapsTheResultToAStopReason(t *testing.T) {
 				t.Fatalf("stopReason = %q, want %q", resp.StopReason, tt.want)
 			}
 
-			waitFor(t, "the answer", func() bool {
-				return handler.texts(acpfx.UpdateAgentMessageChunk) == "I can't help with that."
-			})
+			if got := handler.texts(acpfx.UpdateAgentMessageChunk); got != "I can't help with that." {
+				t.Fatalf("message text = %q, want the explanation streamed", got)
+			}
 		})
 	}
 }
@@ -335,10 +354,6 @@ func TestShimSendsPromptOnStdinNotArgv(t *testing.T) {
 	); err != nil {
 		t.Fatalf("Prompt with a 512 KiB prompt: %v", err)
 	}
-
-	waitFor(t, "the echo", func() bool {
-		return strings.Contains(handler.texts(acpfx.UpdateAgentMessageChunk), "STDIN:")
-	})
 
 	echoed := handler.texts(acpfx.UpdateAgentMessageChunk)
 
@@ -378,11 +393,11 @@ func TestShimResumesWithVendorSessionID(t *testing.T) {
 		t.Fatalf("first Prompt: %v", err)
 	}
 
-	waitFor(t, "the first turn", func() bool {
-		return strings.Contains(handler.texts(acpfx.UpdateAgentMessageChunk), "ARGV:")
-	})
-
 	before := handler.texts(acpfx.UpdateAgentMessageChunk)
+	if !strings.Contains(before, "ARGV:") {
+		t.Fatalf("the first turn did not report its invocation: %q", truncate(before))
+	}
+
 	if strings.Contains(before, "--resume") {
 		t.Fatal("the first turn should not resume anything")
 	}
@@ -392,10 +407,6 @@ func TestShimResumesWithVendorSessionID(t *testing.T) {
 	); err != nil {
 		t.Fatalf("second Prompt: %v", err)
 	}
-
-	waitFor(t, "the second turn", func() bool {
-		return strings.Count(handler.texts(acpfx.UpdateAgentMessageChunk), "ARGV:") >= 2
-	})
 
 	after := strings.TrimPrefix(handler.texts(acpfx.UpdateAgentMessageChunk), before)
 
@@ -407,7 +418,7 @@ func TestShimResumesWithVendorSessionID(t *testing.T) {
 // TestShimCancelEndsAHangingTurn pins that cancellation reaches the vendor
 // subprocess, and that the turn ends as a stop reason rather than an error.
 func TestShimCancelEndsAHangingTurn(t *testing.T) {
-	client, _ := connectShim(t, fakeClaude(t, fakeClaudeHang))
+	client, handler := connectShim(t, fakeClaude(t, fakeClaudeHang))
 
 	session := newShimSession(t, client)
 
@@ -425,8 +436,15 @@ func TestShimCancelEndsAHangingTurn(t *testing.T) {
 		done <- resp
 	}()
 
-	// Let the turn get as far as spawning the vendor process.
-	time.Sleep(500 * time.Millisecond)
+	// The vendor's first chunk means its process runs and the turn can be
+	// cancelled.
+	select {
+	case <-handler.updated:
+	case err := <-failed:
+		t.Fatalf("Prompt: %v", err)
+	case <-time.After(20 * time.Second):
+		t.Fatal("the vendor process never started streaming")
+	}
 
 	if err := session.Cancel(t.Context()); err != nil {
 		t.Fatalf("Cancel: %v", err)

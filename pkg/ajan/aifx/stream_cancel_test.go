@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
-	"time"
+	"testing/synctest"
 )
 
 // TestStreamIteratorCloseUnblocksNext pins the StreamIterator mutex fix.
@@ -17,41 +17,39 @@ import (
 func TestStreamIteratorCloseUnblocksNext(t *testing.T) {
 	t.Parallel()
 
-	// Nothing ever sends on this channel, so Next blocks.
-	eventCh := make(chan StreamEvent)
+	synctest.Test(t, func(t *testing.T) {
+		// Nothing sends on this channel, so Next blocks.
+		eventCh := make(chan StreamEvent)
 
-	_, cancel := context.WithCancel(t.Context())
-	iter := NewStreamIterator(eventCh, cancel)
+		_, cancel := context.WithCancel(t.Context())
+		iter := NewStreamIterator(eventCh, cancel)
 
-	nextReturned := make(chan bool, 1)
+		nextReturned := make(chan bool, 1)
 
-	go func() { nextReturned <- iter.Next() }()
+		go func() { nextReturned <- iter.Next() }()
 
-	// Let Next reach the receive.
-	time.Sleep(50 * time.Millisecond)
+		// Next is parked on its receive. Probing the mutex rather than calling
+		// Close fails a regression instead of hanging the bubble on it.
+		synctest.Wait()
 
-	closed := make(chan error, 1)
-
-	go func() { closed <- iter.Close() }()
-
-	select {
-	case closeErr := <-closed:
-		// Close acquired the mutex while Next was parked -- the fix.
-		if closeErr != nil {
-			t.Errorf("Close: %v", closeErr)
+		if !iter.mu.TryLock() {
+			close(eventCh)
+			t.Fatal("Next holds iter.mu across its receive, so Close would block")
 		}
-	case <-time.After(3 * time.Second):
-		t.Fatal("Close blocked: Next is holding iter.mu across its receive")
-	}
 
-	// Releasing the producer lets the parked Next unwind.
-	close(eventCh)
+		iter.mu.Unlock()
 
-	select {
-	case <-nextReturned:
-	case <-time.After(3 * time.Second):
-		t.Fatal("Next never returned after Close and channel close")
-	}
+		if err := iter.Close(); err != nil {
+			t.Errorf("Close: %v", err)
+		}
+
+		// Releasing the producer lets the parked Next unwind.
+		close(eventCh)
+
+		if <-nextReturned {
+			t.Error("Next reported an event from a closed channel")
+		}
+	})
 }
 
 // TestStreamIteratorNextHonoursConcurrentClose ensures a Next whose receive was
@@ -59,32 +57,29 @@ func TestStreamIteratorCloseUnblocksNext(t *testing.T) {
 func TestStreamIteratorNextHonoursConcurrentClose(t *testing.T) {
 	t.Parallel()
 
-	eventCh := make(chan StreamEvent)
+	synctest.Test(t, func(t *testing.T) {
+		eventCh := make(chan StreamEvent)
 
-	_, cancel := context.WithCancel(t.Context())
-	iter := NewStreamIterator(eventCh, cancel)
+		_, cancel := context.WithCancel(t.Context())
+		iter := NewStreamIterator(eventCh, cancel)
 
-	result := make(chan bool, 1)
+		result := make(chan bool, 1)
 
-	go func() { result <- iter.Next() }()
+		go func() { result <- iter.Next() }()
 
-	time.Sleep(50 * time.Millisecond)
-	_ = iter.Close()
+		// Next is parked on its receive when Close runs.
+		synctest.Wait()
 
-	// Deliver an event after Close; Next must still report "done".
-	select {
-	case eventCh <- newStreamEventContentDelta("late"):
-	case <-time.After(time.Second):
-	}
+		_ = iter.Close()
 
-	select {
-	case got := <-result:
-		if got {
+		// The parked Next takes this event after Close and must still report
+		// "done".
+		eventCh <- newStreamEventContentDelta("late")
+
+		if <-result {
 			t.Fatal("Next published an event delivered after Close")
 		}
-	case <-time.After(3 * time.Second):
-		t.Fatal("Next did not return after Close")
-	}
+	})
 }
 
 // TestParseJsonlStreamStopsOnCancel pins the emitter fix.
@@ -104,70 +99,75 @@ func TestParseJsonlStreamStopsOnCancel(t *testing.T) {
 		input.WriteString(`{"text":"chunk"}` + "\n")
 	}
 
-	eventCh := make(chan StreamEvent, 4)
+	synctest.Test(t, func(t *testing.T) {
+		eventCh := make(chan StreamEvent, 4)
 
-	ctx, cancel := context.WithCancel(t.Context())
+		ctx, cancel := context.WithCancel(t.Context())
 
-	done := make(chan struct{})
+		done := make(chan struct{})
 
-	go func() {
-		defer close(done)
+		go func() {
+			defer close(done)
 
-		ParseJsonlStream(
-			ctx,
-			strings.NewReader(input.String()),
-			eventCh,
-			func(raw json.RawMessage) *StreamEvent {
-				var obj struct {
-					Text string `json:"text"`
-				}
+			ParseJsonlStream(
+				ctx,
+				strings.NewReader(input.String()),
+				eventCh,
+				func(raw json.RawMessage) *StreamEvent {
+					var obj struct {
+						Text string `json:"text"`
+					}
 
-				if err := json.Unmarshal(raw, &obj); err != nil {
-					return nil
-				}
+					if err := json.Unmarshal(raw, &obj); err != nil {
+						return nil
+					}
 
-				event := newStreamEventContentDelta(obj.Text)
+					event := newStreamEventContentDelta(obj.Text)
 
-				return &event
-			},
-		)
-	}()
+					return &event
+				},
+			)
+		}()
 
-	// Let it fill the buffer and block.
-	time.Sleep(100 * time.Millisecond)
-	cancel()
+		// The producer has filled the buffer and blocks on the next send.
+		synctest.Wait()
 
-	select {
-	case <-done:
-		// The producer observed cancellation and unwound.
-	case <-time.After(5 * time.Second):
-		t.Fatal("ParseJsonlStream ignored cancellation and stayed blocked on a full channel")
-	}
+		if got := len(eventCh); got != cap(eventCh) {
+			t.Fatalf("producer blocked with %d of %d slots filled", got, cap(eventCh))
+		}
+
+		cancel()
+
+		// A producer that ignored cancellation would stay blocked here, which
+		// synctest reports as a deadlock.
+		<-done
+	})
 }
 
 // TestSendStreamEventReturnsOnCancel covers the helper directly.
 func TestSendStreamEventReturnsOnCancel(t *testing.T) {
 	t.Parallel()
 
-	// Unbuffered with no reader: the send can only complete via cancellation.
-	eventCh := make(chan StreamEvent)
+	synctest.Test(t, func(t *testing.T) {
+		// Unbuffered with no reader: the send can only complete via cancellation.
+		eventCh := make(chan StreamEvent)
 
-	ctx, cancel := context.WithCancel(t.Context())
+		ctx, cancel := context.WithCancel(t.Context())
 
-	done := make(chan struct{})
+		done := make(chan struct{})
 
-	go func() {
-		defer close(done)
+		go func() {
+			defer close(done)
 
-		sendStreamEvent(ctx, eventCh, newStreamEventContentDelta("x"))
-	}()
+			sendStreamEvent(ctx, eventCh, newStreamEventContentDelta("x"))
+		}()
 
-	time.Sleep(50 * time.Millisecond)
-	cancel()
+		// The send is blocked before the context ends.
+		synctest.Wait()
+		cancel()
 
-	select {
-	case <-done:
-	case <-time.After(3 * time.Second):
-		t.Fatal("sendStreamEvent blocked past cancellation")
-	}
+		// A send that ignored cancellation would stay blocked here, which
+		// synctest reports as a deadlock.
+		<-done
+	})
 }

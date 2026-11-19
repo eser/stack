@@ -200,7 +200,7 @@ func TestProcess_StartGoroutine_Wait_Shutdown(t *testing.T) {
 	// Wait for the goroutine to start.
 	select {
 	case <-started:
-	case <-time.After(2 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("goroutine did not start")
 	}
 
@@ -222,9 +222,10 @@ func TestProcess_StartGoroutine_Wait_Shutdown(t *testing.T) {
 		t.Fatal("Shutdown timed out")
 	}
 
+	// Shutdown drained the goroutine, which closes stopped before it returns.
 	select {
 	case <-stopped:
-	case <-time.After(1 * time.Second):
+	default:
 		t.Fatal("goroutine did not stop cleanly")
 	}
 }
@@ -467,7 +468,7 @@ func TestSupervisorRegistry_Summary_WithFailedSupervisor(t *testing.T) {
 		if !errors.Is(err, processfx.ErrMaxRestartsExceeded) {
 			t.Fatalf("expected ErrMaxRestartsExceeded, got %v", err)
 		}
-	case <-time.After(2 * time.Second):
+	case <-time.After(10 * time.Second):
 		t.Fatal("supervisor did not fail within timeout")
 	}
 

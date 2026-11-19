@@ -16,13 +16,51 @@ import (
 type syncBuffer struct {
 	mu  sync.Mutex
 	buf bytes.Buffer
+	// wrote is closed and replaced on every write, so a waiter wakes on the
+	// write itself.
+	wrote chan struct{}
+}
+
+func (b *syncBuffer) wroteLocked() chan struct{} {
+	if b.wrote == nil {
+		b.wrote = make(chan struct{})
+	}
+
+	return b.wrote
 }
 
 func (b *syncBuffer) Write(p []byte) (int, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 
+	close(b.wroteLocked())
+	b.wrote = make(chan struct{})
+
 	return b.buf.Write(p)
+}
+
+// waitFor returns once the output contains want, waking on each write.
+func (b *syncBuffer) waitFor(t *testing.T, want string, timeout time.Duration) {
+	t.Helper()
+
+	deadline := time.After(timeout)
+
+	for {
+		b.mu.Lock()
+		found := bytes.Contains(b.buf.Bytes(), []byte(want))
+		wrote := b.wroteLocked()
+		b.mu.Unlock()
+
+		if found {
+			return
+		}
+
+		select {
+		case <-wrote:
+		case <-deadline:
+			t.Fatalf("output never contained %q:\n%q", want, b.String())
+		}
+	}
 }
 
 func (b *syncBuffer) String() string {

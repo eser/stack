@@ -5,6 +5,29 @@ import * as assert from "@eserstack/test-kit/assert";
 import * as resources from "./resources.ts";
 import * as results from "@eserstack/primitives/results";
 
+// resources.ts sleeps with the global setTimeout and takes no clock. This runs
+// the body with a setTimeout that records its delay and fires at once, so the
+// delays the retries ask for are checked rather than the time they take.
+const withRecordedTimeouts = async <T>(
+  body: () => Promise<T>,
+): Promise<{ readonly value: T; readonly delays: readonly number[] }> => {
+  const delays: number[] = [];
+  const original = globalThis.setTimeout;
+
+  globalThis.setTimeout = ((handler: () => void, delay?: number) => {
+    delays.push(delay ?? 0);
+    handler();
+
+    return 0;
+  }) as unknown as typeof setTimeout;
+
+  try {
+    return { value: await body(), delays };
+  } finally {
+    globalThis.setTimeout = original;
+  }
+};
+
 // === bracket() Tests ===
 
 nodeTest.test(
@@ -414,102 +437,84 @@ nodeTest.test("retry() returns last failure after all attempts", async () => {
 });
 
 nodeTest.test("retry() respects delay between attempts", async () => {
-  const start = Date.now();
   let attempts = 0;
 
-  await resources.retry(
-    () => {
-      attempts++;
-      if (attempts < 3) {
-        return Promise.resolve(results.fail<string>("fail"));
-      }
-      return Promise.resolve(results.ok("success"));
-    },
-    3,
-    50, // 50ms delay
+  const { value: result, delays } = await withRecordedTimeouts(() =>
+    resources.retry(
+      () => {
+        attempts++;
+        if (attempts < 3) {
+          return Promise.resolve(results.fail<string>("fail"));
+        }
+        return Promise.resolve(results.ok("success"));
+      },
+      3,
+      50,
+    ),
   );
 
-  const elapsed = Date.now() - start;
-  // Should have at least 2 delays of 50ms each
-  assert.assertEquals(elapsed >= 100, true);
+  assert.assertEquals(results.isOk(result), true);
+  // One 50 ms delay after each of the 2 failures.
+  assert.assertEquals(delays, [50, 50]);
 });
 
 // === retryWithBackoff() Tests ===
 
 nodeTest.test("retryWithBackoff() uses exponential delay", async () => {
-  const delays: number[] = [];
-  let lastTime = Date.now();
   let attempts = 0;
 
-  await resources.retryWithBackoff(
-    () => {
-      const now = Date.now();
-      if (attempts > 0) {
-        delays.push(now - lastTime);
-      }
-      lastTime = now;
-      attempts++;
-      if (attempts < 4) {
-        return Promise.resolve(results.fail<string>("fail"));
-      }
-      return Promise.resolve(results.ok("success"));
-    },
-    {
-      maxAttempts: 5,
-      initialDelay: 20,
-      factor: 2,
-    },
+  const { delays } = await withRecordedTimeouts(() =>
+    resources.retryWithBackoff(
+      () => {
+        attempts++;
+        if (attempts < 4) {
+          return Promise.resolve(results.fail<string>("fail"));
+        }
+        return Promise.resolve(results.ok("success"));
+      },
+      {
+        maxAttempts: 5,
+        initialDelay: 20,
+        factor: 2,
+      },
+    ),
   );
 
   assert.assertEquals(attempts, 4);
-  // Delays should approximately double: ~20, ~40, ~80
-  assert.assertEquals(delays.length, 3);
-  assert.assertEquals(delays[0]! >= 15, true);
-  assert.assertEquals(delays[1]! >= 30, true);
-  assert.assertEquals(delays[2]! >= 60, true);
+  assert.assertEquals(delays, [20, 40, 80]);
 });
 
 nodeTest.test("retryWithBackoff() respects maxDelay", async () => {
-  const delays: number[] = [];
-  let lastTime = Date.now();
   let attempts = 0;
 
-  await resources.retryWithBackoff(
-    () => {
-      const now = Date.now();
-      if (attempts > 0) {
-        delays.push(now - lastTime);
-      }
-      lastTime = now;
-      attempts++;
-      if (attempts < 5) {
-        return Promise.resolve(results.fail<string>("fail"));
-      }
-      return Promise.resolve(results.ok("success"));
-    },
-    {
-      maxAttempts: 5,
-      initialDelay: 20,
-      maxDelay: 50,
-      factor: 2,
-    },
+  const { delays } = await withRecordedTimeouts(() =>
+    resources.retryWithBackoff(
+      () => {
+        attempts++;
+        if (attempts < 5) {
+          return Promise.resolve(results.fail<string>("fail"));
+        }
+        return Promise.resolve(results.ok("success"));
+      },
+      {
+        maxAttempts: 5,
+        initialDelay: 20,
+        maxDelay: 50,
+        factor: 2,
+      },
+    ),
   );
 
-  // Delays should be capped at 50ms: ~20, ~40, ~50, ~50
-  // Allow generous variance — wall-clock timing on loaded systems can overshoot
-  for (const delay of delays.slice(2)) {
-    assert.assertEquals(delay <= 150, true);
-  }
+  assert.assertEquals(attempts, 5);
+  assert.assertEquals(delays, [20, 40, 50, 50]);
 });
 
 // === withTimeout() Tests ===
 
 nodeTest.test("withTimeout() returns result for fast operation", async () => {
+  // Settles before any timer can fire, so the timeout never wins the race.
   const result = await resources.withTimeout(
-    async () => {
-      await new Promise((resolve) => setTimeout(resolve, 10));
-      return results.ok("fast");
-    },
+    () => Promise.resolve(results.ok("fast")),
     100,
     "timeout",
   );
@@ -529,10 +534,9 @@ nodeTest.test(
     const result = await resources.withTimeout(
       async () => {
         try {
-          await new Promise((resolve, reject) => {
-            const id = setTimeout(resolve, 200);
+          // Settles only on the abort, so only the timeout can end the race.
+          await new Promise((_resolve, reject) => {
             signal.addEventListener("abort", () => {
-              clearTimeout(id);
               reject(new Error("Aborted"));
             });
           });

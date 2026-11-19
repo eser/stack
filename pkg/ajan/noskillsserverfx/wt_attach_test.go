@@ -4,9 +4,7 @@ package noskillsserverfx_test
 
 import (
 	"errors"
-	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"testing"
 	"time"
@@ -30,10 +28,8 @@ func TestServer_Attach_WebTransport(t *testing.T) {
 
 	t.Parallel()
 
-	addr := freeUDPPort(t)
-
 	config := &noskillsserverfx.ServerConfig{
-		H3Addr:                  addr,
+		H3Addr:                  "127.0.0.1:0", // the system picks the port
 		DataDir:                 t.TempDir(),
 		SelfSigned:              true,
 		GracefulShutdownTimeout: 2 * time.Second,
@@ -61,10 +57,7 @@ func TestServer_Attach_WebTransport(t *testing.T) {
 		_ = client.Close() // always nil
 	})
 
-	_, port, err := net.SplitHostPort(addr)
-	require.NoError(t, err)
-
-	attachURL := fmt.Sprintf("https://127.0.0.1:%s/attach/no-such-project/s1", port)
+	attachURL := "https://" + srv.H3Service().Addr().String() + "/attach/no-such-project/s1"
 
 	tests := []struct {
 		name         string

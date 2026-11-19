@@ -258,7 +258,7 @@ func (s *Server) Start(ctx context.Context) (func(), error) {
 	}
 
 	s.logger.InfoContext(ctx, "noskills-server running",
-		"addr", s.config.H3Addr,
+		"addr", s.h3svc.Addr().String(),
 		"cert_fingerprint", certInfo.Fingerprint,
 	)
 

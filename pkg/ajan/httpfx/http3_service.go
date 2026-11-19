@@ -68,6 +68,9 @@ type HTTP3Service struct {
 	// configErr is the Config error NewHTTP3Service found; Start returns it
 	// before it opens the socket.
 	configErr error
+
+	// addr is the UDP address Start bound, nil before Start.
+	addr net.Addr
 }
 
 func NewHTTP3Service(
@@ -126,6 +129,12 @@ func (hs *HTTP3Service) Router() *Router {
 // Upgrader returns the WebTransportUpgrader for use in RouteRaw handlers.
 func (hs *HTTP3Service) Upgrader() *WebTransportUpgrader {
 	return hs.InnerUpgrader
+}
+
+// Addr returns the UDP address Start bound, which names the port the system
+// picked when H3ListenAddr ends in ":0". It is nil until Start succeeds.
+func (hs *HTTP3Service) Addr() net.Addr {
+	return hs.addr
 }
 
 // SetupTLS configures TLS on the underlying http3.Server. If tlsConfig is nil,
@@ -198,6 +207,8 @@ func (hs *HTTP3Service) Start(ctx context.Context) (func(), error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrHTTP3ServiceNetListenError, err)
 	}
+
+	hs.addr = udpConn.LocalAddr()
 
 	// The webtransport.Server serves the socket, not the http3.Server. It
 	// turns on the QUIC datagrams and partial-delivery stream resets that

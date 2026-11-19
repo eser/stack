@@ -431,7 +431,8 @@ whatever the handler had sent. It logs the recovered panic first.
 plain HTTP/3 requests to the router. The cleanup function from `Start` closes
 every connection and waits up to `shutdown_timeout` for the handlers to return:
 webtransport-go has no graceful shutdown, so requests still in flight end with
-their connection.
+their connection. After `Start`, `Addr()` returns the UDP address it bound, so
+with `h3_listen_addr` set to `127.0.0.1:0` it names the port the system picked.
 
 ## WebTransport Origins
 

@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"fmt"
-	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -20,18 +18,6 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-func freeUDPPort(t *testing.T) string {
-	t.Helper()
-
-	conn, err := net.ListenPacket("udp", "127.0.0.1:0")
-	require.NoError(t, err, "find free UDP port")
-
-	addr := conn.LocalAddr().String()
-	_ = conn.Close()
-
-	return addr
-}
-
 func TestServer_Health_HTTP3(t *testing.T) {
 	if testing.Short() {
 		t.Skip("skipping integration test in short mode")
@@ -40,11 +26,9 @@ func TestServer_Health_HTTP3(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	addr := freeUDPPort(t)
-
 	config := &noskillsserverfx.ServerConfig{
-		H3Addr:                  addr,
-		DataDir:                 t.TempDir(), // the default is ~/.noskills
+		H3Addr:                  "127.0.0.1:0", // the system picks the port
+		DataDir:                 t.TempDir(),   // the default is ~/.noskills
 		SelfSigned:              true,
 		GracefulShutdownTimeout: 2 * time.Second,
 	}
@@ -70,8 +54,7 @@ func TestServer_Health_HTTP3(t *testing.T) {
 		Timeout:   5 * time.Second,
 	}
 
-	_, port, _ := net.SplitHostPort(addr)
-	url := fmt.Sprintf("https://127.0.0.1:%s/api/health", port)
+	url := "https://" + srv.H3Service().Addr().String() + "/api/health"
 
 	resp, err := httpClient.Get(url)
 	require.NoError(t, err, "GET /api/health")
@@ -97,11 +80,9 @@ func TestServer_CertFingerprint_HTTP3(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
-	addr := freeUDPPort(t)
-
 	config := &noskillsserverfx.ServerConfig{
-		H3Addr:                  addr,
-		DataDir:                 t.TempDir(), // the default is ~/.noskills
+		H3Addr:                  "127.0.0.1:0", // the system picks the port
+		DataDir:                 t.TempDir(),   // the default is ~/.noskills
 		SelfSigned:              true,
 		GracefulShutdownTimeout: 2 * time.Second,
 	}
@@ -123,8 +104,7 @@ func TestServer_CertFingerprint_HTTP3(t *testing.T) {
 
 	httpClient := &http.Client{Transport: rt, Timeout: 5 * time.Second}
 
-	_, port, _ := net.SplitHostPort(addr)
-	url := fmt.Sprintf("https://127.0.0.1:%s/api/cert-fingerprint", port)
+	url := "https://" + srv.H3Service().Addr().String() + "/api/cert-fingerprint"
 
 	resp, err := httpClient.Get(url)
 	require.NoError(t, err)

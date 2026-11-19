@@ -6,7 +6,6 @@ import (
 	"crypto/sha256"
 	"errors"
 	"io"
-	"net"
 	"net/http"
 	"sync/atomic"
 	"testing"
@@ -25,18 +24,6 @@ import (
 
 const h3TestJWTSecret = "h3-test-secret"
 
-func freeUDPAddr(t *testing.T) string {
-	t.Helper()
-
-	conn, err := net.ListenPacket("udp", "127.0.0.1:0")
-	require.NoError(t, err, "find a free UDP port")
-
-	addr := conn.LocalAddr().String()
-	require.NoError(t, conn.Close())
-
-	return addr
-}
-
 // TestHTTP3Service_WebTransportRawRoute serves a WebTransport upgrade on a raw
 // route behind AuthMiddleware over real HTTP/3 and dials it with the
 // webtransport client: a CONNECT without a token is refused before the raw
@@ -54,7 +41,7 @@ func TestHTTP3Service_WebTransportRawRoute(t *testing.T) {
 	router.Use(middlewares.AuthMiddleware(logger, h3TestJWTSecret))
 
 	config := &httpfx.Config{
-		H3ListenAddr:            freeUDPAddr(t),
+		H3ListenAddr:            "127.0.0.1:0", // the system picks the port
 		H3MaxStreams:            100,
 		SelfSigned:              true,
 		GracefulShutdownTimeout: 2 * time.Second,
@@ -96,7 +83,7 @@ func TestHTTP3Service_WebTransportRawRoute(t *testing.T) {
 		_ = client.Close() // always nil
 	})
 
-	attachURL := "https://" + config.H3ListenAddr + "/attach/s1"
+	attachURL := "https://" + service.Addr().String() + "/attach/s1"
 
 	// The subtests run in order, not in parallel: the first one asserts that
 	// the raw handler has not run yet.
@@ -154,7 +141,7 @@ func TestHTTP3Service_BodylessResult(t *testing.T) {
 	})
 
 	config := &httpfx.Config{
-		H3ListenAddr:            freeUDPAddr(t),
+		H3ListenAddr:            "127.0.0.1:0", // the system picks the port
 		H3MaxStreams:            100,
 		SelfSigned:              true,
 		GracefulShutdownTimeout: 2 * time.Second,
@@ -190,7 +177,7 @@ func TestHTTP3Service_BodylessResult(t *testing.T) {
 	}
 
 	for _, tt := range tests {
-		req, reqErr := http.NewRequestWithContext(t.Context(), tt.method, "https://"+config.H3ListenAddr+"/items/42", nil)
+		req, reqErr := http.NewRequestWithContext(t.Context(), tt.method, "https://"+service.Addr().String()+"/items/42", nil)
 		require.NoError(t, reqErr)
 
 		resp, doErr := client.Do(req)

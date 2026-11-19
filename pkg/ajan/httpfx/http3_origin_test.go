@@ -135,7 +135,7 @@ func TestHTTP3Service_WebTransportAllowedOrigins(t *testing.T) {
 	router := httpfx.NewRouter(logger)
 
 	config := &httpfx.Config{ //nolint:exhaustruct
-		H3ListenAddr:            freeUDPAddr(t),
+		H3ListenAddr:            "127.0.0.1:0", // the system picks the port
 		H3MaxStreams:            100,
 		H3AllowedOrigins:        []string{"https://app.example.com"},
 		SelfSigned:              true,
@@ -176,7 +176,7 @@ func TestHTTP3Service_WebTransportAllowedOrigins(t *testing.T) {
 		_ = client.Close() // always nil
 	})
 
-	attachURL := "https://" + config.H3ListenAddr + "/attach"
+	attachURL := "https://" + service.Addr().String() + "/attach"
 
 	tests := []struct {
 		name     string
@@ -184,7 +184,7 @@ func TestHTTP3Service_WebTransportAllowedOrigins(t *testing.T) {
 		upgrades bool
 	}{
 		{name: "listed cross origin", origin: "https://app.example.com", upgrades: true},
-		{name: "same origin", origin: "https://" + config.H3ListenAddr, upgrades: true},
+		{name: "same origin", origin: "https://" + service.Addr().String(), upgrades: true},
 		{name: "unlisted cross origin", origin: "https://evil.example.com", upgrades: false},
 	}
 

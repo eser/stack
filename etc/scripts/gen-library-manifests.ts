@@ -86,10 +86,6 @@ export const LIBRARY_OPTIONS: Readonly<Record<string, LibraryOptions>> = {
       "runtime/navigation/link-navigation.ts",
     ],
   },
-  // server.ts serves static/ from its own directory, which is dist/ once built.
-  "@eserstack/noskills-web": {
-    copy: ["static"],
-  },
 };
 
 /** A package.json, as far as this script reads it. */

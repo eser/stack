@@ -4,7 +4,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"io"
 	"strconv"
 	"strings"
@@ -29,11 +28,7 @@ func runStateCommand(ctx context.Context, e *env, args []string) int {
 	l := &lifecycleRun{e: e, args: args, mu: sync.Mutex{}, warned: map[string]bool{}}
 
 	code, err := l.dispatchState(ctx)
-
-	switch {
-	case errors.Is(err, errForward):
-		return forward(ctx, e, args)
-	case err != nil:
+	if err != nil {
 		_, _ = io.WriteString(e.stderr, "noskills: "+err.Error()+"\n")
 
 		return clifx.ExitFailure

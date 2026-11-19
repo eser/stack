@@ -42,9 +42,8 @@ release-and-ci skill refers to.
   `noskills` and their workspace dependencies outside the repo, with the
   host's platform packages packed with pnpm as the publish job packs them; it
   checks that each tarball holds the binary with its execute bits, that
-  `npx eser --help` and `npx noskills --help` run them without EACCES, that an
-  unknown noskills command reaches the TypeScript CLI of `@eserstack/noskills`,
-  and that `eser noskills --version` and `eser noskills invoke-hook stop` find
+  `npx eser --help` and `npx noskills --help` run them without EACCES, that
+  `npx noskills web --help` is answered by the binary, and that `eser noskills --version` and `eser noskills invoke-hook stop` find
   the noskills eser depends on with only node on PATH. Then
   `etc/scripts/preflight-laroux-app.ts` scaffolds the laroux-app recipe outside
   the repo, removes its config file, installs it with npm from the packed
@@ -139,11 +138,9 @@ Validate job also runs `make vuln` (govulncheck for both Go modules).
   `pkg/@eserstack/noskills-bin` (TASK-262), built and published the way
   laroux is. Its bin `noskills` (`dist/noskills.js`) launches the Go binary
   of the `@eserstack/noskills-<platform>` optional dependency for the host,
-  and names the TypeScript CLI of `@eserstack/noskills`, its one dependency at
-  the same version, in `NOSKILLS_TS_BUNDLE` for the commands the binary
-  forwards (`watch`, `manager`, `web`).
+  which answers every command itself (TASK-266).
 - **Libraries:** the `@eserstack/*` libraries publish to npm from 5.0.0. Every
-  non-private package with `exports` is a library (38 of them). The `publish`
+  non-private package with `exports` is a library (34 of them). The `publish`
   job runs `pnpm -r build` and then `etc/scripts/publish-libraries.ts`, which
   skips each library whose version npm already has (the `npm view` check of
   `publish-ajan`) and publishes the rest with one

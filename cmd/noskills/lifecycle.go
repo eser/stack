@@ -90,13 +90,9 @@ func runLifecycle(ctx context.Context, e *env, args []string) int {
 	}
 
 	code, err := l.dispatch(ctx)
-
-	switch {
-	case errors.Is(err, errForward), errors.Is(err, noskillsfx.ErrNeedsTypeScript):
-		return forward(ctx, e, args)
-	case err != nil:
-		// The TypeScript CLI ends with an uncaught error here: the message
-		// goes to stderr and the exit code is 1.
+	if err != nil {
+		// The message goes to stderr and the exit code is 1, as the
+		// TypeScript CLI ended with an uncaught error.
 		_, _ = io.WriteString(e.stderr, "noskills: "+err.Error()+"\n")
 
 		return clifx.ExitFailure
@@ -104,8 +100,6 @@ func runLifecycle(ctx context.Context, e *env, args []string) int {
 
 	return code
 }
-
-var errForward = errors.New("the TypeScript CLI runs this form of the command")
 
 // migrateLegacyLayout moves a legacy .eser/ layout into .eser/.state/
 // before the command reads a state file, as readState does, and says so on

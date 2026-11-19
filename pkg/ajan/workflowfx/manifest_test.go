@@ -307,7 +307,7 @@ func TestManifestSchemaMatchesTheDocsSchema(t *testing.T) {
 }
 
 // noskills writes its settings under a noskills: section of the same file
-// (pkg/@eserstack/noskills/state/persistence.ts, noskillsfx/persistence.go),
+// (noskillsfx/persistence.go),
 // so the Go eser must load a manifest that has one; it used to refuse the
 // key and fail before running anything in a noskills project.
 func TestParseManifest_NoskillsSection(t *testing.T) {

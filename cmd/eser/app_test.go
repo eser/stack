@@ -290,9 +290,9 @@ func TestBuiltinsAndHelp(t *testing.T) {
 	}
 }
 
-// TestForwardReachesTheWorkspaceCLIs runs `eser laroux --help`, `eser noskills
-// --help` and `eser posts --help` against the Node CLIs in this repository,
-// through ESER_PLUGIN_PATH shims like the ones the npm launcher provides.
+// TestForwardReachesTheWorkspaceCLIs runs `eser laroux --help` and
+// `eser posts --help` against the Node CLIs in this repository, through
+// ESER_PLUGIN_PATH shims like the ones the npm launcher provides.
 func TestForwardReachesTheWorkspaceCLIs(t *testing.T) {
 	t.Parallel()
 
@@ -317,7 +317,6 @@ func TestForwardReachesTheWorkspaceCLIs(t *testing.T) {
 		want    string
 	}{
 		{command: "laroux", bin: "laroux", entry: "pkg/@eserstack/laroux-server/cli.ts", want: "laroux.js framework commands"},
-		{command: "noskills", bin: "noskills", entry: "pkg/@eserstack/noskills/main.ts", want: "state-machine orchestrator"},
 		{command: "posts", bin: "eser-posts", entry: "pkg/@eserstack/posts/main.ts", want: "eser-posts <command> [options]"},
 	}
 

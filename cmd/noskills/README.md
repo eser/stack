@@ -3,9 +3,8 @@
 The Go build of the noskills CLI (M4-T2, decision-25). It runs the agent hooks,
 the spec lifecycle (TASK-258), the state commands and sync adapters (TASK-259),
 sessions, the user identity and diagrams (TASK-259.1), the spec state commands
-and the output formats (TASK-258.1) and `run` (TASK-260) itself, and hands
-`watch`, `manager` and `web` to the TypeScript noskills CLI until M5 ports them
-(TASK-266).
+and the output formats (TASK-258.1), `run` (TASK-260), and `watch`, `manager`
+and `web` (TASK-266). Nothing runs in a TypeScript CLI any more.
 
 A hook starts the binary for every guarded tool call. The Go build answers a
 PreToolUse call in about 4 ms on an Apple M-series laptop
@@ -182,8 +181,8 @@ prompt is compared with the TypeScript one in
 
 ## Sync, purge and the state commands
 
-The sync adapters of `pkg/@eserstack/noskills/sync` are ported to
-`pkg/ajan/noskillsfx` (`sync_*.go`) and write the same bytes: CLAUDE.md, the
+The sync adapters live in `pkg/ajan/noskillsfx` (`sync_*.go`), ported from the
+TypeScript CLI with the same output: CLAUDE.md, the
 Claude Code hooks and agents; `.cursorrules`, `.windsurfrules` and
 `.github/copilot-instructions.md`; the Kiro steering files, hooks, agents, spec
 copies and MCP config; the AGENTS.md section, the OpenCode plugin, agents,
@@ -212,9 +211,8 @@ share (the marked sections, other hooks, other MCP servers, other TOML tables).
   manifest.
 
 The built-in concerns and packs are embedded with `go:embed` from
-`pkg/ajan/noskillsfx/defaults`; tests keep them equal, byte for byte, to
-`pkg/@eserstack/noskills/defaults`. `pkg/ajan/noskillsfx/golden` compares every
-adapter's files with the TypeScript sync's for fixture projects
+`pkg/ajan/noskillsfx/defaults`. `pkg/ajan/noskillsfx/golden` compares every
+adapter's files with recordings of the TypeScript sync for fixture projects
 (`sync_adapters_test.go`) and replays the `state_commands`, `purge_selective`,
 `init_active_spec`, `purge_restore` and `sync` recordings.
 
@@ -291,35 +289,32 @@ Where Go and TypeScript differ here:
 
 ## The other commands
 
-`watch` (the read-only live dashboard, `-o json` or `-o markdown`), `manager`
-(`mgr`) and `web` stay in the TypeScript CLI until M5 (TASK-266). They, and any
-other first word, including flags before a command, go to the TypeScript CLI
-with their arguments as given, found in this order:
+- `watch` is the read-only live dashboard: it redraws when
+  `.eser/.state/progresses/state.json` changes, checked once a second, and
+  exits once every spec is COMPLETED. `-o json` prints one JSON line per
+  change and `-o markdown` one section per change. Ctrl+C exits with code 130.
+- `web [--port 3000] [--open] [--root DIR] [--log-level WARN]` serves the
+  browser dashboard of the project on 127.0.0.1, the one `noskills-server web`
+  serves too (`pkg/ajan/noskillsserverfx`). `NOSKILLS_WEB_TOKEN` sets its
+  access token and `NOSKILLS_WEB_DEBUG_ERRORS=1` adds the cause of a fault to
+  its responses.
+- `manager` (`mgr`) is the multi-spec terminal UI on `pkg/ajan/muxfx`: a spec
+  list on the left, a monitor strip on top and one tab per spec, each running
+  Claude Code (`claude`, else `claude-code`, on PATH) bound to its own session
+  through `NOSKILLS_SESSION`. Ctrl+T opens a free tab, Ctrl+E focuses the spec
+  list (up, down, enter to open, x to close the focused pane, escape to
+  leave), Ctrl+W hides or shows the spec list, Ctrl+1 to Ctrl+9 switch tabs
+  and Ctrl+Q quits; closing a tab deletes its session. `--dry-run` prints the spec
+  count and the command prefix without starting the UI.
 
-1. `NOSKILLS_TS_CLI`, a command line split on whitespace, such as
-   `node /path/to/pkg/@eserstack/noskills/main.ts`;
-2. `NOSKILLS_TS_BUNDLE`, the entry point of the TypeScript CLI that the npm
-   `noskills` launcher sets (`dist/main.js` of its dependency
-   `@eserstack/noskills`), run with the `node` on PATH;
-3. `npx --yes noskills@<version>`.
+A word that is not a command fails with the help's error.
 
-The npm `noskills` package is the launcher of this binary (TASK-261), so step 3
-runs the binary again, with `NOSKILLS_TS_BUNDLE` set this time. The npx run gets
-`NOSKILLS_VIA_NPX=1`, and a binary that finds it set does not take step 3 again,
-so a launcher that sets no entry point cannot start a loop. A `noskills` in
-`ESER_PLUGIN_PATH` is not looked at: the eser npm launcher points that variable
-at the noskills launcher, which runs this binary too.
-
-`NOSKILLS_NO_FORWARD=1` turns this off, so a test can show that a command ran in
-Go.
-
-The forwarded CLI gets `NOSKILLS_CLI_PREFIX` set to the command that runs this
-binary: `noskills` when that name on PATH is this file, its absolute path
-otherwise. `noskills init`, which runs in Go, writes the same command into the
-manifest, so every hook and the git wrapper it generates call the Go binary
-instead of `npx eser@latest noskills`. A project initialized with the npx
-command switches when `noskills init` runs again through the binary. A
-`NOSKILLS_CLI_PREFIX` you set yourself stays as it is.
+`noskills init` writes the command that runs this binary into the manifest:
+`NOSKILLS_CLI_PREFIX` when it is set, else `noskills` when that name on PATH is
+this file, else its absolute path. Every hook and the git wrapper it generates
+call that command instead of `npx eser@latest noskills`. A project initialized
+with the npx command switches when `noskills init` runs again through the
+binary.
 
 Hooks written by v4.5.x call `npx eser@latest noskills invoke-hook ...`. The
 eser launcher of M3-T11 (TASK-254) forwards them to a `noskills` on PATH or in
@@ -348,7 +343,7 @@ and the Homebrew formula from a local release.
 
 ## Links
 
-- [noskills](../../pkg/@eserstack/noskills/README.md): the TypeScript CLI and
-  how its hooks work
+- [noskills](../../pkg/@eserstack/noskills-bin/README.md): the workflow and
+  every command, as the npm package documents them
 - [ajan/noskillsfx](../../pkg/ajan/noskillsfx): the Go port the hooks run on
 - [ajan/clifx](../../pkg/ajan/clifx/README.md): the command tree and help

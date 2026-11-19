@@ -303,16 +303,3 @@ nodeTest.test(
     }
   },
 );
-
-nodeTest.test(
-  "tsCLIEntry: the TypeScript CLI of @eserstack/noskills",
-  async () => {
-    const entry = noskills.tsCLIEntry();
-    const source = await runtime.fs.readTextFile(entry);
-
-    assert.assertStringIncludes(
-      source,
-      "The TypeScript CLI of `watch`, `web` and `manager`",
-    );
-  },
-);

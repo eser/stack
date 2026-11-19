@@ -15,11 +15,6 @@ import (
 // `noskills next` (commands/next.ts): read the spec's state, apply an
 // answer when one is given, touch lastCalledAt, and compile the instruction.
 
-// ErrNeedsTypeScript means the step uses a part of noskills the Go build
-// does not run yet; the CLI hands the whole command to the TypeScript CLI.
-// Nothing has been written when it is returned.
-var ErrNeedsTypeScript = errors.New("this step runs in the TypeScript noskills CLI")
-
 // DiscoveryAnswerError is a JSON discovery answer noskills refuses; the
 // message says why. `next` prints it as {"error": ...}.
 type DiscoveryAnswerError struct{ Message string }

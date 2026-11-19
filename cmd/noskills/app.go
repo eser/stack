@@ -48,10 +48,6 @@ type env struct {
 	// exit ends the process, as a prompt's Ctrl+C does.
 	exit func(code int)
 
-	// runProcess runs a program with the CLI's stdio and the given
-	// environment, and returns its exit code.
-	runProcess func(ctx context.Context, e *env, name string, args, environ []string, dir string) (int, error)
-
 	// agent is what `noskills run` drives; nil means the real process
 	// (systemRunPorts).
 	agent *runPorts
@@ -59,29 +55,6 @@ type env struct {
 	// validators are the aifx providers `next --validate` can name; nil
 	// means the real ones (systemValidatorFactories).
 	validators validatorFactories
-}
-
-// runInheritingStdio runs a program attached to the CLI's own streams.
-func runInheritingStdio(ctx context.Context, e *env, name string, args, environ []string, dir string) (int, error) {
-	cmd := exec.CommandContext(ctx, name, args...) //nolint:gosec // G204: the resolved TypeScript noskills CLI
-	cmd.Stdin = e.stdin
-	cmd.Stdout = e.stdout
-	cmd.Stderr = e.stderr
-	cmd.Env = environ
-	cmd.Dir = dir
-
-	err := cmd.Run()
-
-	var exitErr *exec.ExitError
-	if errors.As(err, &exitErr) {
-		return exitErr.ExitCode(), nil
-	}
-
-	if err != nil {
-		return clifx.ExitFailure, fmt.Errorf("run %s: %w", name, err)
-	}
-
-	return clifx.ExitOK, nil
 }
 
 // runGitBinary runs git with no stdin and stderr, as the TypeScript
@@ -112,15 +85,15 @@ func runGitBinary(ctx context.Context, git string, args []string, dir string) (s
 	return stdout.String(), true, nil
 }
 
-// tsCommand is a command of the TypeScript CLI (module.ts), listed so help
-// and completions show it; the Go CLI forwards it.
-type tsCommand struct {
+// command is a noskills command as help and completions list it; dispatch
+// runs it.
+type command struct {
 	name  string
 	short string
 }
 
-func tsCommands() []tsCommand {
-	return []tsCommand{
+func commands() []command {
+	return []command{
 		{"init", "Initialize noskills in project"},
 		{"status", "Show current state"},
 		{"spec", "Manage specs (new, list)"},
@@ -152,15 +125,9 @@ func tsCommands() []tsCommand {
 	}
 }
 
-// nativeCommands are the words the Go CLI answers itself; any other first
-// word goes to the TypeScript CLI.
-func nativeCommands() []string {
-	return []string{"invoke-hook", "version", "help", "completion", "__complete"}
-}
-
 func newApp(e *env) *clifx.App {
-	commands := make([]*clifx.Command, 0, 2+len(tsCommands()))
-	commands = append(commands,
+	subcommands := make([]*clifx.Command, 0, 2+len(commands()))
+	subcommands = append(subcommands,
 		&clifx.Command{ //nolint:exhaustruct
 			Name:    "invoke-hook",
 			Short:   "Internal hook handlers (called by agents)",
@@ -182,14 +149,16 @@ func newApp(e *env) *clifx.App {
 		},
 	)
 
-	for _, ts := range tsCommands() {
-		name := ts.name
-		commands = append(commands, &clifx.Command{ //nolint:exhaustruct
+	for _, listed := range commands() {
+		name := listed.name
+		subcommands = append(subcommands, &clifx.Command{ //nolint:exhaustruct
 			Name:    name,
-			Short:   ts.short,
+			Short:   listed.short,
 			RawArgs: true,
 			Run: func(c *clifx.Context) error {
-				return exitWith(forward(c.Context, e, append([]string{name}, c.Args...)))
+				code, _ := dispatch(c.Context, e, append([]string{name}, c.Args...))
+
+				return exitWith(code)
 			},
 		})
 	}
@@ -201,9 +170,8 @@ func newApp(e *env) *clifx.App {
 		Stdout:  e.stdout,
 		Stderr:  e.stderr,
 		Root: &clifx.Command{ //nolint:exhaustruct
-			Long: "noskills is a state-machine orchestrator for AI agents. This Go build runs the agent hooks " +
-				"itself and forwards the other commands to the TypeScript noskills CLI until they are ported.",
-			Subcommands: commands,
+			Long:        "noskills is a state-machine orchestrator for AI agents.",
+			Subcommands: subcommands,
 		},
 	}
 }
@@ -217,35 +185,40 @@ func exitWith(code int) error {
 	return &clifx.ExitError{Err: nil, Code: code}
 }
 
-// isRootFlag reports whether an argument is one clifx answers at the root.
-func isRootFlag(arg string) bool {
-	return slices.Contains([]string{"--help", "-h", "-help", "--version", "-V"}, arg)
-}
-
-// run dispatches one invocation: the native commands, help and --version
-// through clifx; any other first word, a known TypeScript command or not,
-// goes to the TypeScript CLI with the arguments as given, so its own
-// parsing and error messages apply.
+// run runs one invocation: a noskills command through dispatch; help,
+// --version, the native commands and any unknown word through clifx, which
+// prints help or the error.
 func run(ctx context.Context, e *env, args []string) int {
-	if len(args) > 0 && slices.Contains(lifecycleCommands(), args[0]) {
-		return runLifecycle(ctx, e, args)
-	}
-
-	if len(args) > 0 && slices.Contains(stateCommands(), args[0]) {
-		return runStateCommand(ctx, e, args)
-	}
-
-	if len(args) > 0 && slices.Contains(sessionCommands(), args[0]) {
-		return runSessionCommand(ctx, e, args)
-	}
-
-	if len(args) > 0 && args[0] == "run" {
-		return runAgentLoop(ctx, e, args[1:])
-	}
-
-	if len(args) > 0 && !slices.Contains(nativeCommands(), args[0]) && !isRootFlag(args[0]) {
-		return forward(ctx, e, args)
+	if len(args) > 0 {
+		if code, ok := dispatch(ctx, e, args); ok {
+			return code
+		}
 	}
 
 	return newApp(e).Run(ctx, args)
+}
+
+// dispatch runs the command args[0] names and returns its exit code, or
+// reports false when args[0] is not one of them.
+func dispatch(ctx context.Context, e *env, args []string) (int, bool) {
+	name, rest := args[0], args[1:]
+
+	switch {
+	case slices.Contains(lifecycleCommands(), name):
+		return runLifecycle(ctx, e, args), true
+	case slices.Contains(stateCommands(), name):
+		return runStateCommand(ctx, e, args), true
+	case slices.Contains(sessionCommands(), name):
+		return runSessionCommand(ctx, e, args), true
+	case name == "run":
+		return runAgentLoop(ctx, e, rest), true
+	case name == "web":
+		return runWeb(ctx, e, rest), true
+	case name == "watch":
+		return runWatch(ctx, e, rest), true
+	case name == "manager" || name == "mgr":
+		return runManager(ctx, e, rest), true
+	default:
+		return clifx.ExitOK, false
+	}
 }

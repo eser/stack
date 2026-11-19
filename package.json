@@ -21,7 +21,7 @@
     "bench": "find pkg/@eserstack -name '*.bench.ts' -not -path '*/node_modules/*' -print0 | xargs -0 -n 1 node",
     "cli": "go run ./cmd/eser",
     "laroux-cli": "node ./pkg/@eserstack/laroux-server/cli.ts",
-    "noskills-cli": "node ./pkg/@eserstack/noskills/main.ts"
+    "noskills-cli": "go run ./cmd/noskills"
   },
   "devDependencies": {
     "@eserstack/test-kit": "workspace:*",

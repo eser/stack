@@ -19,9 +19,8 @@ import (
 
 // Packs (commands/pack.ts, pack/schema.ts, defaults/packs): bundles of
 // rules, concerns and folder rules that `noskills pack install` copies into
-// .eser/ and records in .eser/packs.json. The built-in packs are embedded
-// byte for byte from pkg/@eserstack/noskills/defaults/packs (a test keeps
-// them equal); file names are snake_case here, as this tree requires.
+// .eser/ and records in .eser/packs.json. The built-in packs are embedded;
+// file names are snake_case, as this tree requires.
 
 //go:embed defaults/packs
 var defaultPackFiles embed.FS

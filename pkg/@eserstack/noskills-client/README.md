@@ -282,5 +282,5 @@ lists the changes in every package.
   client talks to
 - [`@eserstack/webtransport`](../webtransport/README.md): the WebTransport
   client `attachSession` uses
-- [`@eserstack/mux`](../mux/): the multiplexer protocol inside `mux` events and
-  commands
+- [`muxfx`](../../ajan/muxfx/README.md): the Go multiplexer whose protocol
+  rides inside `mux` events and commands

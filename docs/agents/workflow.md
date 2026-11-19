@@ -41,7 +41,7 @@ touches TypeScript.
 | `pkg/@eserstack/codebase/`   | Git, package config and workspace helpers; tooling in `pkg/ajan/codebasefx`         |
 | `pkg/@eserstack/shell/`      | CLI framework and TUI; owns `cli-system/`, the command tree of every binary         |
 | `cmd/eser/`                  | The `eser` binary; `pkg/@eserstack/eser-bin/` is its npm launcher                   |
-| `pkg/@eserstack/noskills*/`  | Spec workflow, daemon client, web dashboard                                         |
+| `pkg/@eserstack/noskills*/`  | The noskills npm launcher, its platform packages and the daemon client              |
 | `pkg/@eserstack/laroux*/`    | Framework: server, bundler, React integration                                       |
 | `pkg/@eserstack/ai/`         | AI providers: TypeScript adapters and the Go bridge                                 |
 | `pkg/@eserstack/kit/`        | Recipes and scaffolding                                                             |

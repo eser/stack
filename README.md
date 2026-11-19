@@ -89,16 +89,15 @@ workflow-facing (Tools).
 
 **Tools**
 
-| Package                                               | Description                                           |
-| ----------------------------------------------------- | ----------------------------------------------------- |
-| [@eserstack/bundler](pkg/@eserstack/bundler/)         | Abstract bundler, snapshot AOT                        |
-| [@eserstack/shell](pkg/@eserstack/shell/)             | CLI framework: args, completions, exec, TUI           |
-| [@eserstack/mux](pkg/@eserstack/mux/)                 | Terminal multiplexer engine: tabs, panes, keybindings |
-| [@eserstack/codebase](pkg/@eserstack/codebase/)       | Git, package config and workspace discovery helpers   |
-| [@eserstack/workflows](pkg/@eserstack/workflows/)     | Event-driven workflow engine                          |
-| [@eserstack/kit](pkg/@eserstack/kit/)                 | Recipe + template distribution                        |
-| [@eserstack/ai](pkg/@eserstack/ai/)                   | AI provider abstraction (Claude, OpenAI, Gemini)      |
-| [@eserstack/app-runtime](pkg/@eserstack/app-runtime/) | Application lifecycle management                      |
+| Package                                               | Description                                         |
+| ----------------------------------------------------- | --------------------------------------------------- |
+| [@eserstack/bundler](pkg/@eserstack/bundler/)         | Abstract bundler, snapshot AOT                      |
+| [@eserstack/shell](pkg/@eserstack/shell/)             | CLI framework: args, completions, exec, TUI         |
+| [@eserstack/codebase](pkg/@eserstack/codebase/)       | Git, package config and workspace discovery helpers |
+| [@eserstack/workflows](pkg/@eserstack/workflows/)     | Event-driven workflow engine                        |
+| [@eserstack/kit](pkg/@eserstack/kit/)                 | Recipe + template distribution                      |
+| [@eserstack/ai](pkg/@eserstack/ai/)                   | AI provider abstraction (Claude, OpenAI, Gemini)    |
+| [@eserstack/app-runtime](pkg/@eserstack/app-runtime/) | Application lifecycle management                    |
 
 </details>
 
@@ -108,8 +107,7 @@ Growing toward — or already with — their own identity.
 
 | Package                                                     | Status            | Description                                              |
 | ----------------------------------------------------------- | ----------------- | -------------------------------------------------------- |
-| [@eserstack/noskills](pkg/@eserstack/noskills/)             | **GRADUATED**     | AI development orchestrator                              |
-| [@eserstack/noskills-web](pkg/@eserstack/noskills-web/)     | Product           | web dashboard for noskills                               |
+| [noskills](pkg/@eserstack/noskills-bin/)                    | **GRADUATED**     | AI development orchestrator, with its web dashboard      |
 | [@eserstack/laroux](pkg/@eserstack/laroux/)                 | Product-Candidate | framework-agnostic web core — Growing toward graduation. |
 | [@eserstack/laroux-react](pkg/@eserstack/laroux-react/)     | Product-Candidate | React integration for laroux                             |
 | [@eserstack/laroux-server](pkg/@eserstack/laroux-server/)   | Product-Candidate | SSR runtime for laroux                                   |
@@ -139,7 +137,7 @@ Add to your project and use via `npx noskills spec new "description"`
 
 <!-- TODO: record demo GIF showing CC agent workflow -->
 
-[How it works →](./pkg/@eserstack/noskills/README-HOW.md)
+[How it works →](./pkg/@eserstack/noskills-bin/README-HOW.md)
 
 ## 🚀 Jumpstart
 

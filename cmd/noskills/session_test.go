@@ -38,15 +38,10 @@ func TestSessionConfigAndDiagramsRunInGo(t *testing.T) {
 
 			te := newTestEnv(t, t.TempDir())
 			te.vars["HOME"] = t.TempDir()
-			te.vars[envTSCLI] = "node main.ts"
 
 			code := run(context.Background(), te.env, tc.args)
 			if code != tc.code || !strings.Contains(te.stdout.String(), tc.want) {
 				t.Errorf("exit %d, stdout %q; want %d and %q", code, te.stdout, tc.code, tc.want)
-			}
-
-			if len(te.calls) != 0 {
-				t.Errorf("forwarded: %+v", te.calls)
 			}
 		})
 	}

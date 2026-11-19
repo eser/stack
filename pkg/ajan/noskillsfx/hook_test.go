@@ -78,36 +78,15 @@ func fixedNow() time.Time {
 	return time.Date(2026, 10, 25, 12, 0, 0, 123_000_000, time.UTC)
 }
 
-func TestDefaultConcernsMatchTypeScript(t *testing.T) {
+func TestDefaultConcernsReadEveryEmbeddedFile(t *testing.T) {
 	t.Parallel()
 
-	tsDir := filepath.Join("..", "..", "@eserstack", "noskills", "defaults", "concerns")
-
-	entries, err := os.ReadDir(tsDir)
+	entries, err := defaultConcernFiles.ReadDir("defaults/concerns")
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	count := 0
-
-	for _, entry := range entries {
-		if !strings.HasSuffix(entry.Name(), ".json") {
-			continue
-		}
-
-		count++
-
-		want := readTestFile(t, filepath.Join(tsDir, entry.Name()))
-
-		got, err := defaultConcernFiles.ReadFile("defaults/concerns/" + strings.ReplaceAll(entry.Name(), "-", "_"))
-		if err != nil {
-			t.Fatalf("%s has no embedded copy: %v", entry.Name(), err)
-		}
-
-		if string(got) != want {
-			t.Errorf("defaults/concerns/%s differs from the TypeScript file; copy it again", entry.Name())
-		}
-	}
+	count := len(entries)
 
 	concerns, err := DefaultConcerns()
 	if err != nil {

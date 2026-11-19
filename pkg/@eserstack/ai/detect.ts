@@ -3,7 +3,7 @@
 /**
  * AI provider detection — checks which providers are available.
  *
- * Used by `ai list` and `@eserstack/noskills` init.
+ * Used by `ai list`.
  *
  * @module
  */

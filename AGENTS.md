@@ -38,7 +38,7 @@ A TypeScript and Go monorepo on Node (ADR 0005). Install with `pnpm install`;
 the toolchain is Node `>=26.9` (`.node-version` pins the exact version), pnpm
 11.18.0, oxfmt, oxlint, tsc 7 and node:test.
 
-- `pkg/@eserstack/<name>/`: 58 packages (38 TypeScript libraries, the private
+- `pkg/@eserstack/<name>/`: 54 packages (34 TypeScript libraries, the private
   test seam `@eserstack/test-kit`, `laroux-bin` (the npm package `laroux`, the
   bin of `@eserstack/laroux-server`), `eser-bin` and `noskills-bin` (the npm
   packages `eser` and `noskills`, the launchers of the Go binaries), six

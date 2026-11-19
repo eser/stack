@@ -47,13 +47,12 @@ package's source is the reference, and `pnpm cli docs-lint`
 
 ## CLI-first packages
 
-`noskills` maps the `.` export to its CLI `main.ts`, publishes its library as
-`./mod`, which READMEs import as `import * as noskills from
-"@eserstack/noskills/mod"` (documentation-conventions: README Import Pattern),
-and its command tree as `./module`. `ai`, `codebase`, `kit` and `workflows`
-did the same until their commands moved to the Go eser (TASK-255); their `.`
-export is now the library, and `./mod` stays as an alias of it, except in
-`kit`, whose library is `./recipes`.
+`ai`, `codebase`, `kit` and `workflows` mapped the `.` export to their CLI
+and published the library as `./mod` until their commands moved to the Go
+eser (TASK-255); their `.` export is now the library, and `./mod` stays as an
+alias of it, except in `kit`, whose library is `./recipes`. `noskills` did the
+same until its commands moved to the Go noskills and the package was deleted
+(TASK-266).
 `laroux-server` is not one of them: its `.` export is the server library
 (`startServer`), and its CLI is the `./cli` export and the `laroux` npm binary.
 

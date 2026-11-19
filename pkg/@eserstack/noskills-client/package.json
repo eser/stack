@@ -52,7 +52,6 @@
     "build": "node ../../../etc/scripts/build-library.ts"
   },
   "dependencies": {
-    "@eserstack/mux": "workspace:*",
     "@eserstack/webtransport": "workspace:*"
   },
   "devDependencies": {

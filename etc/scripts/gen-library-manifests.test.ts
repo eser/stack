@@ -79,7 +79,7 @@ nodeTest.test(
       "node ../../../etc/scripts/build-library.ts",
     );
     assert.assertEquals(
-      gen.buildScript("pkg/@eserstack/noskills-web", ["static"]),
+      gen.buildScript("pkg/@eserstack/example", ["static"]),
       "node ../../../etc/scripts/build-library.ts --copy static",
     );
     assert.assertEquals(

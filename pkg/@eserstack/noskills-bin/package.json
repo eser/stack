@@ -9,7 +9,7 @@
     "url": "https://github.com/eser/stack",
     "directory": "pkg/@eserstack/noskills-bin"
   },
-  "homepage": "https://github.com/eser/stack/tree/main/pkg/@eserstack/noskills",
+  "homepage": "https://github.com/eser/stack/tree/main/pkg/@eserstack/noskills-bin",
   "bugs": {
     "url": "https://github.com/eser/stack/issues"
   },
@@ -27,9 +27,6 @@
   },
   "scripts": {
     "build": "node ../../../etc/scripts/build-library.ts"
-  },
-  "dependencies": {
-    "@eserstack/noskills": "workspace:*"
   },
   "devDependencies": {
     "@eserstack/standards": "workspace:*",

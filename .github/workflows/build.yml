@@ -638,9 +638,7 @@ jobs:
 
       # The npm package noskills is the launcher of pkg/@eserstack/noskills-bin:
       # it runs the Go binary of the noskills-<platform> packages publish-ajan
-      # published, and depends on @eserstack/noskills at this version for the
-      # commands the binary forwards, so it follows the libraries. pnpm
-      # publishes it from the workspace as it does laroux.
+      # published. pnpm publishes it from the workspace as it does laroux.
       - name: Publish noskills to npm
         run: |
           NAME=$(node -p "require('./package.json').name")

@@ -86,7 +86,7 @@ workflows:
                 - "README.md"
                 - "TODOS.md"
                 - "WIRING.md"
-                - "pkg/@eserstack/noskills/README-HOW.md"
+                - "pkg/@eserstack/noskills-bin/README-HOW.md"
                 # In-tree fork that keeps upstream's file names
                 # (third-party/jsonschema/FORK.md).
                 - "third-party/"

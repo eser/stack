@@ -9,10 +9,7 @@
  * @module
  */
 
-import type {
-  FrontendToServer as MuxFrontendFrame,
-  ServerToFrontend as MuxServerFrame,
-} from "@eserstack/mux";
+import type { MuxFrontendFrame, MuxServerFrame } from "./mux-protocol.ts";
 
 // =============================================================================
 // Config
@@ -280,9 +277,8 @@ export interface CertRotatingEvent {
 }
 
 /**
- * A mux multiplexer frame, for sessions whose worker hosts a {@link
- * https://jsr.io/@eserstack/mux | mux} server (terminal panes) instead of the
- * one-shot AI agent worker. The whole neutral mux protocol rides inside `frame`.
+ * A mux multiplexer frame, for sessions whose worker hosts a mux server
+ * (pkg/ajan/muxfx, terminal panes) instead of the one-shot AI agent worker. The whole neutral mux protocol rides inside `frame`.
  * Mux frames are not ledger entries: their `seq` repeats the number of the last
  * ledger line sent, so `?after=` replays only missed ledger events and a
  * reconnecting client gets the current screen from the mux server instead.

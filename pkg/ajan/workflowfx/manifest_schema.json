@@ -30,7 +30,7 @@
     },
     "noskills": {
       "type": "object",
-      "description": "The noskills section, written by `noskills init` (pkg/@eserstack/noskills state/persistence.ts, Go noskillsfx/persistence.go).",
+      "description": "The noskills section, written by `noskills init` (pkg/ajan/noskillsfx/persistence.go).",
       "properties": {
         "concerns": {
           "type": "array",

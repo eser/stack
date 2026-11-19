@@ -24,10 +24,9 @@ func TestStateCommandsRunInGo(t *testing.T) {
 		{"init", "--agent", "--tools=claude-code"}, {"sync", "--agent"},
 	} {
 		te := newTestEnv(t, root)
-		te.vars[envNoForward] = "1"
 
-		if code := run(context.Background(), te.env, args); code != 0 || len(te.calls) != 0 {
-			t.Errorf("%v: exit %d, ran %v, stderr %q", args, code, te.calls, te.stderr)
+		if code := run(context.Background(), te.env, args); code != 0 {
+			t.Errorf("%v: exit %d, stderr %q", args, code, te.stderr)
 		}
 	}
 

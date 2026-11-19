@@ -69,15 +69,11 @@ to.
 ## Frontend
 
 - The React stack is laroux (`pkg/@eserstack/laroux*`). The noskills web
-  dashboard (`pkg/@eserstack/noskills-web`) is not React: it renders HTML from
-  TypeScript templates with plain browser scripts, and defines its design
-  tokens as custom properties in `static/style.css`. Its Go port in
-  `pkg/ajan/noskillsserverfx` (`noskills-server web`) renders the same markup
-  from `web/templates/*.tmpl` and embeds its own browser scripts and styles in
-  `web/static/` under snake_case names. They paint the mux server's screen
-  messages instead of running xterm.js, so they no longer match the TypeScript
-  package's files, which TASK-266 deletes; `web/browser_scripts.test.ts` tests
-  them.
+  dashboard (`noskills web`, `pkg/ajan/noskillsserverfx`) is not React: it
+  renders HTML from `web/templates/*.tmpl` with html/template and embeds its
+  browser scripts and styles in `web/static/` under snake_case names. The
+  scripts paint the mux server's screen messages instead of running xterm.js;
+  `web/browser_scripts.test.ts` tests them.
 
 ## Security
 

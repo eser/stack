@@ -13,9 +13,8 @@ import (
 // The built-in concerns, the tools' interaction hints and the pieces of the
 // compiled output that the SessionStart hook and `noskills next` share.
 
-// defaultConcernFiles are the built-in concerns, copied byte for byte from
-// pkg/@eserstack/noskills/defaults/concerns (a test keeps them equal); file
-// names are snake_case here, as this tree requires.
+// defaultConcernFiles are the built-in concerns; file names are snake_case,
+// as this tree requires.
 //
 //go:embed defaults/concerns/*.json
 var defaultConcernFiles embed.FS

@@ -63,7 +63,6 @@ func newSystemEnv() *env {
 		randomToken: randomToken,
 		isAlive:     isProcessAlive,
 		runGit:      runGitBinary,
-		runProcess:  runInheritingStdio,
 	}
 	e.runShell = func(ctx context.Context, command, dir string) (string, string, bool, error) {
 		return runShell(ctx, e, command, dir)

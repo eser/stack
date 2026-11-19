@@ -18,7 +18,6 @@ func TestSpecSection(t *testing.T) {
 	t.Parallel()
 
 	te := newTestEnv(t, initializedProject(t, "IDLE"))
-	te.vars[envTSCLI] = "node main.ts"
 
 	if code := run(context.Background(), te.env, []string{"spec", "new", "upload", "Let users upload photos"}); code != 0 {
 		t.Fatalf("spec new: exit %d: %s", code, te.stdout)
@@ -64,9 +63,5 @@ func TestSpecSection(t *testing.T) {
 		if plain := ansiCode.ReplaceAllString(te.stdout.String(), ""); code != st.code || !strings.Contains(plain, st.want) {
 			t.Errorf("%v: exit %d, stdout %q; want %d and %q", st.args, code, plain, st.code, st.want)
 		}
-	}
-
-	if len(te.calls) != 0 {
-		t.Errorf("forwarded %+v", te.calls)
 	}
 }

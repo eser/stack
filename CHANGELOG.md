@@ -18,6 +18,15 @@ and this project adheres to
   README). Expr's other built-in functions, closures, method calls, ranges,
   slicing, `matches` and string indexing now fail with an error; compute such
   a value in an earlier step and read it from `steps` or `variables`.
+- The npm packages `@eserstack/noskills`, `@eserstack/noskills-web` and
+  `@eserstack/mux` get no new versions: every noskills command, `watch`, `web`
+  and `manager` included, runs in the Go binary that the npm package `noskills`
+  launches, which no longer depends on them. Run `noskills web`,
+  `noskills watch` and `noskills manager` instead of their TypeScript CLI, and
+  drop imports of these packages; `@eserstack/noskills-client` now carries the
+  mux frame types it used from `@eserstack/mux`. `NOSKILLS_TS_CLI`,
+  `NOSKILLS_TS_BUNDLE` and `NOSKILLS_NO_FORWARD` have no effect, and a word
+  that is not a noskills command fails instead of reaching a TypeScript CLI.
 
 ## 5.1.0 - 2026-11-17
 

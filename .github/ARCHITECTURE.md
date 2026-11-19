@@ -88,8 +88,7 @@ Layer 2: Infrastructure
 ├── @eserstack/formats               # Bidirectional format conversion (JSON, YAML, CSV, TOML, JSONL)
 ├── @eserstack/shell                 # Shell interaction
 ├── @eserstack/collector             # Module export collector and manifest generator
-├── @eserstack/cs                    # Config storage (Kubernetes ConfigMap/Secret sync)
-└── @eserstack/mux                   # Terminal multiplexer core: tabs, panes, pseudo-terminals
+└── @eserstack/cs                    # Config storage (Kubernetes ConfigMap/Secret sync)
 
 Layer 3: Services and Tooling
 ├── @eserstack/agents                # Coding agent discovery and the read-only git guard
@@ -109,9 +108,7 @@ Layer 4: Framework
 └── laroux (laroux-bin)              # The npm package `laroux`: the `laroux` bin
 
 Layer 5: Applications
-├── @eserstack/noskills              # `noskills`: the same module `eser` mounts, re-rooted
 ├── @eserstack/noskills-client       # Client for a running noskills-server daemon
-├── @eserstack/noskills-web          # Browser dashboard that `noskills web` starts
 ├── noskills (noskills-bin)          # The npm package `noskills`: the launcher of the Go noskills
 └── eser (eser-bin)                  # The npm package `eser`: the launcher of the Go eser
 
@@ -134,8 +131,7 @@ The release binaries are Go commands built by `eser codebase dist compile`
 launchers: their optional dependencies `@eserstack/eser-<platform>` and
 `@eserstack/noskills-<platform>` carry the binaries
 (`eser codebase dist npm-binaries` stages them). The `noskills` dependency of
-`eser` serves `eser noskills`, and the `@eserstack/noskills` dependency of
-`noskills` carries the TypeScript CLI for the commands the binary forwards.
+`eser` serves `eser noskills`.
 `laroux` ships on npm only;
 under its archive name the release ships `cmd/legacy-forwarder`, a stub that
 installed v4.5.x laroux binaries update to and that runs

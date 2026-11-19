@@ -16,21 +16,24 @@ storage are in the `noskills-server` README.
 
 ## Dashboard
 
-The dashboard is the Go form of the TypeScript `@eserstack/noskills-web`
-package. Its pages are `html/template` files with the markup of the TypeScript
-templates, and the browser scripts, the stylesheet and the PWA files are
+The dashboard is the browser interface of one noskills project, ported from
+the TypeScript `@eserstack/noskills-web` package, which is deleted. Its pages
+are `html/template` files, and the browser scripts, the stylesheet and the PWA files are
 embedded with `go:embed`, so the binary serves them with nothing on disk. The
 spec state and actions come from `noskillsfx` (`GetDashboardState`,
 `DashboardApprove` and the other `Dashboard*` actions), the same files the
 noskills CLI reads and writes.
 
-Run it from the command line with `noskills-server web` in a project where you
-have run `noskills init`:
+Run it from the command line with `noskills web` (or `noskills-server web`,
+which takes the same flags) in a project where you have run `noskills init`:
 
 ```bash
-noskills-server web                    # serves http://localhost:3000
-noskills-server web --port 4000 --open # another port, and open the browser
+noskills web                    # serves http://localhost:3000
+noskills web --port 4000 --open # another port, and open the browser
 ```
+
+Both commands call `ParseDashboardFlags` and `RunDashboard`, which serve until
+the context ends.
 
 To serve it from your own code, build a `Dashboard` for the project root and
 serve it on a listener. `Serve` returns once its context ends, after it closed
@@ -127,7 +130,7 @@ passes the `muxfx` remote sanitizer, so a frame cannot choose the command,
 arguments or directory of a new pane. One socket is attached at a time: a new
 one closes the old one, and the panes keep running in between.
 
-`noskills-server web` reads two environment variables:
+`noskills web` and `noskills-server web` read two environment variables:
 
 | Name                        | Required | Default                   | Purpose                                                                                  |
 | --------------------------- | -------- | ------------------------- | ---------------------------------------------------------------------------------------- |

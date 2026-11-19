@@ -11,9 +11,10 @@ modes and the processes running in them. A pure engine (split tree, geometry,
 `shellfx/pty` and turns reducer effects into I/O, and frontends draw what the
 server sends. The `vt` subpackage is the screen model: the server keeps one per
 pane and sends its screen to frontends that ask for it, and the terminal
-frontend paints the screens it receives. It is the Go replacement for the
-TypeScript `@eserstack/mux` engine and the `@eserstack/shell/vterm` wrapper
-around `@xterm/headless`, and its messages have the same JSON shape as theirs.
+frontend paints the screens it receives. It replaced the TypeScript
+`@eserstack/mux` engine, which is deleted, and the `@eserstack/shell/vterm`
+wrapper around `@xterm/headless`. `noskills manager` and the noskills dashboard
+run on it.
 
 ## Quick Start
 

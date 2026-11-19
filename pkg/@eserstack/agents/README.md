@@ -5,8 +5,8 @@
 > stay available but get no updates.
 
 `@eserstack/agents` finds interactive coding agents (Claude Code, OpenCode,
-Codex) on `PATH` and builds the spec to launch one in a terminal pane.
-`@eserstack/mux` owns the panes and PTYs.
+Codex) on `PATH` and builds the spec to launch one in a terminal pane. The
+terminal multiplexer that runs the pane owns the PTY.
 
 The package does not read an agent's state from its terminal output. An agent
 reports its state itself through ACP `session/update` events.
@@ -110,8 +110,8 @@ echo '{"tool_name":"Bash","tool_input":{"command":"git push origin main"}}' |
 
 ## 🔗 Links
 
-- [`@eserstack/noskills`](https://github.com/eser/stack/tree/main/pkg/@eserstack/noskills):
-  the orchestrator whose hooks use the git guard and whose manager launches
-  agents through these adapters
+- [`noskills`](https://github.com/eser/stack/tree/main/pkg/@eserstack/noskills-bin):
+  the orchestrator, whose `invoke-hook pre-tool-use` runs the git guard this
+  package once exported
 - [npm package](https://www.npmjs.com/package/@eserstack/agents)
 - [eser/stack on GitHub](https://github.com/eser/stack)

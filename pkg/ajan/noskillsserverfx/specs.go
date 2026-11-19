@@ -212,9 +212,6 @@ func (s *Server) handleSpecAction(ctx *httpfx.Context) httpfx.Result {
 		result, err := noskillsfx.Next(requestCtx, env, noskillsfx.NextOptions{Spec: name, Answer: answer, Audience: "human"})
 
 		switch {
-		case errors.Is(err, noskillsfx.ErrNeedsTypeScript):
-			return ctx.Results.Error(http.StatusNotImplemented, httpfx.WithErrorMessage(
-				"This answer runs in the noskills CLI only; run it there."))
 		case err != nil:
 			return refusalResult(ctx, err, http.StatusUnprocessableEntity)
 		case result.ExitCode != 0:

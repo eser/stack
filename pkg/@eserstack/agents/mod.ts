@@ -5,8 +5,8 @@
  * agents.
  *
  * An {@link AgentAdapter} knows how to find and launch a coding agent (Claude
- * Code, OpenCode, Codex). Pairs with `@eserstack/mux`, which owns panes and
- * PTYs.
+ * Code, OpenCode, Codex). The terminal multiplexer that runs the pane owns
+ * the PTY.
  *
  * The autonomous driving loop that used to live here is gone, along with the
  * regex state matchers it depended on: an agent's state now arrives as ACP

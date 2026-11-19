@@ -591,74 +591,7 @@ importers:
         specifier: workspace:*
         version: link:../test-kit
 
-  pkg/@eserstack/mux:
-    dependencies:
-      '@eserstack/shell':
-        specifier: workspace:*
-        version: link:../shell
-      '@eserstack/standards':
-        specifier: workspace:*
-        version: link:../standards
-    devDependencies:
-      '@eserstack/test-kit':
-        specifier: workspace:*
-        version: link:../test-kit
-
-  pkg/@eserstack/noskills:
-    dependencies:
-      '@eserstack/agents':
-        specifier: workspace:*
-        version: link:../agents
-      '@eserstack/ai':
-        specifier: workspace:*
-        version: link:../ai
-      '@eserstack/mux':
-        specifier: workspace:*
-        version: link:../mux
-      '@eserstack/primitives':
-        specifier: workspace:*
-        version: link:../primitives
-      '@eserstack/shell':
-        specifier: workspace:*
-        version: link:../shell
-      '@eserstack/standards':
-        specifier: workspace:*
-        version: link:../standards
-      '@eserstack/streams':
-        specifier: workspace:*
-        version: link:../streams
-      yaml:
-        specifier: ^2.9.1
-        version: 2.9.1
-    devDependencies:
-      '@eserstack/test-kit':
-        specifier: workspace:*
-        version: link:../test-kit
-    optionalDependencies:
-      '@eserstack/ajan-darwin-arm64':
-        specifier: workspace:*
-        version: link:../ajan-darwin-arm64
-      '@eserstack/ajan-darwin-x64':
-        specifier: workspace:*
-        version: link:../ajan-darwin-x64
-      '@eserstack/ajan-linux-arm64':
-        specifier: workspace:*
-        version: link:../ajan-linux-arm64
-      '@eserstack/ajan-linux-x64':
-        specifier: workspace:*
-        version: link:../ajan-linux-x64
-      '@eserstack/ajan-wasm':
-        specifier: workspace:*
-        version: link:../ajan-wasm
-      '@eserstack/ajan-win32-x64':
-        specifier: workspace:*
-        version: link:../ajan-win32-x64
-
   pkg/@eserstack/noskills-bin:
-    dependencies:
-      '@eserstack/noskills':
-        specifier: workspace:*
-        version: link:../noskills
     devDependencies:
       '@eserstack/standards':
         specifier: workspace:*
@@ -685,9 +618,6 @@ importers:
 
   pkg/@eserstack/noskills-client:
     dependencies:
-      '@eserstack/mux':
-        specifier: workspace:*
-        version: link:../mux
       '@eserstack/webtransport':
         specifier: workspace:*
         version: link:../webtransport
@@ -703,28 +633,6 @@ importers:
   pkg/@eserstack/noskills-linux-arm64: {}
 
   pkg/@eserstack/noskills-linux-x64: {}
-
-  pkg/@eserstack/noskills-web:
-    dependencies:
-      '@eserstack/agents':
-        specifier: workspace:*
-        version: link:../agents
-      '@eserstack/logging':
-        specifier: workspace:*
-        version: link:../logging
-      '@eserstack/mux':
-        specifier: workspace:*
-        version: link:../mux
-      '@eserstack/noskills':
-        specifier: workspace:*
-        version: link:../noskills
-      '@eserstack/standards':
-        specifier: workspace:*
-        version: link:../standards
-    devDependencies:
-      '@eserstack/test-kit':
-        specifier: workspace:*
-        version: link:../test-kit
 
   pkg/@eserstack/noskills-win32-x64: {}
 

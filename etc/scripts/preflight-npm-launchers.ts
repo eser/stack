@@ -11,10 +11,10 @@
  * `eser codebase dist npm-binaries` staged) packed with pnpm pack, as the
  * publish job's `pnpm publish` does, into a scratch project OUTSIDE the
  * repository. Then it checks that `npx noskills` and `npx eser` run the Go
- * binaries, that noskills reaches the TypeScript CLI of @eserstack/noskills
- * for the commands it forwards, and that eser finds the noskills it depends
- * on with nothing but node on PATH, as the `npx eser@latest noskills` hooks
- * of eser 4.5 need. Outside the repo, Node cannot find the platform packages
+ * binaries, that the noskills binary answers `web` itself (it once handed
+ * `web` to a TypeScript CLI), and that eser finds the noskills it depends on
+ * with nothing but node on PATH, as the `npx eser@latest noskills` hooks of
+ * eser 4.5 need. Outside the repo, Node cannot find the platform packages
  * through the workspace links, so a launcher that resolves them wrongly fails
  * here.
  *
@@ -313,16 +313,17 @@ const checkNoskills = async (
   }
   console.log(`npx noskills version --json → runtime ${reported.runtime}`);
 
-  // An unknown first word goes from the binary to the TypeScript CLI of
-  // @eserstack/noskills, which the launcher names in NOSKILLS_TS_BUNDLE and
-  // which prints its help.
-  const forwarded = await noskills("no-such-command");
-  if (!forwarded.stdout.includes("noskills <command> [options]")) {
+  // `web`, `watch` and `manager` once ran in a TypeScript CLI; the binary
+  // answers them now, so `web --help` prints its flags with nothing else
+  // installed.
+  const web = await noskills("web", "--help");
+  must(web, "npx noskills web --help");
+  if (!web.stderr.includes("-port")) {
     throw new Error(
-      `npx noskills no-such-command did not reach the TypeScript CLI:\n${forwarded.stdout}${forwarded.stderr}`,
+      `npx noskills web --help did not print the web flags:\n${web.stdout}${web.stderr}`,
     );
   }
-  console.log("npx noskills no-such-command → the TypeScript CLI's help");
+  console.log("npx noskills web --help → the Go binary's web flags");
 };
 
 /**

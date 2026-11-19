@@ -521,3 +521,66 @@ workflows:
 		t.Errorf("steps = %d, want 2", len(config.Workflows[0].Steps))
 	}
 }
+
+// TestTheWorkflowTriggerDecidesWhetherAnOutputIsAToolOutput runs the cases that
+// pkg/@eserstack/workflows/function-tools.test.ts runs on the TypeScript tools
+// of native functions, so both engines decide the same way: by the declared
+// trigger, not by the shape of the output.
+func TestTheWorkflowTriggerDecidesWhetherAnOutputIsAToolOutput(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name       string
+		output     string
+		workflow   bool
+		wantPassed bool
+		wantErr    bool
+	}{
+		{name: "a failed ToolOutput of a workflow function", output: `{"passed":false}`, workflow: true, wantPassed: false},
+		{name: "the same output of any other function", output: `{"passed":false}`, workflow: false, wantPassed: true},
+		{name: "a ToolOutput with nulls", output: `{"passed":true,"issues":null,"mutations":null,"stats":null}`, workflow: true, wantPassed: true},
+		{name: "no passed field", output: `{}`, workflow: true, wantPassed: false},
+		{name: "a null passed field", output: `{"passed":null}`, workflow: true, wantPassed: false},
+		{name: "an unknown field", output: `{"passed":true,"note":1}`, workflow: true, wantErr: true},
+		{name: "an unknown field of any other function", output: `{"passed":true,"note":1}`, workflow: false, wantPassed: true},
+		{name: "a passed field that is not a boolean", output: `{"passed":"yes"}`, workflow: true, wantErr: true},
+		{name: "a string", output: `"done"`, workflow: true, wantErr: true},
+		{name: "a string of any other function", output: `"done"`, workflow: false, wantPassed: true},
+		{name: "an array", output: `[1]`, workflow: true, wantErr: true},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			var options []functionsfx.Option
+			if tc.workflow {
+				options = append(options, functionsfx.WithTriggers(functionsfx.TriggerWorkflow))
+			}
+
+			registry := functionsfx.NewRegistry()
+			if err := registry.Register(mustFunction(t, "answer", func(context.Context, shoutInput) (any, error) {
+				return json.RawMessage(tc.output), nil
+			}, options...)); err != nil {
+				t.Fatalf("Register: %v", err)
+			}
+
+			result, err := toolsOf(t, registry).MustGet("answer").Run(t.Context(), map[string]any{})
+			if tc.wantErr {
+				if err == nil {
+					t.Fatalf("Run = %+v, want an error", result)
+				}
+
+				return
+			}
+
+			if err != nil {
+				t.Fatalf("Run: %v", err)
+			}
+
+			if result.Passed != tc.wantPassed {
+				t.Errorf("passed = %v, want %v", result.Passed, tc.wantPassed)
+			}
+		})
+	}
+}

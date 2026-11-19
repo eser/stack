@@ -281,6 +281,17 @@ comes first and the name second because a type argument cannot be given in part.
 `fromNative` and `fromNativeStream` stay for a function the map does not
 describe.
 
+**2026-11-20, review findings (TASK-400).** Closing a stream no longer waits for
+its function: the host calls close on its main thread, and a `workflow-steps`
+run aborted during a shell step held the event loop for up to the step's 2 s
+WaitDelay. The close cancels the function, which ends on its own goroutine; until
+it has, the stream keeps its slot under the cap of 1024 and the shutdown drain
+waits for it, so no step outlives the library. The cap is checked and the handle
+inserted under one lock. The TypeScript tools of native functions read a
+function's triggers from its descriptor and treat its output as a `ToolOutput`
+only when it declares `workflow`, as the Go engine does; `native-function` takes
+the descriptors as its second argument.
+
 ## Links
 
 - `pkg/@eserstack/functions/`: the TypeScript model this pairs with.

@@ -10,6 +10,18 @@
 //	    AdaptOutput: httptrigger.Respond[Order],
 //	})
 //	router.Route("POST /orders", httptrigger.Handler(trigger))
+//
+// The trigger has no authorization of its own: it runs the function for every
+// request that reaches its route. Authorization belongs to httpfx middleware,
+// such as middlewares.AuthMiddleware, set on the router with Use or before the
+// handler in Route:
+//
+//	router.Route("POST /orders", middlewares.AuthMiddleware(...), httptrigger.Handler(trigger))
+//
+// Every request header reaches the adapter, Authorization and Cookie included:
+// the event holds the first value of each header in Headers. An AdaptInput that
+// copies the event into the input, or logs it, carries those credentials along,
+// so it takes only the fields the function needs.
 package httptrigger
 
 import (

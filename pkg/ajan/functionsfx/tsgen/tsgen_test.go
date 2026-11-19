@@ -270,3 +270,96 @@ func TestAFunctionThatStreamsIsMarkedAndItsOutputIsOneItem(t *testing.T) {
 		t.Errorf("a function that does not stream is marked as one:\n%s", text)
 	}
 }
+
+func TestADescriptionThatEndsACommentStaysInsideIt(t *testing.T) {
+	t.Parallel()
+
+	descriptor := descriptorOf(t, "tricky",
+		functionsfx.WithDescription("Matches a/*/b globs */ and more"),
+		functionsfx.WithInputSchema(json.RawMessage(`{
+			"type": "object",
+			"properties": {"glob": {"type": "string", "description": "a pattern such as **/*.ts */"}}
+		}`)),
+	)
+
+	source, err := tsgen.Source([]functionsfx.Descriptor{descriptor})
+	if err != nil {
+		t.Fatalf("Source: %v", err)
+	}
+
+	text := string(source)
+
+	for _, want := range []string{"Matches a/*\\/b globs *\\/ and more", "/** a pattern such as **\\/*.ts *\\/ */"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the module lacks %q:\n%s", want, text)
+		}
+	}
+
+	// Every comment closes where it should, as a parser reads it: no text of a
+	// description is left outside one.
+	code := withoutComments(text)
+	for _, leaked := range []string{"globs", "and more", "pattern", ".ts"} {
+		if strings.Contains(code, leaked) {
+			t.Errorf("%q is outside a comment:\n%s", leaked, code)
+		}
+	}
+}
+
+// withoutComments drops the block comments of source the way a JavaScript
+// parser ends them: at the first "*/" after the "/*".
+func withoutComments(source string) string {
+	var out strings.Builder
+
+	for {
+		start := strings.Index(source, "/*")
+		if start < 0 {
+			out.WriteString(source)
+
+			return out.String()
+		}
+
+		out.WriteString(source[:start])
+
+		end := strings.Index(source[start+2:], "*/")
+		if end < 0 {
+			return out.String()
+		}
+
+		source = source[start+2+end+2:]
+	}
+}
+
+type collectionsOutput struct {
+	Items    []string       `json:"items"`
+	Counts   map[string]int `json:"counts"`
+	Optional []string       `json:"optional,omitempty"`
+}
+
+func TestANilSliceOrMapIsNullInTheTypes(t *testing.T) {
+	t.Parallel()
+
+	function, err := functionsfx.NewFunction("collect",
+		functionsfx.Handler[collectionsOutput, collectionsOutput](
+			func(_ context.Context, input collectionsOutput) (collectionsOutput, error) { return input, nil }),
+		functionsfx.WithOwner("@eserstack/greeter"),
+		functionsfx.WithSchemasOf[collectionsOutput, collectionsOutput](),
+	)
+	if err != nil {
+		t.Fatalf("NewFunction: %v", err)
+	}
+
+	source, err := tsgen.Source([]functionsfx.Descriptor{function.Descriptor()})
+	if err != nil {
+		t.Fatalf("Source: %v", err)
+	}
+
+	for _, want := range []string{
+		"  readonly items: readonly string[] | null;",
+		"  readonly counts: Readonly<Record<string, number>> | null;",
+		"  readonly optional?: readonly string[];",
+	} {
+		if !strings.Contains(string(source), want) {
+			t.Errorf("the module lacks %q:\n%s", want, source)
+		}
+	}
+}

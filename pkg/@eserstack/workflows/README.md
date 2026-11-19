@@ -181,8 +181,13 @@ import * as workflows from "@eserstack/workflows/mod";
 const caller: workflows.NativeCaller = () =>
   Promise.resolve({ ok: true, output: { passed: true } });
 
+// The descriptors of the functions a step may name; `listFunctions` of
+// `@eserstack/ajan/ffi/functions` gives them. A function that declares the
+// `workflow` trigger answers a ToolOutput that fills the result of its step.
+const functions = [{ name: "validate-eof", triggers: ["workflow"] }];
+
 const registry = workflows.createRegistry();
-registry.register(workflows.createNativeFunctionTool(caller));
+registry.register(workflows.createNativeFunctionTool(caller, functions));
 
 const workflow = workflows
   .createWorkflow("mixed")
@@ -310,6 +315,19 @@ closures, method calls, ranges, slicing, `matches` and string indexing are
 refused with an error; rewrite such an expression with the supported operators
 or compute the value in an earlier step and read it from `steps` or
 `variables`.
+
+`createNativeFunctionTool` takes the function descriptors as a second argument,
+as `createNativeFunctionTools` does. A function that declares the `workflow`
+trigger answers a `ToolOutput`, and the output of any other function passes
+the step, as on the Go engine; before, an output shaped like a `ToolOutput`
+(such as `{ passed: false }`) failed the step whatever the function declared.
+
+```typescript
+// Before
+registry.register(workflows.createNativeFunctionTool(caller));
+// After: descriptors from listFunctions of @eserstack/ajan/ffi/functions
+registry.register(workflows.createNativeFunctionTool(caller, descriptors));
+```
 
 ## Upgrading from 5.0.0
 

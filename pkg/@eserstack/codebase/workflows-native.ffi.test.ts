@@ -88,7 +88,12 @@ nodeTest.test(
             functions.task.succeed({ passed: true, stats: { counted: 3 } }),
           ),
         );
-        tools.register(workflows.createNativeFunctionTool(caller));
+        tools.register(
+          workflows.createNativeFunctionTool(
+            caller,
+            nativeFunctions.listFunctions(lib()),
+          ),
+        );
         tools.register(workflows.createGoWorkflowTool(runner));
 
         const workflow = workflows
@@ -293,8 +298,10 @@ nodeTest.test(
         break;
       }
 
-      // Leaving the loop closes the stream, and the close returns once the Go
-      // run is over, so the file says whether the second step ever started.
+      // Leaving the loop closes the stream, which cancels the Go run before the
+      // close returns. The run waits at each step for the reader, and a command
+      // does not start on a cancelled context, so the file says whether the
+      // second step ever started.
       assert.assertEquals(seen, 1);
       assert.assertEquals(
         await runtime.fs.exists(runtime.path.join(root, "second-ran")),

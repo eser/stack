@@ -12,6 +12,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -390,10 +391,186 @@ func TestAFunctionStreamProducesAnItemOnlyWhenItIsRead(t *testing.T) {
 		t.Fatalf("first read = %s", got)
 	}
 
-	// Close returns once the producer has ended, so the count is final here.
+	state := streamStateOf(t, handle)
+
+	// Close does not wait for the producer; once it has ended, the count is final.
 	bridgeFunctionStreamClose(handle)
+	state.wg.Wait()
 
 	if got := produced.Load(); got != 1 {
 		t.Errorf("produced %d items after one read, want 1: the function ran ahead of its reader", got)
+	}
+}
+
+// streamStateOf answers the state of an open stream.
+func streamStateOf(t *testing.T, handle string) *functionStreamState {
+	t.Helper()
+
+	functionStreamMu.RLock()
+	state, ok := functionStreamHandles[handle]
+	functionStreamMu.RUnlock()
+
+	if !ok {
+		t.Fatalf("stream %s is not open", handle)
+	}
+
+	return state
+}
+
+// isClosing reports whether a closed stream still holds its slot under the cap.
+func isClosing(state *functionStreamState) bool {
+	functionStreamMu.RLock()
+	defer functionStreamMu.RUnlock()
+
+	_, closing := functionStreamClosing[state]
+
+	return closing
+}
+
+func TestClosingAStreamReturnsWhileItsFunctionIsBlocked(t *testing.T) {
+	t.Parallel()
+
+	entered := make(chan struct{})
+	release := make(chan struct{})
+
+	// The function ignores its context until it is released, as a workflow step
+	// does while it waits for its command to end.
+	stuck := functionsfx.StreamHandler[countRequest, int](func(context.Context, countRequest) iter.Seq2[int, error] {
+		return func(func(int, error) bool) {
+			close(entered)
+			<-release
+		}
+	})
+
+	handle := openStream(t, streamRegistry(t, counter(t, "stuck", stuck)), `{"name":"stuck","input":{}}`)
+	state := streamStateOf(t, handle)
+
+	<-entered
+
+	// The function cannot return before release is closed, so close returning
+	// here shows it did not wait; a close that waits never returns.
+	if got := bridgeFunctionStreamClose(handle); got != "{}" {
+		t.Errorf("close = %s, want {}", got)
+	}
+
+	if !isClosing(state) {
+		t.Error("a closed stream whose function still runs gave its slot back before the function ended")
+	}
+
+	if got := bridgeFunctionStreamRead(handle); got != "null" {
+		t.Errorf("a read after close = %s, want null", got)
+	}
+
+	close(release)
+	state.wg.Wait()
+
+	if isClosing(state) {
+		t.Error("the stream kept its slot after its function ended")
+	}
+}
+
+func TestClosingAStreamWhoseFunctionEndedHoldsNoSlot(t *testing.T) {
+	t.Parallel()
+
+	// A sequence of no items ends without a read, so the handle is still open.
+	handle := openStream(t, streamRegistry(t, counter(t, "count", countingUp(0))), `{"name":"count","input":{"to":0}}`)
+	state := streamStateOf(t, handle)
+
+	state.wg.Wait()
+	bridgeFunctionStreamClose(handle)
+
+	if isClosing(state) {
+		t.Error("a closed stream whose function had ended holds a slot")
+	}
+}
+
+// TestConcurrentOpensNeverPassTheStreamCap fills the cap that every function
+// stream of the process shares, so it does not run in parallel with the other
+// stream tests.
+func TestConcurrentOpensNeverPassTheStreamCap(t *testing.T) {
+	hang := functionsfx.StreamHandler[countRequest, int](func(ctx context.Context, _ countRequest) iter.Seq2[int, error] {
+		return func(func(int, error) bool) { <-ctx.Done() }
+	})
+
+	registry := streamRegistry(t, counter(t, "hang", hang))
+	open := bridgeFunctionStreamOpen(registry)
+
+	const attempts = maxFunctionStreams + 64
+
+	var (
+		start   = make(chan struct{})
+		opening sync.WaitGroup
+		mu      sync.Mutex
+		handles []string
+		refused int
+		other   []string
+	)
+
+	for range attempts {
+		opening.Go(func() {
+			<-start
+
+			answer := open(`{"name":"hang","input":{}}`)
+
+			var opened struct {
+				Handle    string `json:"handle"`
+				ErrorKind string `json:"errorKind"`
+			}
+
+			err := json.Unmarshal([]byte(answer), &opened)
+
+			mu.Lock()
+			defer mu.Unlock()
+
+			switch {
+			case err == nil && opened.Handle != "":
+				handles = append(handles, opened.Handle)
+			case err == nil && opened.ErrorKind == string(kindTooManyStreams):
+				refused++
+			default:
+				other = append(other, answer)
+			}
+		})
+	}
+
+	close(start)
+	opening.Wait()
+
+	functionStreamMu.RLock()
+	held := functionStreamsHeld()
+	states := make([]*functionStreamState, 0, len(handles))
+
+	for _, handle := range handles {
+		states = append(states, functionStreamHandles[handle])
+	}
+
+	functionStreamMu.RUnlock()
+
+	// Close every stream this test opened and wait for its function, so no
+	// slot is still held when the next test opens one.
+	t.Cleanup(func() {
+		for _, handle := range handles {
+			bridgeFunctionStreamClose(handle)
+		}
+
+		for _, state := range states {
+			state.wg.Wait()
+		}
+	})
+
+	if len(other) > 0 {
+		t.Fatalf("%d opens answered neither a handle nor TooManyStreams, first: %s", len(other), other[0])
+	}
+
+	if held > maxFunctionStreams {
+		t.Errorf("%d streams are held after concurrent opens, want at most %d", held, maxFunctionStreams)
+	}
+
+	if len(handles) > maxFunctionStreams {
+		t.Errorf("%d opens got a handle, want at most %d", len(handles), maxFunctionStreams)
+	}
+
+	if refused < attempts-maxFunctionStreams {
+		t.Errorf("%d opens were refused, want at least %d", refused, attempts-maxFunctionStreams)
 	}
 }

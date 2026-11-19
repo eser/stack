@@ -7,8 +7,6 @@ import (
 	"errors"
 	"math"
 	"time"
-
-	"github.com/eser/stack/pkg/ajan/httpclient/resilience"
 )
 
 // ErrNoAttempts is the error of a retry that was asked for no attempt. The
@@ -91,11 +89,11 @@ type Backoff struct {
 }
 
 // RetryWithBackoff runs the task like Retry, with a wait that grows by Factor
-// after each failure, up to MaxDelay. The delays come from RetryStrategy of
-// httpclient/resilience with no jitter, so they are exact. It pairs with
-// retryWithBackoff, and differs from it in one case: the wait after the first
-// failure is capped by MaxDelay here, and not there, so an InitialDelay above
-// MaxDelay waits MaxDelay in Go and InitialDelay in TypeScript.
+// after each failure, up to MaxDelay. There is no jitter, so the delays are
+// exact. It pairs with retryWithBackoff, and differs from it in one case: the
+// wait after the first failure is capped by MaxDelay here, and not there, so an
+// InitialDelay above MaxDelay waits MaxDelay in Go and InitialDelay in
+// TypeScript.
 func RetryWithBackoff[T any](t Task[T], backoff Backoff, options ...RetryOption) Task[T] {
 	config := retryConfigOf(options)
 
@@ -104,31 +102,42 @@ func RetryWithBackoff[T any](t Task[T], backoff Backoff, options ...RetryOption)
 		attempts = DefaultBackoffAttempts
 	}
 
+	return retryLoop(t, attempts, config, func(failed int) time.Duration {
+		return backoffDelay(backoff, failed)
+	})
+}
+
+// backoffDelay is the wait of RetryWithBackoff after the failure counted from
+// zero by failed: InitialDelay times Factor to the power of failed, capped by
+// MaxDelay, or by the longest time.Duration when MaxDelay is zero. The product
+// is computed and capped as a float64 before it becomes a time.Duration, since
+// converting a float64 at or above 2^63 is out of range and answers a negative
+// wait on amd64. A wait that would be negative or not a number is zero.
+func backoffDelay(backoff Backoff, failed int) time.Duration {
 	factor := backoff.Factor
 	if factor == 0 {
 		factor = 2
 	}
 
-	maxDelay := backoff.MaxDelay
-	if maxDelay <= 0 {
-		maxDelay = time.Duration(math.MaxInt64)
+	limit := backoff.MaxDelay
+	if limit <= 0 {
+		limit = time.Duration(math.MaxInt64)
 	}
 
-	var strategy *resilience.RetryStrategy
-	if attempts > 0 {
-		strategy = resilience.NewRetryStrategy(&resilience.RetryStrategyConfig{
-			Enabled:         true,
-			MaxAttempts:     uint(attempts), //nolint:gosec // G115: attempts is positive here
-			InitialInterval: backoff.InitialDelay,
-			MaxInterval:     maxDelay,
-			Multiplier:      factor,
-			RandomFactor:    0,
-		})
+	delay := float64(backoff.InitialDelay) * math.Pow(factor, float64(failed))
+
+	// The negated test also catches NaN, which compares false with everything.
+	if !(delay > 0) {
+		return 0
 	}
 
-	return retryLoop(t, attempts, config, func(failed int) time.Duration {
-		return strategy.NextBackoff(uint(failed)) //nolint:gosec // G115: failed is not negative
-	})
+	// float64(limit) may round up past limit (math.MaxInt64 becomes 2^63), so a
+	// delay at or above it answers limit itself, and any delay below it fits.
+	if delay >= float64(limit) {
+		return limit
+	}
+
+	return time.Duration(delay)
 }
 
 // retryLoop runs t up to attempts times. delayAfter(i) is the wait after the

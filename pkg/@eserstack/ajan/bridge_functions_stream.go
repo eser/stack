@@ -14,9 +14,12 @@ package main
 // read answers each item as { output }, then null when the sequence is done. A
 // failure of the function is the last item, { error, errorKind }, and null
 // follows it. Closing the stream ends the context the function runs on, so a
-// function that honors its context stops, and the call waits until it has.
-// The WASM profile does not serve the name, for the reason bridge_functions.go
-// gives.
+// function that honors its context stops. The close does not wait for it: the
+// host calls close on its main thread, and a function can take a while to stop
+// (a workflow step waits for its command), so the function ends on its own
+// goroutine. Until it has, the stream keeps its slot under the cap and the
+// shutdown drain waits for it. The WASM profile does not serve the name, for the
+// reason bridge_functions.go gives.
 
 import (
 	"context"
@@ -61,12 +64,27 @@ type functionStreamState struct {
 	wg     sync.WaitGroup
 	// read is set by the first read; every later read asks for one more item.
 	read atomic.Bool
+	// ended is set, under functionStreamMu, when the goroutine that runs the
+	// sequence returns.
+	ended bool
 }
 
 var (
-	functionStreamMu      sync.RWMutex                        //nolint:gochecknoglobals
+	functionStreamMu sync.RWMutex //nolint:gochecknoglobals
+	// functionStreamHandles holds the open streams, the ones a read or a close
+	// can name.
 	functionStreamHandles = map[string]*functionStreamState{} //nolint:gochecknoglobals
+	// functionStreamClosing holds the streams that were closed while their
+	// function still ran. Each leaves when its goroutine returns.
+	functionStreamClosing = map[*functionStreamState]struct{}{} //nolint:gochecknoglobals
 )
+
+// functionStreamsHeld counts the streams under the cap: the open ones and the
+// closed ones whose function has not stopped yet. The caller holds
+// functionStreamMu.
+func functionStreamsHeld() int {
+	return len(functionStreamHandles) + len(functionStreamClosing)
+}
 
 // bridgeFunctionStreamOpen serves the open of functionStream on a registry.
 func bridgeFunctionStreamOpen(registry *functionsfx.Registry) callFunc {
@@ -86,14 +104,6 @@ func bridgeFunctionStreamOpen(registry *functionsfx.Registry) callFunc {
 			return functionFailure(fmt.Sprintf("function %q does not stream; call it with functionCall", req.Name), kindNotStream)
 		}
 
-		functionStreamMu.RLock()
-		open := len(functionStreamHandles)
-		functionStreamMu.RUnlock()
-
-		if open >= maxFunctionStreams {
-			return functionFailure(fmt.Sprintf("%d function streams are open already; close one first", open), kindTooManyStreams)
-		}
-
 		ctx, cancel := context.WithCancel(context.Background()) //nolint:gosec // cancel is kept in the state, and close and the shutdown drain run it
 
 		items, err := streaming.Open(ctx, req.Input)
@@ -104,15 +114,25 @@ func bridgeFunctionStreamOpen(registry *functionsfx.Registry) callFunc {
 		}
 
 		state := &functionStreamState{items: make(chan string), demand: make(chan struct{}, 1), cancel: cancel} //nolint:exhaustruct
-		state.wg.Add(1)
-
-		go produceFunctionStream(ctx, state, items)
-
 		handle := newHandle(functionStreamPrefix)
 
+		// The cap is checked and the handle inserted under one lock, so opens
+		// that run at once cannot pass it together.
 		functionStreamMu.Lock()
+
+		held := functionStreamsHeld()
+		if held >= maxFunctionStreams {
+			functionStreamMu.Unlock()
+			cancel()
+
+			return functionFailure(fmt.Sprintf("%d function streams are open already; close one first", held), kindTooManyStreams)
+		}
+
+		state.wg.Add(1)
 		functionStreamHandles[handle] = state
 		functionStreamMu.Unlock()
+
+		go produceFunctionStream(ctx, state, items)
 
 		return marshalResponse(aiHandleResponse{Handle: handle}) //nolint:exhaustruct
 	}
@@ -123,6 +143,7 @@ func bridgeFunctionStreamOpen(registry *functionsfx.Registry) callFunc {
 // so an escaping panic would abort the host process.
 func produceFunctionStream(ctx context.Context, state *functionStreamState, items func(yield func(json.RawMessage, error) bool)) {
 	defer state.wg.Done()
+	defer endFunctionStream(state)
 	defer close(state.items)
 
 	defer func() {
@@ -157,6 +178,15 @@ func produceFunctionStream(ctx context.Context, state *functionStreamState, item
 			return
 		}
 	}
+}
+
+// endFunctionStream marks a stream whose function returned, and gives back the
+// slot of a stream that was closed before it did.
+func endFunctionStream(state *functionStreamState) {
+	functionStreamMu.Lock()
+	state.ended = true
+	delete(functionStreamClosing, state)
+	functionStreamMu.Unlock()
 }
 
 // bridgeFunctionStreamRead answers the next item of a stream, or "null" when
@@ -206,7 +236,10 @@ func bridgeFunctionStreamRead(handle string) string {
 	return answer
 }
 
-// bridgeFunctionStreamClose ends a stream and releases its handle.
+// bridgeFunctionStreamClose ends a stream and releases its handle. It cancels
+// the function and returns without waiting for it: the host calls close on its
+// main thread. A function still running keeps its slot under the cap, through
+// functionStreamClosing, until it returns.
 //
 //nolint:unparam // uniform string return is part of the exported C ABI
 func bridgeFunctionStreamClose(handle string) string {
@@ -215,31 +248,38 @@ func bridgeFunctionStreamClose(handle string) string {
 
 	if ok {
 		delete(functionStreamHandles, handle)
+
+		if !state.ended {
+			functionStreamClosing[state] = struct{}{}
+		}
 	}
 
 	functionStreamMu.Unlock()
 
-	if !ok {
-		return "{}"
+	if ok {
+		state.cancel()
 	}
-
-	state.cancel()
-	state.wg.Wait()
 
 	return "{}"
 }
 
 // drainFunctionStreams is the shutdown step of the function streams: it takes
-// every open one, so the host can end them before it unloads the library.
+// every open one and every closed one whose function still runs, so the host
+// can end them before it unloads the library.
 func drainFunctionStreams() shutdownStep {
 	functionStreamMu.Lock()
 
-	states := make([]*functionStreamState, 0, len(functionStreamHandles))
+	states := make([]*functionStreamState, 0, functionStreamsHeld())
 	for _, state := range functionStreamHandles {
 		states = append(states, state)
 	}
 
+	for state := range functionStreamClosing {
+		states = append(states, state)
+	}
+
 	clear(functionStreamHandles)
+	clear(functionStreamClosing)
 	functionStreamMu.Unlock()
 
 	return shutdownStep{ //nolint:exhaustruct

@@ -187,7 +187,7 @@ export interface FunctionDescriptor {
   readonly inputSchema?: unknown;
   /** JSON Schema that describes the output. */
   readonly outputSchema?: unknown;
-  /** The invocation sources: `http`, `cli`, `cron`, `queue`, `tool-call`. */
+  /** The invocation sources: `http`, `cli`, `cron`, `queue`, `tool-call`, `workflow`. */
   readonly triggers?: readonly string[];
   /** Whether the function runs in the WASM profile of the bridge. */
   readonly wasm: boolean;

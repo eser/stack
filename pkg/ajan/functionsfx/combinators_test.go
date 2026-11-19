@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"math"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -408,5 +409,98 @@ func TestRetryWithBackoffUsesTheDefaultsOfAnEmptyBackoff(t *testing.T) {
 
 	if calls != functionsfx.DefaultBackoffAttempts {
 		t.Errorf("calls = %d, want the default %d", calls, functionsfx.DefaultBackoffAttempts)
+	}
+}
+
+// The last task ends the caller's context after it has done its work and still
+// answers a value, so every task succeeded and AllPar answers their values.
+func TestAllParAnswersTheValuesWhenTheCallerContextEndsAfterTheLastTask(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	last := func(context.Context) (int, error) {
+		cancel()
+
+		return 2, nil
+	}
+
+	tasks := []functionsfx.Task[int]{functionsfx.Succeed(1), last}
+
+	values, err := functionsfx.AllPar(tasks, functionsfx.WithParallelism(1))(ctx)
+	if err != nil {
+		t.Fatalf("AllPar error = %v, want the values of the tasks that all succeeded", err)
+	}
+
+	if len(values) != 2 || values[0] != 1 || values[1] != 2 {
+		t.Errorf("values = %v, want [1 2]", values)
+	}
+}
+
+// Without MaxDelay the backoff passes 2^63 nanoseconds after about 35 attempts
+// of 1s doubling; every wait after that must stay at the cap, never negative.
+func TestRetryWithBackoffSaturatesWithoutMaxDelay(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		backoff functionsfx.Backoff
+		limit   time.Duration
+	}{
+		{
+			name:    "no cap",
+			backoff: functionsfx.Backoff{MaxAttempts: 100, InitialDelay: time.Second},
+			limit:   time.Duration(math.MaxInt64),
+		},
+		{
+			name:    "a cap",
+			backoff: functionsfx.Backoff{MaxAttempts: 100, InitialDelay: time.Second, MaxDelay: time.Minute},
+			limit:   time.Minute,
+		},
+		{
+			name:    "a factor that overflows float64",
+			backoff: functionsfx.Backoff{MaxAttempts: 100, InitialDelay: time.Nanosecond, Factor: 1e10},
+			limit:   time.Duration(math.MaxInt64),
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			var delays []time.Duration
+
+			record := func(_ context.Context, d time.Duration) error {
+				delays = append(delays, d)
+
+				return nil
+			}
+
+			calls := 0
+
+			_, err := functionsfx.RetryWithBackoff(flaky(tc.backoff.MaxAttempts, &calls), tc.backoff, functionsfx.WithSleeper(record))(t.Context())
+			if err == nil {
+				t.Fatal("RetryWithBackoff succeeded, want the last failure")
+			}
+
+			if calls != tc.backoff.MaxAttempts || len(delays) != tc.backoff.MaxAttempts-1 {
+				t.Fatalf("calls = %d, waits = %d, want %d and %d", calls, len(delays), tc.backoff.MaxAttempts, tc.backoff.MaxAttempts-1)
+			}
+
+			for i, d := range delays {
+				if d < 0 || d > tc.limit {
+					t.Fatalf("wait %d = %v, want it within [0, %v]", i, d, tc.limit)
+				}
+
+				if i > 0 && d < delays[i-1] {
+					t.Fatalf("wait %d = %v is shorter than wait %d = %v", i, d, i-1, delays[i-1])
+				}
+			}
+
+			if got := delays[len(delays)-1]; got != tc.limit {
+				t.Errorf("last wait = %v, want the cap %v", got, tc.limit)
+			}
+		})
 	}
 }

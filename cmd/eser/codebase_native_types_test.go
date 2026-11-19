@@ -5,11 +5,22 @@ package main
 import (
 	"bytes"
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 )
+
+// exportedManifest is the package.json of an owner that exports its module.
+const exportedManifest = `{
+  "name": "@eserstack/owner",
+  "exports": {
+    ".": "./mod.ts",
+    "./native-functions": "./native-functions.ts"
+  }
+}
+`
 
 // nativeTypesEnv is a workspace with the packages that own the native functions
 // (the validators, and workflow-steps), and the path of the first one's module.
@@ -19,12 +30,26 @@ func nativeTypesEnv(t *testing.T) (*env, string) {
 	e := testEnv(t)
 
 	for _, owner := range []string{"codebase", "workflows"} {
-		if err := os.MkdirAll(filepath.Join(e.cwd, "pkg", "@eserstack", owner), 0o750); err != nil {
-			t.Fatal(err)
-		}
+		writeWorkspaceFile(t, e, filepath.Join("pkg", "@eserstack", owner, "package.json"), exportedManifest)
 	}
 
 	return e, filepath.Join(e.cwd, "pkg", "@eserstack", "codebase", "native-functions.ts")
+}
+
+func writeWorkspaceFile(t *testing.T, e *env, name, content string) string {
+	t.Helper()
+
+	path := filepath.Join(e.cwd, name)
+
+	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil { //nolint:gosec // G703: a file of the test's temporary workspace
+		t.Fatal(err)
+	}
+
+	return path
 }
 
 func TestNativeTypesWritesTheModuleIntoTheOwnerPackage(t *testing.T) {
@@ -152,5 +177,129 @@ func TestNativeTypesNeedsThePackageOfTheOwner(t *testing.T) {
 
 	if got := e.stderr.(*bytes.Buffer).String(); !strings.Contains(got, "@eserstack/codebase") { //nolint:forcetypeassert
 		t.Errorf("stderr = %q, want it to name the owner", got)
+	}
+}
+
+func TestNativeTypesAddsTheExportToANewOwner(t *testing.T) {
+	t.Parallel()
+
+	e, _ := nativeTypesEnv(t)
+
+	manifest := writeWorkspaceFile(t, e, filepath.Join("pkg", "@eserstack", "codebase", "package.json"), `{
+  "name": "@eserstack/codebase",
+  "exports": {
+    ".": "./mod.ts",
+    "./git": "./git.ts"
+  },
+  "scripts": {}
+}
+`)
+
+	if code := run(context.Background(), e, []string{"codebase", "native-types", "--check"}); code == 0 {
+		t.Fatal("--check passed on a package.json without the export")
+	}
+
+	if got := e.stderr.(*bytes.Buffer).String(); !strings.Contains(got, "missing the ./native-functions export: "+manifest) { //nolint:forcetypeassert
+		t.Errorf("stderr = %q, want it to name the package.json", got)
+	}
+
+	if code := run(context.Background(), e, []string{"codebase", "native-types"}); code != 0 {
+		t.Fatalf("native-types: exit %d: %s", code, e.stderr)
+	}
+
+	want := `{
+  "name": "@eserstack/codebase",
+  "exports": {
+    ".": "./mod.ts",
+    "./git": "./git.ts",
+    "./native-functions": "./native-functions.ts"
+  },
+  "scripts": {}
+}
+`
+
+	if content, _ := os.ReadFile(manifest); string(content) != want { //nolint:gosec // G304: a file of the test's temporary workspace
+		t.Errorf("package.json =\n%s\nwant\n%s", content, want)
+	}
+
+	if code := run(context.Background(), e, []string{"codebase", "native-types", "--check"}); code != 0 {
+		t.Errorf("--check after the export was added: exit %d: %s", code, e.stderr)
+	}
+}
+
+func TestNativeTypesAddsTheExportToAnEmptyMap(t *testing.T) {
+	t.Parallel()
+
+	e, _ := nativeTypesEnv(t)
+
+	manifest := writeWorkspaceFile(t, e, filepath.Join("pkg", "@eserstack", "workflows", "package.json"),
+		"{\n  \"name\": \"@eserstack/workflows\",\n  \"exports\": {}\n}\n")
+
+	if code := run(context.Background(), e, []string{"codebase", "native-types"}); code != 0 {
+		t.Fatalf("native-types: exit %d: %s", code, e.stderr)
+	}
+
+	want := "{\n  \"name\": \"@eserstack/workflows\",\n  \"exports\": {\n    \"./native-functions\": \"./native-functions.ts\"\n  }\n}\n"
+
+	if content, _ := os.ReadFile(manifest); string(content) != want { //nolint:gosec // G304: a file of the test's temporary workspace
+		t.Errorf("package.json =\n%s\nwant\n%s", content, want)
+	}
+}
+
+func TestNativeTypesCheckFailsOnAFileNoOwnerWrites(t *testing.T) {
+	t.Parallel()
+
+	e, _ := nativeTypesEnv(t)
+
+	if code := run(context.Background(), e, []string{"codebase", "native-types"}); code != 0 {
+		t.Fatalf("native-types: exit %d: %s", code, e.stderr)
+	}
+
+	// A package that owned a function once keeps the module of that time.
+	generated, err := os.ReadFile(filepath.Join(e.cwd, "pkg", "@eserstack", "codebase", "native-functions.ts"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	orphan := writeWorkspaceFile(t, e, filepath.Join("pkg", "@eserstack", "former", "native-functions.ts"), string(generated))
+
+	if code := run(context.Background(), e, []string{"codebase", "native-types", "--check"}); code == 0 {
+		t.Fatal("--check passed with a module no owner writes")
+	}
+
+	if got := e.stderr.(*bytes.Buffer).String(); !strings.Contains(got, "no native function names @eserstack/former as its owner: "+orphan) { //nolint:forcetypeassert
+		t.Errorf("stderr = %q, want it to name the orphan module", got)
+	}
+
+	if _, err := os.Stat(orphan); err != nil {
+		t.Error("--check removed the module")
+	}
+
+	if code := run(context.Background(), e, []string{"codebase", "native-types"}); code != 0 {
+		t.Fatalf("native-types: exit %d: %s", code, e.stderr)
+	}
+
+	if _, err := os.Stat(orphan); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("native-types left the orphan module: %v", err)
+	}
+
+	if out := e.stdout.(*bytes.Buffer).String(); !strings.Contains(out, "removed "+orphan) { //nolint:forcetypeassert
+		t.Errorf("stdout = %q, want it to name the removed module", out)
+	}
+}
+
+func TestNativeTypesLeavesAHandWrittenOrphanAlone(t *testing.T) {
+	t.Parallel()
+
+	e, _ := nativeTypesEnv(t)
+
+	orphan := writeWorkspaceFile(t, e, filepath.Join("pkg", "@eserstack", "former", "native-functions.ts"), "export type X = 1;\n")
+
+	if code := run(context.Background(), e, []string{"codebase", "native-types"}); code == 0 {
+		t.Fatal("native-types passed with a hand-written module no owner writes")
+	}
+
+	if _, err := os.Stat(orphan); err != nil {
+		t.Error("native-types removed a module it did not write")
 	}
 }

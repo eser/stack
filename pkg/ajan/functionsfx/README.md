@@ -129,7 +129,7 @@ combinators work on closures.
 | `withAbort`, `withTimeout`                                                                   | `WithTimeout` (the signal is the context)                                                                                | here                                            |
 | `withLogging`                                                                                | `WithLogging`                                                                                                            | here                                            |
 | `withRetry`, `retry`                                                                         | `Retry` (a `Task` is the function `retry` takes)                                                                         | here                                            |
-| `retryWithBackoff`                                                                           | `RetryWithBackoff`, delays from `httpclient/resilience`                                                                  | here                                            |
+| `retryWithBackoff`                                                                           | `RetryWithBackoff`, exact delays with no jitter                                                                          | here                                            |
 | `bracket`, `using`                                                                           | `Bracket`                                                                                                                | here                                            |
 | `bracketWithReleaseError`                                                                    | `BracketWithReleaseError`                                                                                                | here                                            |
 | `createScope`, `scoped`, `acquireRelease`, `ensure`                                          | `NewScope`, `Scoped`, `AcquireRelease`, `Ensure` (LIFO finalizers)                                                       | here                                            |
@@ -237,6 +237,14 @@ trigger, err := functionsfx.NewTrigger(functionsfx.TriggerBinding[triggers.HTTPE
 router.Route("POST /orders", httptrigger.Handler(trigger))
 ```
 
+The HTTP trigger has no authorization of its own and runs the function for every
+request that reaches its route. Authorization belongs to httpfx middleware, such
+as `middlewares.AuthMiddleware`, set with `router.Use` or before the handler in
+`router.Route`. Every request header reaches the adapter, `Authorization` and
+`Cookie` included, as the first value of each header in `HTTPEvent.Headers`, so an
+`AdaptInput` takes only the fields the function needs and never copies or logs
+the headers whole.
+
 An event that cannot become input is an `AdaptError` and the function does not
 run: a request body that is not JSON or is too large, tool-call arguments that are
 not JSON, or a value `triggers.As` cannot fit to the input type. Each source
@@ -281,16 +289,42 @@ function, err := functionsfx.NewFunction("greet", handler,
 )
 ```
 
-`SchemaOf[T]` reads a Go struct the way `encoding/json` does: the `json` tag
-names a field, `omitempty` and `omitzero` make it optional, a pointer without
-`omitempty` is nullable, and a `description:"text"` tag becomes a comment. A
-function whose input is not a struct writes its schema with `WithInputSchema`.
-The functions the bridge serves are listed in `pkg/ajan/nativefx`, which the
-generator reads.
+`SchemaOf[T]` describes what `encoding/json` writes and reads for a Go type. A
+field is named by its `json` tag and is required unless the tag has `omitempty`
+or `omitzero`; the rest follows the table.
+
+| Go                                                  | Schema                                   | TypeScript          |
+| --------------------------------------------------- | ---------------------------------------- | ------------------- |
+| a pointer, slice or map field without `omitempty`   | the value or null, as nil encodes null   | `T \| null`         |
+| an embedded struct or `*struct` without a json name | its fields on the outer object           | the fields inline   |
+| a field reached through an embedded pointer         | optional, as a nil pointer leaves it out | `name?: T`          |
+| `[]byte`                                            | a base64 string                          | `string`            |
+| `[N]byte` and other arrays                          | an array                                 | `readonly number[]` |
+| a number with the `,string` option                  | a string                                 | `string`            |
+| a boolean with the `,string` option                 | the string true or false                 | `"true" \| "false"` |
+| `time.Time`                                         | a date-time string                       | `string`            |
+| a type with `MarshalText`                           | a string                                 | `string`            |
+| a type with `MarshalJSON` or `UnmarshalJSON`        | any value                                | `unknown`           |
+| `any`, other interfaces, `json.RawMessage`          | any value                                | `unknown`           |
+
+A `MarshalJSON` method can write any JSON, and nothing in the type tells which,
+so such a type accepts anything rather than a shape the method may not write.
+Fields that share a name follow the rules of `encoding/json`: the shallowest
+wins, then the one with a json name, and when neither decides none is kept. A
+`description:"text"` tag becomes a comment. A function whose input is not a
+struct writes its schema with `WithInputSchema`. The functions the bridge serves
+are listed in `pkg/ajan/nativefx`, which the generator reads.
+
+The generator adds the `./native-functions` export to the `exports` of an
+owner's package.json when it is missing; run
+`node ./etc/scripts/gen-library-manifests.ts` (or `eser fix` again) for its
+`publishConfig`. It removes the generated file of a package that owns no function
+any more and says to drop its export by hand.
 
 The precommit workflow runs `native-types --check`, so a change to a Go function
-that leaves its types behind fails the gate, and `eser fix` rewrites them. Do not
-edit a generated file: its header says so, and the next run replaces it.
+that leaves its types behind, a missing export, or a file no owner writes fails
+the gate, and `eser fix` rewrites them. Do not edit a generated file: its header
+says so, and the next run replaces it.
 
 ## Errors and the bridge
 

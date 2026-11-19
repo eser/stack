@@ -27,6 +27,13 @@ and this project adheres to
   mux frame types it used from `@eserstack/mux`. `NOSKILLS_TS_CLI`,
   `NOSKILLS_TS_BUNDLE` and `NOSKILLS_NO_FORWARD` have no effect, and a word
   that is not a noskills command fails instead of reaching a TypeScript CLI.
+- `@eserstack/workflows`: `createNativeFunctionTool(caller)` is
+  `createNativeFunctionTool(caller, functions)`, where `functions` are the
+  descriptors of the bridge's `functionList` (`listFunctions` in
+  `@eserstack/ajan/ffi/functions`). A `native-function` step reads the output
+  as a `ToolOutput` only when the function declares the `workflow` trigger,
+  as the Go engine does; before, `{ passed: false }` from any function failed
+  the step.
 
 ## 5.1.0 - 2026-11-17
 

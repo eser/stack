@@ -186,7 +186,9 @@ nodeTest.test(
         stats: { filesChecked: 2 },
       },
     }));
-    const tool = functionTools.createNativeFunctionTool(caller);
+    const tool = functionTools.createNativeFunctionTool(caller, [
+      { name: "validate-eof", triggers: ["workflow"] },
+    ]);
 
     const result = await tool.run(
       { function: "validate-eof", root: "/work", fix: false },
@@ -211,7 +213,7 @@ nodeTest.test(
   "createNativeFunctionTool fails a step that names no function",
   async () => {
     const { caller, seen } = recording(() => ({ ok: true, output: null }));
-    const tool = functionTools.createNativeFunctionTool(caller);
+    const tool = functionTools.createNativeFunctionTool(caller, []);
 
     const outcomes = await Promise.all(
       [{}, { function: "" }, { function: 3 }].map((options) =>
@@ -240,6 +242,7 @@ nodeTest.test(
         error: "maxKb must be a number",
         kind: "ValidationError",
       })).caller,
+      [{ name: "validate-large-files", triggers: ["workflow"] }],
     );
 
     assert.assertEquals(
@@ -265,6 +268,7 @@ nodeTest.test(
                   ? { ok: false, error: "disk full" }
                   : { ok: false, error: "went wrong", kind },
               ).caller,
+              [{ name: "anything" }],
             )
             .run({ function: "anything" }, context()),
         ),
@@ -280,7 +284,7 @@ nodeTest.test(
     const { caller, seen } = recording(() => ({ ok: true, output: "done" }));
 
     await functionTools
-      .createNativeFunctionTool(caller)
+      .createNativeFunctionTool(caller, [{ name: "fn" }])
       .run({ function: "fn" }, { timeoutMs: 1000, signal: controller.signal });
 
     assert.assertEquals(seen[0]?.signal, controller.signal);
@@ -315,6 +319,132 @@ nodeTest.test(
   },
 );
 
+nodeTest.test(
+  "createNativeFunctionTool refuses a function it was not given",
+  async () => {
+    const { caller, seen } = recording(() => ({ ok: true, output: null }));
+    const tool = functionTools.createNativeFunctionTool(caller, [
+      { name: "known" },
+    ]);
+
+    await assert.assertRejects(
+      () => tool.run({ function: "unlisted" }, context()),
+      Error,
+      "unlisted: not among the native functions the tool was given",
+    );
+    assert.assertEquals(seen.length, 0);
+  },
+);
+
+// === The workflow trigger decides, as it does on the Go engine ===
+
+// The cases of TestTheWorkflowTriggerDecidesWhetherAnOutputIsAToolOutput in
+// pkg/ajan/workflowfx/functions_test.go: both engines decide by the declared
+// trigger, not by the shape of the output. `passed` is undefined for an error.
+const triggerCases: ReadonlyArray<{
+  readonly name: string;
+  readonly output: unknown;
+  readonly workflow: boolean;
+  readonly passed: boolean | undefined;
+}> = [
+  {
+    name: "a failed ToolOutput of a workflow function",
+    output: { passed: false },
+    workflow: true,
+    passed: false,
+  },
+  {
+    name: "the same output of any other function",
+    output: { passed: false },
+    workflow: false,
+    passed: true,
+  },
+  {
+    name: "a ToolOutput with nulls",
+    output: { passed: true, issues: null, mutations: null, stats: null },
+    workflow: true,
+    passed: true,
+  },
+  { name: "no passed field", output: {}, workflow: true, passed: false },
+  {
+    name: "a null passed field",
+    output: { passed: null },
+    workflow: true,
+    passed: false,
+  },
+  {
+    name: "an unknown field",
+    output: { passed: true, note: 1 },
+    workflow: true,
+    passed: undefined,
+  },
+  {
+    name: "an unknown field of any other function",
+    output: { passed: true, note: 1 },
+    workflow: false,
+    passed: true,
+  },
+  {
+    name: "a passed field that is not a boolean",
+    output: { passed: "yes" },
+    workflow: true,
+    passed: undefined,
+  },
+  { name: "a string", output: "done", workflow: true, passed: undefined },
+  {
+    name: "a string of any other function",
+    output: "done",
+    workflow: false,
+    passed: true,
+  },
+  { name: "an array", output: [1], workflow: true, passed: undefined },
+];
+
+for (const testCase of triggerCases) {
+  nodeTest.test(
+    `the workflow trigger decides a native step: ${testCase.name}`,
+    async () => {
+      const { caller } = recording(() => ({
+        ok: true,
+        output: testCase.output,
+      }));
+      const info: functionTools.NativeFunctionInfo = testCase.workflow
+        ? { name: "answer", triggers: ["cli", "workflow"] }
+        : { name: "answer", triggers: ["cli"] };
+
+      const tools = [
+        functionTools.createNativeFunctionTool(caller, [info]),
+        ...functionTools.createNativeFunctionTools(caller, [info]),
+      ];
+
+      for (const tool of tools) {
+        const options =
+          tool.name === functionTools.NATIVE_FUNCTION_TOOL
+            ? { function: "answer" }
+            : {};
+
+        if (testCase.passed === undefined) {
+          // Each tool runs on its own; the order does not matter.
+          // oxlint-disable-next-line no-await-in-loop
+          await assert.assertRejects(
+            () => tool.run(options, context()),
+            Error,
+            "not a ToolOutput",
+          );
+
+          continue;
+        }
+
+        // oxlint-disable-next-line no-await-in-loop
+        const result = await tool.run(options, context());
+
+        assert.assertEquals(result.name, "answer");
+        assert.assertEquals(result.passed, testCase.passed);
+      }
+    },
+  );
+}
+
 // === In the engine: a TypeScript function and a native function in one run ===
 
 nodeTest.test(
@@ -334,7 +464,11 @@ nodeTest.test(
         task.succeed({ passed: true, stats: { counted: 7 } }),
       ),
     );
-    tools.register(functionTools.createNativeFunctionTool(caller));
+    tools.register(
+      functionTools.createNativeFunctionTool(caller, [
+        { name: "go-count", triggers: ["workflow"] },
+      ]),
+    );
 
     const workflow = builder
       .createWorkflow("mixed")
@@ -379,6 +513,7 @@ nodeTest.test(
         error: "no such function",
         kind: "UnknownFunction",
       })).caller,
+      [{ name: "missing" }],
     );
 
     const tools = registry.createRegistry();

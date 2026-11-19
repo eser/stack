@@ -49,18 +49,24 @@ no native library and a workflow that never uses them loads none.
 
 | Tool                    | Factory                                         | Step options                                          | What it does                                                                                                             |
 | ----------------------- | ----------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `native-function`       | `createNativeFunctionTool(caller)`              | `function` (the name), then the input of the function | Runs a function registered in `pkg/ajan/functionsfx` through `functions.native.fromNative` (the bridge's `functionCall`) |
+| `native-function`       | `createNativeFunctionTool(caller, functions)`   | `function` (the name), then the input of the function | Runs a function registered in `pkg/ajan/functionsfx` through `functions.native.fromNative` (the bridge's `functionCall`) |
 | `go-workflow`           | `createGoWorkflowTool(runner)`                  | `workflow`, `manifest` or `manifestFile`, `only`      | Runs a workflow on the Go engine (the bridge's `workflowRun`) and brings back its steps as one step                      |
-| any function name       | `createNativeFunctionTools(caller, names)`      | the input of the function                             | One tool per native function, under its own name, so a step names it directly                                            |
+| any function name       | `createNativeFunctionTools(caller, functions)`  | the input of the function                             | One tool per native function, under its own name, so a step names it directly                                            |
 | any TypeScript function | `createHandlerTool(name, description, handler)` | the input of the function                             | Runs a `@eserstack/functions` `Handler` as a step                                                                        |
 
 The input of a function is the options of the step: the ones the manifest gives
 and the ones the engine adds (`root`, `fix`, `dryRun`, `_args`,
-`_changedFiles`), the same input the Go engine gives a function step. A function
-that answers a `ToolOutput` (`passed`, `issues`, `mutations`, `stats`; the Go
-validators do) fills the result of the step. Any other function passes its step
-and its output is not kept, because the stats of a TypeScript step hold numbers
-only. A `ValidationError` or an `AdaptError` fails the step with its message and
+`_changedFiles`), the same input the Go engine gives a function step. The
+`functions` are descriptors, the list `listFunctions` of
+`@eserstack/ajan/ffi/functions` gives, and their triggers decide as the Go engine
+decides: a native function that declares the `workflow` trigger answers a
+`ToolOutput` (`passed`, `issues`, `mutations`, `stats`; the Go validators do),
+which fills the result of the step, and an output that is not one is an error.
+Any other native function passes its step whatever it answers, `{ passed: false }`
+included. A TypeScript handler has no triggers, so an output of the `ToolOutput`
+shape fills its result. An output that does not fill the result is not kept,
+because the stats of a TypeScript step hold numbers only. `native-function`
+refuses a function that is not among its descriptors. A `ValidationError` or an `AdaptError` fails the step with its message and
 the run goes on; any other failure stops the run unless the step sets
 `continueOnError`. The step's signal ends the Go function through its context,
 and the step's timeout is the signal's deadline.
@@ -117,8 +123,11 @@ for await (const step of steps({ manifest, workflow: "check" }, { signal })) {
 ```
 
 A failed step is an item and the run goes on, like in the engine. Breaking out
-of the loop, or aborting the signal, cancels the run on the Go side and waits for
-it. Mutations are reported, not applied.
+of the loop, or aborting the signal, cancels the run on the Go side. The close
+does not wait for the run to stop, so the event loop never blocks on a step that
+is still ending (a shell step waits up to 2 s for its command); the run ends on
+its own goroutine and keeps its slot under the stream cap until it has.
+Mutations are reported, not applied.
 
 **Go cannot call TypeScript.** A Go workflow runs Go tools and Go functions. A
 workflow that needs a TypeScript tool runs on the TypeScript engine, and it can

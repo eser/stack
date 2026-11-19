@@ -87,7 +87,9 @@ func WithParallelism(limit int) ParallelOption {
 // of the tasks. It pairs with allPar, with two differences. It is bounded. And
 // at the first failure it cancels the context the others run on and starts no
 // more, so it answers the first failure in time where allPar answers the first
-// in order. A task that panics fails the whole with an error.
+// in order. A task that panics fails the whole with an error. When every task
+// ran and succeeded it answers their values, even if the caller's context ended
+// after the last one started.
 func AllPar[T any](tasks []Task[T], options ...ParallelOption) Task[[]T] {
 	config := parallelConfig{limit: DefaultParallelism}
 	for _, option := range options {
@@ -118,6 +120,10 @@ func AllPar[T any](tasks []Task[T], options ...ParallelOption) Task[[]T] {
 			}
 		}
 
+		// started counts the tasks the loop handed to a goroutine; it falls short
+		// of len(tasks) only when the loop stopped on a cancelled context.
+		started := 0
+
 	start:
 		for index, t := range tasks {
 			select {
@@ -133,6 +139,8 @@ func AllPar[T any](tasks []Task[T], options ...ParallelOption) Task[[]T] {
 
 				break start
 			}
+
+			started++
 
 			group.Go(func() {
 				defer func() { <-slots }()
@@ -154,12 +162,14 @@ func AllPar[T any](tasks []Task[T], options ...ParallelOption) Task[[]T] {
 			return nil, failure
 		}
 
-		// No task failed, so the loop stopped because the caller's context ended.
-		if err := parent.Err(); err != nil {
-			return nil, fmt.Errorf("all in parallel: %w", err)
+		// Every task ran and succeeded, so the values are complete whatever the
+		// caller's context did after the last one started.
+		if started == len(tasks) {
+			return values, nil
 		}
 
-		return values, nil
+		// No task failed, so the loop stopped because the caller's context ended.
+		return nil, fmt.Errorf("all in parallel: %w", parent.Err())
 	}
 }
 

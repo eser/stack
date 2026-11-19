@@ -1,10 +1,10 @@
 ---
 id: TASK-202
 title: 'ajan: run the FFI bridge on Node only through node:ffi'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-10-15 20:38'
-updated_date: '2026-10-25 18:00'
+updated_date: '2026-11-19 07:15'
 labels:
   - cutover
   - ajan
@@ -51,7 +51,7 @@ Plan key: M1-T8. Effort: medium.
 <!-- AC:BEGIN -->
 - [x] #1 `git grep -niw -e deno -e bun -e koffi -- 'pkg/@eserstack/ajan/*.ts' 'pkg/@eserstack/ajan/*.json' 'pkg/@eserstack/ajan/*.html' 'pkg/@eserstack/ajan/*.md'` returns nothing
 - [x] #2 `git grep -n -w -i koffi` matches only the history files on the ADR 0005 allowlist (CHANGELOG.md, backlog/, security-report.md), and pnpm-lock.yaml has no koffi entry
-- [ ] #3 ffi/backend-node.ts imports node:ffi, and the seven *.ffi.test.ts suites pass under `node --test` with no FFI flag on the pinned Node 26 minor in CI on macOS arm64 and Linux arm64
+- [x] #3 ffi/backend-node.ts imports node:ffi, and the seven *.ffi.test.ts suites pass under `node --test` with no FFI flag on the pinned Node 26 minor in CI on macOS arm64 and Linux arm64
 - [x] #4 A test starts Node with `--no-experimental-ffi` and checks that the loader falls back to the WASM build and a dispatcher call through the reactor instance succeeds; a second test also makes the WASM build unavailable and checks that loading fails with an error that names node:ffi, that flag and the WASM fallback
 - [x] #5 `node --test pkg/@eserstack/ajan` and codebase/ajan-ffi-parity.test.ts pass, the triple strings in targets.ts are unchanged, and `git grep -n denoTarget` returns nothing
 <!-- AC:END -->
@@ -82,4 +82,6 @@ TASK-202 implementation (2026-10-25, Node 26.12.1, macOS arm64):
 - koffi left ajan/package.json, cli/scripts/npm-build.ts, npm-build-externals.test.ts, codebase/npm-externals.ts, npm-workspace-specifiers.test.ts, the preflight-npm-consumer.ts comment and TODOS.md. Left for the integration agent: the `koffi: true` allowBuilds line in pnpm-workspace.yaml and the koffi comment in .github/workflows/build.yml (now line 652); pnpm-lock.yaml already has no koffi entry.
 - Open: AC #2 waits on those two files; AC #3 is proven locally on macOS arm64 only and needs the CI run on macOS arm64 and Linux arm64. `git grep denoTarget` matches only backlog task text.
 The integration agent removed `koffi: true` from pnpm-workspace.yaml allowBuilds, applied the build.yml comment change (actionlint clean) and regenerated pnpm-lock.yaml; `git grep -n -w -i koffi` now matches only CHANGELOG.md, backlog/, security-report.md and ADR 0005, so AC #2 holds. AC #3 waits for the CI run on Linux arm64; on macOS arm64 the seven *.ffi.test.ts suites pass with no flag (37 of 37).
+
+2026-11-19: AC #3: FFI and Workers run 44199697821 (main, 24f7cf73) passed on macos-latest and ubuntu-24.04-arm: node --test --test-timeout=240000 "pkg/**/*.ffi.test.ts" plus the ajan ffi bindings, library and offload tests, on Node 26.13.1 from .node-version with no FFI flag; backend-node.ts imports node:ffi.
 <!-- SECTION:NOTES:END -->

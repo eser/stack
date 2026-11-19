@@ -1,10 +1,10 @@
 ---
 id: TASK-237
 title: 'laroux: ship a real npm package and smoke-test dev, build and serve on Node'
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-10-15 20:38'
-updated_date: '2026-10-27 12:40'
+updated_date: '2026-11-19 07:15'
 labels:
   - laroux
   - npm
@@ -32,7 +32,7 @@ Plan key: M2-T6. Effort: medium.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 The CI job passes on Linux and macOS
+- [x] #1 The CI job passes on Linux and macOS
 - [x] #2 A test shows one React copy and one action-registry instance at run time
 - [x] #3 laroux-server/scripts/npm-build.ts is deleted, and the README install and usage lines match
 - [x] #4 A new laroux app created from the recipe runs dev, build and serve on Node with no config file, so the zero-configuration claim holds
@@ -55,4 +55,6 @@ Implemented on 2026-10-27:
 - Gate: `pnpm ok` printed "All checks passed!". `pnpm preflight` passed every step (laroux-app in 8.8 s, plugin-bins with laroux from its tarball) except library-consumer, whose tsc check fails on @eserstack/ajan/dist/ffi/offload.d.ts ("Cannot find name 'node:worker_threads'", TS2591): the consumer declares no @types/node, and offload.ts (83f6ab36, TASK-238) and the consumer check (96ffc469, TASK-236) met only in the merge to main. This change does not touch either; it needs its own fix.
 - Open for AC #1: the laroux-smoke job runs on Linux and macOS only after a push; it is not verified until that run passes.
 - Decisions taken conservatively, for the owner: react and react-dom stay dependencies of laroux-server and laroux-react (decision-59 makes them peers of @eserstack/laroux in track L); the recipe keeps its commented laroux.config.ts and the test removes it to prove the zero-configuration claim; the directory is named laroux-bin; npm, not pnpm, installs the smoke app, as kit does (not tried with pnpm: its strict layout hides transitive dependencies such as @eserstack/laroux-server from the app root, where the server bundle resolves its externals).
+
+2026-11-19: AC #1: laroux Smoke Test / laroux app passed on node macos-latest and ubuntu-24.04-arm in Integrity Pipeline run 44204369261 (main, eb784e71).
 <!-- SECTION:NOTES:END -->

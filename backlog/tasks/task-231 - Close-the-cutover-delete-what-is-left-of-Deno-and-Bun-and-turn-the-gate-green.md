@@ -4,7 +4,7 @@ title: 'Close the cutover: delete what is left of Deno and Bun and turn the gate
 status: In Progress
 assignee: []
 created_date: '2026-10-15 20:38'
-updated_date: '2026-10-26 18:00'
+updated_date: '2026-11-19 07:19'
 labels:
   - cutover
   - deno-removal
@@ -82,4 +82,6 @@ Plan key: M1-T37. Effort: small.
 - With deno and bun off PATH, `pnpm cli ok`, `pnpm cli preflight` and `make ok` pass locally. AC #3 waits only on CI being green on the branch; AC #4 is the integration agent's (hooks, merge request).
 The integration agent removed oxc-parser from the root devDependencies (nothing uses it after etc/codemods) and refreshed pnpm-lock.yaml; `pnpm cli ok` passes again with deno and bun off PATH. AC #4: the hooks are not reinstalled on the branch, because .git/hooks is shared with the main checkout, which still runs Deno until the merge; the integration agent reinstalls them with `pnpm cli codebase install` right after the owner merges cutover into main, then checks that a commit on main runs `pnpm cli workflows run -e precommit`.
 2026-10-26: the owner merged cutover into main locally (fast-forward to 5b2c0412). On main, the stale generated artifacts the removed .gitignore rules no longer hid were deleted (the per-package deno.json files from gen-jsr-manifests, docs/api from deno doc, and the node_modules left in the removed jsx-runtime and laroux-runtime directories); `pnpm install --frozen-lockfile` and `make ajan-lib ajan-wasm-check` ran; `pnpm cli codebase install` rewrote pre-commit, commit-msg and pre-push to `pnpm cli workflows run -e <event>`; `pnpm cli ok` passes on main with Node 26.12.1. AC #4 holds. AC #3 still waits for a CI run on the merged main. The hooks need Node 26.9 or later first on PATH (.node-version pins 26.12.1); under an older Node pnpm warns about the engine and node:ffi is off.
+
+2026-11-19: with deno and bun off PATH (no ~/.deno/bin or ~/.bun/bin, and /opt/homebrew/bin replaced by a copy of its links without deno; command -v deno bun found nothing), pnpm cli ok (All checks passed), pnpm cli preflight (16 steps passed) and make ok passed on macOS arm64. AC #3 waits for CI to be green on main: run 44204369261 failed only on the macOS darwin library size, which TASK-405 brings to 11,868,386 bytes.
 <!-- SECTION:NOTES:END -->

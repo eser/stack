@@ -3,10 +3,10 @@ id: TASK-225
 title: >-
   CI: move the validation jobs to Node and cover npm and the bridge module in
   Dependabot
-status: In Progress
+status: Done
 assignee: []
 created_date: '2026-10-15 20:38'
-updated_date: '2026-10-26 12:00'
+updated_date: '2026-11-19 07:15'
 labels:
   - cutover
   - ci
@@ -38,8 +38,8 @@ Plan key: M1-T31. Effort: medium.
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 No setup-deno, setup-bun or Deno cache step remains in these jobs
-- [ ] #2 The jobs pass on the cutover branch in a run started by the owner
-- [ ] #3 Codecov receives LCOV; the needs graph is consistent; Dependabot config validates
+- [x] #2 The jobs pass on the cutover branch in a run started by the owner
+- [x] #3 Codecov receives LCOV; the needs graph is consistent; Dependabot config validates
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -86,4 +86,6 @@ Open:
 - AC #2 and the Codecov part of AC #3 need a run started by the owner.
 - publish (setup-deno, gen-jsr-manifests, `deno publish`) and compile-binaries (setup-deno, Deno cache) still use Deno. They are TASK-226 release jobs.
 - docs/agents/release-and-ci.md and .github/ARCHITECTURE.md still name npm-no-deno-test and the deno/bun matrix (TASK-230).
+
+2026-11-19: the cutover branch is merged and has no runs of its own, so AC #2 is checked on main: the owner's pushes run Validate, Release Preflight, the cross-runtime rows, the laroux smoke rows and Windows Smoke Test green (run 44204369261; its one failure, the macOS darwin library size, is TASK-405), and the v5.1.0 tag run 44199951059 passed every job. AC #3: Validate's Codecov step found etc/coverage.lcov and uploaded it ('Your upload is now processing', run 44204369261); the release run went through the whole needs graph; Dependabot Updates runs succeed for npm in / and gomod in / and /pkg/@eserstack/ajan (2026-11-14 and 2026-11-17).
 <!-- SECTION:NOTES:END -->

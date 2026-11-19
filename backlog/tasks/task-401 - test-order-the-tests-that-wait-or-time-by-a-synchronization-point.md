@@ -1,9 +1,10 @@
 ---
 id: TASK-401
 title: 'test: order the tests that wait or time by a synchronization point'
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-11-16 00:10'
+updated_date: '2026-11-19 08:54'
 labels:
   - test
   - ci
@@ -34,9 +35,26 @@ Tests that order by sleeping. Go, `time.Sleep` in: cmd/noskills/run_binary_test.
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 No test asserts a wall-clock duration against a bound below 5 s; what such a bound stood for is checked by a count, an order or an injected clock
-- [ ] #2 Every test listed above that sleeps to let another goroutine, callback or process act waits on that act itself (a channel, FIFO, promise, WaitGroup or a close that waits)
-- [ ] #3 A test whose subject is time (timers, rate limits, backoff, timeouts) runs on an injected or fake clock where the code under test takes one, and the task notes list the ones where it does not and why
-- [ ] #4 The changed Go tests pass 50 runs with -race and -count=50, and the changed TypeScript tests pass 20 runs in a row
-- [ ] #5 pnpm ok passes
+- [x] #1 No test asserts a wall-clock duration against a bound below 5 s; what such a bound stood for is checked by a count, an order or an injected clock
+- [x] #2 Every test listed above that sleeps to let another goroutine, callback or process act waits on that act itself (a channel, FIFO, promise, WaitGroup or a close that waits)
+- [x] #3 A test whose subject is time (timers, rate limits, backoff, timeouts) runs on an injected or fake clock where the code under test takes one, and the task notes list the ones where it does not and why
+- [x] #4 The changed Go tests pass 50 runs with -race and -count=50, and the changed TypeScript tests pass 20 runs in a row
+- [x] #5 pnpm ok passes
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+2026-11-19 (four delegated agents on disjoint files, reviewed here; test files only, no production change):
+- Go: the sleeps in acpfx, aifx, functionsfx, httpclient, httpfx/middlewares, processfx, muxfx, noskillsserverfx, shellfx, cmd/noskills and the bridge now wait on the act itself (channels closed by the handler or reader, FIFOs written by the fake process, broadcasts after the ledger append, runtime.Stack showing the reader parked in IO wait where nothing else signals it) or run in testing/synctest bubbles (aifx stream cancel, functionsfx retry and timeout, httpclient circuit breaker, processfx shutdown, response time middleware), which assert exact fake durations. processfx tests build Process directly, since New's signal.Notify cannot run in a bubble.
+- TypeScript: waits in ajan (ffi workers, wasm reactor http and its fixture), functions, kit, logging, streams, standards adapters, testing, mux, laroux-react, laroux-server, noskills-client, noskills-web, noskills dashboard, posts, shell/tui and bundler now await promises resolved by the event; retry, backoff, withTimeout and delay run under a stand-in setTimeout that records the requested delays; the fonts ReDoS test counts the characters the scan reads; the kit processor test grew its input so the old quadratic scan would take minutes and keeps a hang-only bound.
+- AC #4: every changed Go test passed go test -race -count=50, and each changed package passed once in full with -race; every changed TS file passed 20 runs in a row, with the four groups loading the machine at the same time. In the noskillsserverfx stress, TestForkOfAForkReplaysItsWholeAncestry (unchanged) failed twice from freeUDPPort's close-then-rebind race (address already in use) and a dial timeout; alone it passed 50 runs.
+- AC #3, code that takes no clock (timing left, bounds 5 s or more or order only): functions resources.retry, retryWithBackoff, withTimeout and testing delay (global setTimeout; tests stand in for it), muxfx.NewScheduler (TestSchedulerCoalesces), the dashboard mux (TestASlowBrowserGetsTheLatestScreenInsteadOfAQueue; the mux worker already takes a clock), shellfx/tui closeWaitTimeout, acpfx serveDrainTimeout, noskills-client AbortSignal.timeout, posts callback-server timeouts, the shell spinner interval. @eserstack/test-kit exposes no mock timers.
+- AC #1 still open, two bounds below 5 s left: cmd/noskills/startup_bench_test.go TestHookStartupBudget (median hook run under 50 ms, the TASK-257 performance budget) and standards/cross-runtime/adapters/node-http.test.ts (~554) racing server.finished against 4 s to tell the 20 ms shutdownTimeoutMs from the fixed 5 s CLOSE_TIMEOUT_MS, which callers cannot set. Both need an owner decision or a production change.
+- Gate: pnpm ok passed after //nolint:gosec G304 notes on the test FIFOs.
+
+2026-11-19, AC #1 closed with the owner's decisions:
+- cmd/noskills/startup_bench_test.go TestHookStartupBudget stays as it is: it is the TASK-257 performance budget (median hook run under 50 ms), and the owner keeps it as the one exception to the 5 s rule.
+- standards: runtime.http.serve takes webSocketCloseTimeoutMs (default 5000, as the old CLOSE_TIMEOUT_MS; whole number, 0 or more; README table and Stopping paragraph). node-http.test.ts no longer races server.finished against 4 s: with the close wait at NEVER_MS only shutdownTimeoutMs can end the server, and a new test sets shutdownTimeoutMs to NEVER_MS so only webSocketCloseTimeoutMs can (the 30 s TEST_LIMITS catches a hang). The timeout-validation test covers the new option. The file passed 20, 60 and 4x15 parallel runs; one earlier sequential run failed once (run 3 of 20) without a captured log and did not come back in the 140 runs after.
+- Follow-up opened as a task: freeUDPPort's close-then-rebind race in noskillsserverfx tests.
+<!-- SECTION:NOTES:END -->

@@ -1,9 +1,10 @@
 ---
 id: TASK-376
 title: 'release: do not show a release without archives as latest'
-status: To Do
+status: In Progress
 assignee: []
 created_date: '2026-11-07 16:30'
+updated_date: '2026-11-19 08:09'
 labels:
   - release
   - ci
@@ -66,9 +67,9 @@ Recommendation: option 1, unless the owner also wants tagged URLs clean during t
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
 - [x] #1 The owner has chosen an option and approved the workflow change
-- [ ] #2 During a release run, `releases/latest` does not name a release without its archives and SHA256SUMS.txt
+- [x] #2 During a release run, `releases/latest` does not name a release without its archives and SHA256SUMS.txt
 - [ ] #3 A resume with `stage=post-publish` still works, for a release that has archives and for one that does not
-- [ ] #4 `update-homebrew` and `update-nix-hashes` still find the archives and SHA256SUMS.txt
+- [x] #4 `update-homebrew` and `update-nix-hashes` still find the archives and SHA256SUMS.txt
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -96,4 +97,9 @@ Left as they are:
 AC #2, #3 and #4 need a release run: that the draft stays out of `releases/latest` during the run, that a `stage=post-publish` resume uploads into a draft and publishes it and leaves a published release published, and that `update-homebrew` and `update-nix-hashes` read SHA256SUMS.txt after the publish. None of it can be checked without a run on GitHub.
 
 Verified locally: actionlint on build.yml reports nothing, `go test ./pkg/ajan/codebasefx/ -run TestSyncReleaseNotes` passes, and `pnpm ok` passes.
+
+2026-11-19, from the release runs:
+- AC #2: v5.1.0 tag run 44199951059: Sync Release Notes logged 'Created draft release v5.1.0' (done 23:57:32Z); Upload & Sign Assets uploaded and signed, then logged 'Published release v5.1.0 as latest' (publishedAt 23:59:56Z). releases/latest named v5.1.0 only after its assets were up, and names it now.
+- AC #4: in the same run Update Homebrew Tap and Update Nix Hashes passed after the publish (from 00:00:23Z), reading SHA256SUMS.txt from the public download URL.
+- AC #3, half: workflow_dispatch run 43864434700 (c090206f, stage post-publish for v5.0.0, whose first run failed at publish) created the missing release as a draft, uploaded into it and published it ('Published release v5.0.0 as latest'); Update Homebrew Tap passed, and Update Nix Hashes failed only on a git push race ('failed to push some refs'), not on the archives. A post-publish resume of a release that is already published has not run; AC #3 stays open for it.
 <!-- SECTION:NOTES:END -->

@@ -47,7 +47,7 @@ Separate designs, not part of R1: a `"use cache"` directive and data cache, KV- 
 
 decision-46 fixes three packages. This section amends its subpath list (planner default; it needs a decision-46 amendment, TASK-289).
 
-**@eserstack/laroux** (what app code imports, decision-47). Peers: `react` and `react-dom` on the same minor. react-dom becomes a peer because /client needs react-dom/client and /ssr needs react-dom/server, which throws under the react-server condition. Dependencies: `react-server-dom-webpack` (~19.3.1) and `@vitejs/plugin-rsc` (~0.5.38) for its /transforms only (decision-48; S1 checks both, and vendoring stays the fallback). Both are the newest stable releases on 2026-10-24; decision-59 keeps the ranges on the newest React minor that passes the contract suite.
+**@eserstack/laroux** (what app code imports, decision-47). Peers: `react` and `react-dom` on the same minor. react-dom becomes a peer because /client needs react-dom/client and /ssr needs react-dom/server, which throws under the react-server condition. Dependencies: `react-server-dom-webpack` (~19.3.1) and `@vitejs/plugin-rsc` (~0.5.38) for its /transforms only (decision-48). L-S1 confirmed both work as plain dependencies in fully bundled server graphs, so nothing is vendored. Their required peers make pnpm and npm install vite and webpack by default (L-S1: 7 to 97 packages and 26 MB to 101 MB beside react, react-dom and rolldown); laroux never imports either, and an app with `auto-install-peers=false` builds and runs without them (24 packages, 34 MB). The /transforms declarations import `ESTree` from vite, so laroux keeps vite as a devDependency for its own type check; without it the AST parameters are silently `any`. Both are the newest stable releases on 2026-10-24; decision-59 keeps the ranges on the newest React minor that passes the contract suite.
 
 App-facing subpaths:
 
@@ -205,6 +205,7 @@ One id policy for action ids and island ids (resolves inconsistencies 5 and 18):
 - Every id that appears in a client artifact is a public endpoint (the CVE-2026-64643 class, verified); authorization belongs inside the handler or the island. Teams that want ids hidden from someone with the source set a private salt.
 - Flags byte for action ids: kind (action or query), parallel, sealedBound, state, prevState-opaque, json-accept, one reserved bit. Island ids use flags 0.
 - Inline action ids use the export name `$$inline:<enclosing export>:<function name>`, and only anonymous inline functions use an ordinal (dev warns that those shift on reorder).
+- `rootRelativePath` of a module inside node_modules is `<package name>/<path inside the package>`, so the package manager's store layout never changes an id (L-S1).
 - Dev and production use the same hashed ids. The dev overlay and dev logs map ids to `file#export` from a dev-only manifest.
 
 ### 6.2 Keyring
@@ -239,6 +240,8 @@ The actions design (etc/temp/plan/laroux-actions-islands.json, `actions.api`) is
 
 React's contract exactly: module-level async exports and inline closures, `form action` and `formAction`, useActionState with permalink, useFormStatus, useOptimistic, temporary references, decodeAction and decodeFormState for no-JS forms. Build errors: an export that is provably not a function, `export *`, inline "use server" in a "use client" file, a server-only module reached from a client graph, and a non-literal value for a client-visible option. A runtime check at module load asserts that every registered export is a function.
 
+Resolution (L-S1, SA3): react-server-dom-webpack resolves ids through the serverManifest and `__webpack_require__`, which laroux supplies as `__laroux_rsc_require__` through the bundler's define and inject. The serverManifest is a Proxy over the frozen, null-prototype reference table that throws for any key that is not a well-formed own id. A table alone is not enough: rsdw retries a missing `id#name` as `id` with export `name`, so with a whole-module require `<id>#<other export>` reaches another export, and `<id>#` or `<id>#*` decode to the module object. The require answers a memoized promise of a null-prototype module that holds only the registered export; rsdw reads that promise's status on a second call.
+
 ### 7.2 Helpers
 
 `defineAction`, `defineAction({ state: true })` and `defineQuery` each return an ordinary server function. Options: `input`, `output`, `errors`, `use`, `limits`, `timeoutMs`, `concurrency: "serial" | "parallel"`, `bound`, `accept: "json"`, `headerless`, `allowDocumentResponse`, `noJs: "render" | "prg"`, `echo`, `usesPrevState`. Standard Schema v1 or a function validates input and output. Expected ActionErrors and input errors become returned state in state mode; unexpected errors throw.
@@ -252,7 +255,8 @@ React's contract exactly: module-level async exports and inline closures, `form 
 - callServer posts to `<current path>/_.rsc` (resolves gap 8). It never retargets the post path, because the refreshed tree must match the current page.
 - Route binding: the build records which route segments' module graphs reach each action, and one binding manifest covers actions and Defer targets (resolves inconsistency 15). A POST outside an action's binding gets 404, so the proxy.ts chain of the request path is always one that owns the action. The JSON endpoint runs the proxy chains of every bound segment.
 - The build warns when a client module that imports an action is reachable from a layout above the action's binding, and suggests moving the action to a shared module.
-- If SA13 shows that per-route reachability is imprecise (shared chunks, dynamic imports), binding falls back to root-bound for the affected actions, and the proxy-coverage parity row drops from better to equal.
+- Binding is computed on the module graph (L-S1, SA13): for each route segment, the modules its rsc scan graph reaches through static and dynamic imports, plus, for each client reference reached, the "use server" modules that reference's client graph reaches. The chunk closures of rolldown 1.2.14 and 1.3.1 matched it, shared chunks and literal dynamic imports included, so no action falls back to root-bound and the proxy-coverage parity row stays better.
+- A dynamic import with a non-literal specifier in the rsc or ssr graph is a build error: rolldown leaves it as a runtime import without a warning, and it fails in a self-contained dist.
 - Calls in flight during a navigation keep their original path; the client queue releases the slot when the root model resolves, and a tree for the old path is dropped if the navigation committed first.
 - Client queue: serial by default, Next-style, with navigation preempting. `parallel` (a literal, read from the id's flags byte) skips the queue and can never return a tree: refresh, revalidate*, updateTag, redirect or a cookie or session change inside it throws in dev and becomes `invalidate` in production.
 
@@ -337,9 +341,9 @@ import { any, interaction, only, visible, never, custom } from "@eserstack/larou
 
 - One React root: hydrateRoot on the document from inline Flight.
 - `<Island>` renders `<laroux-island data-li data-when style="display:contents">` around a Suspense boundary whose Gate suspends on a gate promise, so React keeps the server HTML dehydrated until a strategy opens the gate.
-- A still-pending Gate that renders a second time opens its gate, so an update reaching a dehydrated island hydrates it early instead of wiping its HTML. laroux keeps its own updates inside transitions and out of context (router state through useSyncExternalStore stores). S-I2 pins this against react-dom 19.3.1 internals, and the tests run on every React bump.
-- Code deferral: transform (i) rewrites the direct client children of an Island whose `when` is not statically `load()` into alias references `<ref>~d`. The browser loader holds alias targets until a gate or prefetch releases them, and SSR emits no modulepreload for aliases. Client components under server children inside an Island load eagerly (hydration is still gated), the same scope as TanStack's.
-- Pre-hydration script: a `laroux-island` custom element whose connectedCallback registers each island, including those that stream in later, and starts the built-in strategies. Pages without a counted reference get no script.
+- A still-pending Gate that renders a second time opens its gate, so an update reaching a dehydrated island hydrates it early instead of wiping its HTML. L-S1 found the rule required: without it, an action's tree refresh never commits while an interaction island is still closed, and nothing reports it. laroux keeps its own updates inside transitions and out of context (router state through useSyncExternalStore stores). S-I2 pins this against react-dom 19.3.1 internals, and the tests run on every React bump.
+- Code deferral: transform (i) rewrites the direct client children of an Island whose `when` is not statically `load()` into alias references `<ref>~d`. The browser loader holds alias targets until a gate or prefetch releases them, and SSR emits no modulepreload for aliases. laroux emits the modulepreload of each other reference itself: the ssr require calls `ReactDOM.preloadModule` when React reads an export, so the links flush mid-stream with the boundary that needs them (L-S1). rsdw-webpack's own SSR hint preinits a classic script, which cannot load an ES module chunk. Client components under server children inside an Island load eagerly (hydration is still gated), the same scope as TanStack's.
+- Pre-hydration script: a `laroux-island` custom element whose connectedCallback registers each island, including those that stream in later, and starts the built-in strategies. Interaction strategies listen on window in the capture phase: React's capture listener on the root stops propagation of a discrete event that targets a dehydrated boundary, so a listener on the marker never runs (L-S1). Pages without a counted reference get no script.
 - Errors: an error boundary per island keeps an inert clone of the server HTML, dispatches the error event, and retries a failed import once. The route generator wraps every layout and page segment in a Suspense boundary, so a mismatch outside islands client-renders only that segment.
 
 ### 8.3 Zero-JS pages
@@ -606,8 +610,8 @@ decision-52. One fetch entry for both targets:
 
 `laroux build`: config (laroux.config.ts, the env plugin), environments (client, ssr, rsc, all server graphs fully bundled), then the adapter's buildApp:
 1. rsc scan (write: false): "use client" and "use server" modules, Defer children, Island children.
-2. rsc: client-reference proxies, server-reference registration with hashed ids, the reference table, the binding manifest, island manifest.
-3. client: entry.browser, one dynamic entry per client reference, alias entries, server-reference stubs, CSS, the env split.
+2. client: entry.browser, one dynamic entry per client reference, alias entries, server-reference stubs, CSS, the env split. It runs before rsc because the reference table and the binding manifest need the "use server" modules that only client modules import, and the client graph that reaches them (L-S1).
+3. rsc: client-reference proxies, server-reference registration with hashed ids, the reference table, the binding manifest, island manifest.
 4. ssr: real client modules, consumer manifest, assets manifest.
 5. prerender (Node worker): `prerender: true` pages, partial-route preludes and postponed state.
 6. finalize: critical CSS, precompression, `dist/server/index.js` and `entry.js`, `laroux-build-keys.json`, the client-chunk secret scan, `--keep-assets` copies, `dist/.laroux/build.json`.

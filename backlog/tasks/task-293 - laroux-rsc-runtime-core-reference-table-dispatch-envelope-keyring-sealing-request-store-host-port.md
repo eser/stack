@@ -33,6 +33,8 @@ doc-3 sections 3, 4.2, 4.4, 6 and 7.4. In @eserstack/laroux `/rsc`:
 
 New subpaths ship beside the existing laroux exports (additive in 5.x). Rules: javascript-practices, frontend-practices, security-practices where the section touches input, keys or output.
 
+L-S1 result (TASK-282): route binding is precise, so there is no root-bound fallback; the serverManifest is a Proxy over the table that throws on any key that is not a well-formed own id, and the require answers a memoized promise of a one-export null-prototype module (doc-3 7.1 and 7.4).
+
 Plan key: L4a. Effort: large.
 <!-- SECTION:DESCRIPTION:END -->
 

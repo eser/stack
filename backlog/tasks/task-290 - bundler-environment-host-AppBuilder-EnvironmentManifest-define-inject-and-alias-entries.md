@@ -27,6 +27,8 @@ doc-2's @eserstack/bundler host section, shipped as the new `./host` subpath bes
 - opaque alias entries in the module map, `{ id, target }`, resolving to the same module and chunks, with no knowledge of holding (doc-3 section 8.2)
 The bundler stays free of React and laroux; TASK-314's validator checks it. Use the L-S1 prototype as the reference.
 
+L-S1 result (TASK-282): one rolldown() call per environment with `transform.define` and `transform.inject` supplied the webpack globals to rsdw's CommonJS builds on rolldown 1.2.14 and 1.3.1; getModuleInfo's importedIds and dynamicallyImportedIds in generateBundle are the per-environment graph the binding manifest needs; MODULE_LEVEL_DIRECTIVE logs for "use client" modules are filtered.
+
 Plan key: L2a. Effort: large.
 <!-- SECTION:DESCRIPTION:END -->
 

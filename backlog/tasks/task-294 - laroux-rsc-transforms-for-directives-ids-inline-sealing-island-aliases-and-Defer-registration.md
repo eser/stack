@@ -30,6 +30,8 @@ Each transform takes its callbacks as parameters; laroux-server/adapters/native 
 
 New subpaths ship beside the existing laroux exports (additive in 5.x). Rules: javascript-practices, frontend-practices, security-practices where the section touches input, keys or output.
 
+L-S1 result (TASK-282): plugin-rsc 0.5.39's /transforms work as a plain dependency on code lowered by transformSync, type-only and destructured exports included, so nothing is vendored; hoisted functions are named `$$hoist_<n>_<name>`, so named inline ids take the enclosing export from meta.valueNode; the WebCrypto seal is a Promise bound argument that Flight and Fizz carry; package modules hash `<package>/<path>` (doc-3 6.1).
+
 Plan key: L4b. Effort: large.
 <!-- SECTION:DESCRIPTION:END -->
 

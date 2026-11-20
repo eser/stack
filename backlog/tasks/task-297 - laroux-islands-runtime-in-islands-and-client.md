@@ -23,6 +23,8 @@ doc-3 section 8. `/islands`: strategy constructors and types (load, idle, visibl
 
 New subpaths ship beside the existing laroux exports (additive in 5.x). Rules: javascript-practices, frontend-practices, security-practices where the section touches input, keys or output.
 
+L-S1 result (TASK-282): the alias hold works in the chunk loader through `hold:<ref>~d` chunk ids and blocks only the lazy element; the interaction capture listens on window in the capture phase; the second-render rule is required for action refreshes (doc-3 8.2).
+
 Plan key: L4e. Effort: large.
 <!-- SECTION:DESCRIPTION:END -->
 

@@ -381,8 +381,9 @@ export interface SetPermissionModeCommand {
 
 /**
  * A mux frontend command for a mux-hosting session: the whole neutral mux
- * frontend→server protocol rides inside `frame` (one of `attach`, `action`, or
- * `resize`). The daemon relays it straight to that session's mux server.
+ * frontend→server protocol rides inside `frame` (`attach`, `action`,
+ * `resize`, `key`, `paste`, `mouse` or `focus`). The daemon relays it
+ * straight to that session's mux server.
  */
 export interface MuxCommand {
   type: "mux";

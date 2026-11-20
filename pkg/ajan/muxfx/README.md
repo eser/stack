@@ -300,6 +300,16 @@ output the daemon sent for the session before it emulated panes
 go test -run '^$' -bench 'BenchmarkRemoteMuxEncoding' ./pkg/ajan/noskillsserverfx/
 ```
 
+The TypeScript types of every message are in
+[`@eserstack/noskills-client`](../../@eserstack/noskills-client/mux-protocol.ts).
+`testdata/screen_message.json` holds a screen message the server writes, and
+the client's tests read it. After a protocol change, rewrite it and update the
+types:
+
+```sh
+go test ./pkg/ajan/muxfx/ -run TestScreenMessageFixture -update-screen-message
+```
+
 ## Keybindings
 
 Keys are read per mode: `normal`, `pane`, `tab`, `resize`, `scroll` and

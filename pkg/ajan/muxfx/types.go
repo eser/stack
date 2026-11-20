@@ -8,7 +8,8 @@
 // into I/O, and frontends draw what the server sends. The server speaks one
 // neutral protocol over any [Transport], so the same session can drive the
 // terminal frontend in this package or a browser frontend; the JSON shape of
-// every message matches the TypeScript @eserstack/mux protocol it replaces.
+// every message is typed for TypeScript in @eserstack/noskills-client
+// (mux-protocol.ts).
 // The vt subpackage is the screen model frontends render pane output with.
 package muxfx
 

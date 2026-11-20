@@ -25,6 +25,8 @@ New subpaths ship beside the existing laroux exports (additive in 5.x). Rules: j
 
 L-S1 result (TASK-282): the alias hold works in the chunk loader through `hold:<ref>~d` chunk ids and blocks only the lazy element; the interaction capture listens on window in the capture phase; the second-render rule is required for action refreshes (doc-3 8.2).
 
+L-S3 result (TASK-284): the second-render rule is confirmed for context, props, navigation and refresh updates, and also opens a closed island on its first event once React is attached (never() included); click joins the default interaction events; replay records events whether or not the gate is open and skips those React dispatched after synchronous hydration; `<laroux-island>` stays the marker, with an `as` prop for table sections and optgroup registered by a scan and a MutationObserver; visible() walks the boxes under the marker; SavedHtml shows while a synchronous update waits for chunks (doc-3 8.1, 8.2, 8.4).
+
 Plan key: L4e. Effort: large.
 <!-- SECTION:DESCRIPTION:END -->
 

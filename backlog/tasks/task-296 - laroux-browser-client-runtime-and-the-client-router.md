@@ -29,6 +29,8 @@ New subpaths ship beside the existing laroux exports (additive in 5.x). Rules: j
 
 L-S2 result (TASK-283): callServer sets the tree in startTransition while the action is pending, so state and tree commit together, and pushes history for a redirect in the same transition; the client queue serializes serial actions; the prevState marker must be a null-prototype object, since encodeReply sends a class instance whose prototype has a null prototype as a plain object (doc-3 4.2 and 7.2).
 
+L-S3 result (TASK-284): a serial action releases the chunks of dehydrated islands when it starts, not when the envelope arrives (0.64 s against 1.24 s in L-S3), a parallel action never does, and navigation releases at its start only for the islands on retained layouts (doc-3 8.4).
+
 Plan key: L4d. Effort: large.
 <!-- SECTION:DESCRIPTION:END -->
 

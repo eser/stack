@@ -25,6 +25,8 @@ New subpaths ship beside the existing laroux exports (additive in 5.x). Rules: j
 
 L-S2 result (TASK-283): Fizz takes `nonce: { script, style }`, the inline Flight, bootstrap and pre-hydration scripts carry the nonce, and the ssr require passes it to preloadModule, with zero CSP violations on a streamed page with islands; `<laroux-island>` gets `display: contents` from a nonce'd stylesheet, not a style attribute (doc-3 17).
 
+L-S3 result (TASK-284): inline Flight goes in one macrotask after each Fizz flush, SSR primes the first Flight burst and lets the client parse it before Fizz starts, Fizz renders with `progressiveChunkSize: Infinity` (bots included), the ssr entry imports every client module at startup, and `js: "auto"` stays the default with the island stylesheet on every page with a marker (doc-3 4.5, 8.3, 8.5, 17).
+
 Plan key: L4h. Effort: large.
 <!-- SECTION:DESCRIPTION:END -->
 

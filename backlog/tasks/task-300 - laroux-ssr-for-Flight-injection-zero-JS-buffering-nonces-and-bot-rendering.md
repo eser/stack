@@ -23,6 +23,8 @@ doc-3 sections 4.5, 8.3 and 17. `/ssr`: injectFlightIntoHtml with escaping and t
 
 New subpaths ship beside the existing laroux exports (additive in 5.x). Rules: javascript-practices, frontend-practices, security-practices where the section touches input, keys or output.
 
+L-S2 result (TASK-283): Fizz takes `nonce: { script, style }`, the inline Flight, bootstrap and pre-hydration scripts carry the nonce, and the ssr require passes it to preloadModule, with zero CSP violations on a streamed page with islands; `<laroux-island>` gets `display: contents` from a nonce'd stylesheet, not a style attribute (doc-3 17).
+
 Plan key: L4h. Effort: large.
 <!-- SECTION:DESCRIPTION:END -->
 

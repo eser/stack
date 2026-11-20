@@ -35,6 +35,8 @@ New subpaths ship beside the existing laroux exports (additive in 5.x). Rules: j
 
 L-S1 result (TASK-282): route binding is precise, so there is no root-bound fallback; the serverManifest is a Proxy over the table that throws on any key that is not a well-formed own id, and the require answers a memoized promise of a one-export null-prototype module (doc-3 7.1 and 7.4).
 
+L-S2 result (TASK-283): the envelope commits its tree in the action's transition and a parallel action turns refresh into `invalidate`; the body cap is resolved from the id before any read and a counted stream feeds formData() on Node and workerd; `replyArraySize` defaults to 1e6 and Node gets no decode pool; handler wrappers live in the require, because plugin-rsc ignores what the registration returns (doc-3 4.2, 7.1, 7.9 and 19).
+
 Plan key: L4a. Effort: large.
 <!-- SECTION:DESCRIPTION:END -->
 

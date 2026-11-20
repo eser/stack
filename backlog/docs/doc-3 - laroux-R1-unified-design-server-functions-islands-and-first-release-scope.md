@@ -152,6 +152,7 @@ type ActionEnvelope<T> =
 - `invalidate` lists the tags and paths the action invalidated. The client refetches mounted fetch-mode islands whose tags intersect and evicts matching prefetched `_.rsc` payloads (resolves gap 5). Any response with `tree` clears the whole prefetch cache.
 - The no-JS path renders HTML with `formState`, and fills getActionResult (7.3).
 - doc-2's `{ returnValue, root, formState }` and the islands design's `x-laroux-refresh` header are dropped.
+- The client sets `tree` inside startTransition while the action's transition is still pending, so React commits the returned state and the tree together; with `redirect`, history.pushState runs in the same transition. L-S2 saw no commit that showed new action state with the old tree, three queued useActionState calls committed once, useOptimistic reverted on `ok: false`, and temporary references came back as the same objects.
 
 Headers on action responses: `x-laroux-build`, `x-laroux-action: ok | error | redirect | raw`.
 
@@ -188,8 +189,10 @@ Crawler user agents (a built-in list, overridable in config) get an onAllReady r
 | Kind | Rules |
 | --- | --- |
 | `rsc` (JS action call), `query` POST, `json`, `island` POST | Reject `Sec-Fetch-Mode: navigate`. Sec-Fetch-Site `same-origin` or `none` passes; `same-site` only by opt-in; anything else fails. `Origin: null` fails. Otherwise Origin must equal `canonicalOrigin` or an `allowedOrigins` entry, compared as the full scheme, host and port; forwarded host and proto count only with `trustProxy`. A request with neither header fails unless the action opts in with `headerless: "allow"` (decision-60). `rsc` needs `x-rsc-action` and a text/plain or multipart body; `json` needs application/json; urlencoded gets 415. |
-| `form-page` (no-JS POST to a page) | multipart; Sec-Fetch-Site same-origin, or an Origin equal to the canonical origin when Fetch Metadata is absent; Sec-Fetch-Mode navigate; Sec-Fetch-Dest `document`, or `iframe` / `frame` for forms in embeds, which the default `frame-ancestors 'self'` already limits to same-origin frames. Everything else gets 403. SA14 checks these values in Chromium, Firefox and WebKit before the table is final. |
+| `form-page` (no-JS POST to a page) | multipart; Sec-Fetch-Site same-origin, or an Origin equal to the canonical origin when Fetch Metadata is absent; Sec-Fetch-Mode navigate; Sec-Fetch-Dest `document`, or `iframe` / `frame` for forms in embeds, which the default `frame-ancestors 'self'` already limits to same-origin frames. Everything else gets 403. Chromium 159 sent navigate, document (iframe in a same-origin frame), same-origin and the page's Origin for a post with JS off, a post before hydration and a post from a same-origin frame, and navigate, document, cross-site for a post from another site (L-S2). WebKit 27.2 sent the same values without Sec-Fetch-User, which the guard does not read. Firefox is not recorded yet (Playwright's Firefox 159 build does not start on macOS 27), so the table is not final. |
 | `query` GET, `island` GET | 404 for `Sec-Fetch-Mode: navigate` or `Sec-Fetch-Dest: document`. Headerless requests are allowed, because the endpoints are side-effect free (cookie and session writes throw there) and CDNs revalidate without headers. |
+
+Observed for the `rsc` kind in Chromium 159 and WebKit 27.2 (L-S2): callServer, a React form action after hydration and a form React replays after hydration all send cors, empty, same-origin with Origin. A cross-site fetch carrying `x-rsc-action` never reaches the server, because its preflight fails; one without the header arrives as no-cors, cross-site. A form whose action is a server reference posts natively when submitted before hydration (React replays only forms whose action is a client function), so it reaches the `form-page` kind.
 
 `allowedOrigins` names reverse-proxy origins only. It is not CORS; laroux answers no preflight, and `x-rsc-action` forces one for cross-origin fetches.
 
@@ -240,11 +243,13 @@ The actions design (etc/temp/plan/laroux-actions-islands.json, `actions.api`) is
 
 React's contract exactly: module-level async exports and inline closures, `form action` and `formAction`, useActionState with permalink, useFormStatus, useOptimistic, temporary references, decodeAction and decodeFormState for no-JS forms. Build errors: an export that is provably not a function, `export *`, inline "use server" in a "use client" file, a server-only module reached from a client graph, and a non-literal value for a client-visible option. A runtime check at module load asserts that every registered export is a function.
 
-Resolution (L-S1, SA3): react-server-dom-webpack resolves ids through the serverManifest and `__webpack_require__`, which laroux supplies as `__laroux_rsc_require__` through the bundler's define and inject. The serverManifest is a Proxy over the frozen, null-prototype reference table that throws for any key that is not a well-formed own id. A table alone is not enough: rsdw retries a missing `id#name` as `id` with export `name`, so with a whole-module require `<id>#<other export>` reaches another export, and `<id>#` or `<id>#*` decode to the module object. The require answers a memoized promise of a null-prototype module that holds only the registered export; rsdw reads that promise's status on a second call.
+Resolution (L-S1, SA3): react-server-dom-webpack resolves ids through the serverManifest and `__webpack_require__`, which laroux supplies as `__laroux_rsc_require__` through the bundler's define and inject. The serverManifest is a Proxy over the frozen, null-prototype reference table that throws for any key that is not a well-formed own id. A table alone is not enough: rsdw retries a missing `id#name` as `id` with export `name`, so with a whole-module require `<id>#<other export>` reaches another export, and `<id>#` or `<id>#*` decode to the module object. The require answers a memoized promise of a null-prototype module that holds only the registered export; rsdw reads that promise's status on a second call. plugin-rsc's server transform registers a module-level export by side effect and ignores what the registration returns, so laroux wraps handlers (the state-mode prevState marker, 7.2) in the require, not in the registration (L-S2).
 
 ### 7.2 Helpers
 
 `defineAction`, `defineAction({ state: true })` and `defineQuery` each return an ordinary server function. Options: `input`, `output`, `errors`, `use`, `limits`, `timeoutMs`, `concurrency: "serial" | "parallel"`, `bound`, `accept: "json"`, `headerless`, `allowDocumentResponse`, `noJs: "render" | "prg"`, `echo`, `usesPrevState`. Standard Schema v1 or a function validates input and output. Expected ActionErrors and input errors become returned state in state mode; unexpected errors throw.
+
+State mode without `usesPrevState` (L-S2): the client stub replaces prevState with a null-prototype object, which encodeReply sends as a temporary reference (`$T`). An instance of a class whose prototype has a null prototype is sent as a plain object, so the marker is never one. On the no-JS path Fizz binds the initial state, or the last formState, as plaintext `$ACTION_<n>:<k>` fields, and a forged value reached the handler in L-S2, so the handler wrapper passes an opaque marker as prevState on both paths. On the JS path the FormData argument still holds React's hidden `$ACTION_*` fields, the plaintext prevState among them; laroux removes `$ACTION_` keys from FormData arguments, as decodeAction does on the no-JS path.
 
 ### 7.3 No-JS results
 
@@ -255,7 +260,7 @@ Resolution (L-S1, SA3): react-server-dom-webpack resolves ids through the server
 - callServer posts to `<current path>/_.rsc` (resolves gap 8). It never retargets the post path, because the refreshed tree must match the current page.
 - Route binding: the build records which route segments' module graphs reach each action, and one binding manifest covers actions and Defer targets (resolves inconsistency 15). A POST outside an action's binding gets 404, so the proxy.ts chain of the request path is always one that owns the action. The JSON endpoint runs the proxy chains of every bound segment.
 - The build warns when a client module that imports an action is reachable from a layout above the action's binding, and suggests moving the action to a shared module.
-- Binding is computed on the module graph (L-S1, SA13): for each route segment, the modules its rsc scan graph reaches through static and dynamic imports, plus, for each client reference reached, the "use server" modules that reference's client graph reaches. The chunk closures of rolldown 1.2.14 and 1.3.1 matched it, shared chunks and literal dynamic imports included, so no action falls back to root-bound and the proxy-coverage parity row stays better.
+- Binding is computed on the module graph (L-S1, SA13): for each route segment, the modules its rsc scan graph reaches through static and dynamic imports, plus, for each client reference reached, the "use server" modules that reference's client graph reaches. The chunk closures of rolldown 1.2.14 and 1.3.1 matched it, shared chunks and literal dynamic imports included, so no action falls back to root-bound and the proxy-coverage parity row stays better. The walk stops at laroux's virtual modules: rsdw reaches the reference table through the injected require, and the table imports every action module, so without the stop every action was bound to every segment whenever the table loaded after the action modules (L-S2).
 - A dynamic import with a non-literal specifier in the rsc or ssr graph is a build error: rolldown leaves it as a runtime import without a warning, and it fails in a self-contained dist.
 - Calls in flight during a navigation keep their original path; the client queue releases the slot when the root model resolves, and a tree for the old path is dropped if the navigation committed first.
 - Client queue: serial by default, Next-style, with navigation preempting. `parallel` (a literal, read from the id's flags byte) skips the queue and can never return a tree: refresh, revalidate*, updateTag, redirect or a cookie or session change inside it throws in dev and becomes `invalidate` in production.
@@ -289,7 +294,7 @@ export const requireUser = defineMiddleware<{ user: User }>({
 
 ### 7.7 Request APIs, control signals and taint
 
-Request APIs and control signals as listed in section 2. `cookies()` and `session()` are mutable in actions, route handlers and proxy.ts only, and throw on write elsewhere. A cookie or session change in a serial action implies refresh. `redirect()` in a JS call renders the target in-process into the same response; in a no-JS post it is a 303. `/rsc/server` re-exports `experimental_taintObjectReference` and `experimental_taintUniqueValue`, and the security docs present them next to sealing as defense in depth (resolves gap 13).
+Request APIs and control signals as listed in section 2. `cookies()` and `session()` are mutable in actions, route handlers and proxy.ts only, and throw on write elsewhere. A cookie or session change in a serial action implies refresh. `redirect()` in a JS call renders the target in-process into the same response; in a no-JS post it is a 303. In L-S2 the target's proxy.ts saw a cookie the action set before redirecting, on both paths, and the JS path used one request. `/rsc/server` re-exports `experimental_taintObjectReference` and `experimental_taintUniqueValue`, and the security docs present them next to sealing as defense in depth (resolves gap 13).
 
 ### 7.8 Raw Response returns
 
@@ -302,13 +307,15 @@ One `limits` config block owns every decoder (resolves inconsistency 19):
 ```ts
 limits: {
   body: "1mb", parts: 256, fields: 512, files: 8, fileSize: "1mb", bodyReadMs: 10_000,
-  replyArraySize: 100_000,                 // decodeReply arraySizeLimit
+  replyArraySize: 1_000_000,               // decodeReply arraySizeLimit (L-S2)
   islandProps: "16kb", islandUrl: 2048, codecDepth: 32, codecEntries: 1000, codecBigIntDigits: 300,
   deferTags: 32, deferTagLength: 256, deferSearchKeys: 8, deferSearchBytes: 512,
   islandRenderMs: 10_000, interactionQueue: 32, submitWatchdogMs: 8_000,
   flashBytes: 2048, sessionBytes: 4096,
 }
 ```
+
+`replyArraySize` is rsdw's default, 1e6 (L-S2, SA10). rsdw counts the elements of every array and the characters of every string inside an array, and rejects only arrays with more than one element, so at 1e5 a two-argument call whose string argument passes 100 000 characters fails, and so does an array of 200 strings of 1000 characters. At both values fan-out through shared references, deep nesting and 301-digit BigInts are rejected. The worst payload of a 1 MiB corpus (an object with 50 000 keys) took a median of about 10 ms of CPU at either value in process on Node 26 (single runs up to 47 ms when a garbage collection fell inside), 9 to 12 ms for the whole request on Node and up to 13 ms wall time on workerd, so Node gets no decode worker pool. Payloads of thousands of parts never reach the decoder: the multipart encoding passes the body cap.
 
 Per-action `limits` override `body`, `parts`, `files` and `fileSize` for that action only.
 
@@ -577,6 +584,8 @@ export default createHandler({
 ## 17. CSP
 
 - A per-request nonce threaded into Fizz, the rsdw edge client, the inline Flight, the bootstrap and the pre-hydration script, sent as a header and on in dev.
+- L-S2 had zero violations on a streamed page with three islands under `script-src 'nonce-…' 'strict-dynamic'; style-src 'self' 'nonce-…'`: Fizz takes `nonce: { script, style }` and nonces its bootstrap and streaming scripts, and the ssr require passes the nonce to `ReactDOM.preloadModule`. Without the nonce on modulepreload links Chromium reported no violation but fetched each preloaded module twice.
+- `<laroux-island>` gets `display: contents` from a nonce'd `<style>` that ships with the pre-hydration script, never from a style attribute: a policy without `'unsafe-inline'` for styles blocks the attribute, one violation per island in L-S2.
 - Prerendered pages: SHA-256 hashes of their inline scripts, sent as a header (runtime/ on Node, the `_headers` path on Workers, S-I8).
 - Partial routes: see 10.2.
 - Flight responses: the sandbox policy in 4.3.
@@ -598,7 +607,7 @@ decision-51: client HMR on rolldown's DevEngine with a DevRuntime that implement
 
 decision-52. One fetch entry for both targets:
 - Flight: the rsc graph resolves rsdw's server.node build on Node and server.edge on workerd; the ssr graph uses client.node or client.edge.
-- Bodies: a byte-counting stream into `new Request(body).formData()` or `text()`, then decodeReply, on both targets. No custom multipart parser.
+- Bodies: a byte-counting stream into `new Request(body).formData()` or `text()`, then decodeReply, on both targets. No custom multipart parser. L-S2 on Node 26 and workerd: a Content-Length over the cap gets 413 before any read; a 100 MB streamed body stops at the cap after the client pushed 2 to 3 MB, with server memory flat; an unknown id or an unbound path answers 404 with the body unread. Parts and files are counted after formData(), which holds the whole body up to the cap: 30 requests at the cap left the Node heap flat (RSS +9 to +24 MB) and workerd's RSS 23 MB higher. A client still uploading when the early answer comes sometimes sees a reset instead (undici: 0 to 8 of 20 runs), on both targets and whether or not the Node host closes the connection.
 - Crypto: WebCrypto only.
 - Node: `node dist/server/index.js`, self-contained, with no node_modules.
 - Workers: `laroux build --target workerd` writes the Worker bundle with nodejs_compat, wrangler config, dist/client for static assets, the `_headers` file for prerendered CSP hashes, and Worker-first routing for `/_.rsc`, `/_.query/`, `/_.island/` and `/_laroux/` paths if S-I8 shows static assets would answer them. Secrets come from the Worker env.

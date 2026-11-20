@@ -24,6 +24,8 @@ Per decision-60, unsafe requests with neither Origin nor Fetch Metadata get 403 
 
 New subpaths ship beside the existing laroux exports (additive in 5.x). Rules: javascript-practices, frontend-practices, security-practices where the section touches input, keys or output.
 
+L-S2 result (TASK-283): Chromium 159's and WebKit 27.2's Fetch Metadata for every form and `_.rsc` case is in doc-3 section 5 and matches the table (WebKit sends no Sec-Fetch-User); Firefox is not recorded yet, so the `form-page` row stays provisional until it is.
+
 Plan key: L4g. Effort: small.
 <!-- SECTION:DESCRIPTION:END -->
 

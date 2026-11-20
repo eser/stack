@@ -25,6 +25,8 @@ doc-3 sections 7.2, 7.3, 7.5 to 7.8 and 11.
 
 New subpaths ship beside the existing laroux exports (additive in 5.x). Rules: javascript-practices, frontend-practices, security-practices where the section touches input, keys or output.
 
+L-S2 result (TASK-283): state mode passes an opaque prevState on the JS and no-JS paths, because Fizz binds the no-JS prevState as forgeable plaintext; `$ACTION_` keys are removed from FormData arguments; getActionResult works for unbound actions; an in-process redirect runs the target's proxy.ts with the cookies the action set (doc-3 7.2, 7.3 and 7.7).
+
 Plan key: L4c. Effort: large.
 <!-- SECTION:DESCRIPTION:END -->
 

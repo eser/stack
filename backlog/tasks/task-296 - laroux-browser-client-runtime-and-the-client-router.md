@@ -27,6 +27,8 @@ doc-3 sections 4.2, 4.4, 4.6, 7.4 and 8.4.
 
 New subpaths ship beside the existing laroux exports (additive in 5.x). Rules: javascript-practices, frontend-practices, security-practices where the section touches input, keys or output.
 
+L-S2 result (TASK-283): callServer sets the tree in startTransition while the action is pending, so state and tree commit together, and pushes history for a redirect in the same transition; the client queue serializes serial actions; the prevState marker must be a null-prototype object, since encodeReply sends a class instance whose prototype has a null prototype as a plain object (doc-3 4.2 and 7.2).
+
 Plan key: L4d. Effort: large.
 <!-- SECTION:DESCRIPTION:END -->
 

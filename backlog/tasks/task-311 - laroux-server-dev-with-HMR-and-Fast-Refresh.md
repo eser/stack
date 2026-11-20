@@ -22,6 +22,8 @@ doc-3 section 18 and decision-51. The dev server on runtime.http with the runner
 
 The new modules ship beside the old pipeline (additive in 5.x). Rules: javascript-practices, security-practices where the section touches input, keys or output.
 
+L-S5 (TASK-286) results it depends on: the worker-swap runner with drain and event streams cut at the swap, server builds in a replaceable child process, DevEngine with lazy: false and inlineConst off, laroux's own DevRuntime subclass and import.meta.hot, a stub that does not self-accept, the held-chunk refresh, the self-accepting client table module, the island refetch rule and 'unsafe-eval' in the dev CSP (doc-3 18).
+
 Plan key: L5d. Effort: large.
 <!-- SECTION:DESCRIPTION:END -->
 

@@ -22,6 +22,8 @@ doc-3 section 12 (decision-54). `session()` in `/rsc/server` with get, set, dele
 
 New subpaths ship beside the existing laroux exports (additive in 5.x). Rules: javascript-practices, frontend-practices, security-practices where the section touches input, keys or output.
 
+L-S4 result (TASK-285): the memory, cookie and KV drivers passed set, read back through the codec, regenerate, destroy and a forged cookie on Node and in `wrangler dev`; the sealed-cookie driver cannot revoke an old or destroyed cookie, so its data carries an expiry and the docs say so; the request store works through AsyncLocalStorage on workerd with no explicit context (doc-3 3.1 and 12).
+
 Plan key: L4j. Effort: large.
 <!-- SECTION:DESCRIPTION:END -->
 

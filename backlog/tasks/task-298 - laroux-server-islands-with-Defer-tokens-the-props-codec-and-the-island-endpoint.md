@@ -23,6 +23,8 @@ doc-3 section 9. `Defer` in `/rsc/server` with stream and fetch modes and `auto`
 
 New subpaths ship beside the existing laroux exports (additive in 5.x). Rules: javascript-practices, frontend-practices, security-practices where the section touches input, keys or output.
 
+L-S4 result (TASK-285): the signed token format and the `<segment>/_.island/<id>?t=` layout hold on Node and workerd, and a layout-level URL is the same on every page; sealed tokens are `v1s.<kid>.<codec>.<tags>.<iv+ciphertext>`, the cache policy rides in the authenticated payload, and the endpoint buffers the island Flight to answer 500 with a digest; DeferBoundary counts as a JS reference; Chromium reuses the `crossorigin="anonymous"` preload and WebKit 27.2 fetches twice; the 2048-character POST fallback, the one-reload 409 guard and the segment's proxy.ts ran on both targets (doc-3 9).
+
 Plan key: L4f. Effort: large.
 <!-- SECTION:DESCRIPTION:END -->
 

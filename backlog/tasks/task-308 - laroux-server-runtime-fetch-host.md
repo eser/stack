@@ -28,6 +28,8 @@ doc-3 sections 3.2, 4.3, 6.2, 11 and 12, and doc-2's laroux-server section. The 
 
 The new modules ship beside the old pipeline (additive in 5.x). Rules: javascript-practices, security-practices where the section touches input, keys or output.
 
+L-S4 result (TASK-285): runtime.http matched srvx 1.0.5 on streaming rate, latency, memory at 500 streams and first shell byte with per-chunk-flush gzip, so laroux-server keeps the in-repo adapter; both served file-handle static files at about half the rate of a direct node:http pipe, so the static layer answers before the fetch conversion where that matters (TASK-285 notes).
+
 Plan key: L5a. Effort: large.
 <!-- SECTION:DESCRIPTION:END -->
 

@@ -96,14 +96,14 @@ interface HostContext {
 
 The generated rsc entry exports `handle(request, hostCtx)` and `resolveBodyCap(request)`. The generated ssr entry exports `render(flightStream, renderCtx)`. laroux-server/runtime builds the HostContext once per request and never imports React.
 
-Request store: one AsyncLocalStorage per environment bundle, registered under `globalThis[Symbol.for("laroux.requestStore:" + env)]`, with env `rsc` or `ssr`. A second registration in the same environment throws at startup, which catches a doubled install, while the rsc and ssr bundles can share one process or isolate. Workers needs nodejs_compat for AsyncLocalStorage (SA5 checks it across Flight streaming; the fallback is an explicit context argument on Workers, recorded as a parity break).
+Request store: one AsyncLocalStorage per environment bundle, registered under `globalThis[Symbol.for("laroux.requestStore:" + env)]`, with env `rsc` or `ssr`. A second registration in the same environment throws when the second copy loads, which catches a doubled install, while the rsc and ssr bundles can share one process or isolate. Workers needs nodejs_compat for AsyncLocalStorage (L-S4, SA5: no explicit context is needed). On workerd with nodejs_compat and on Node, 200 concurrent requests with distinct cookies each read their own cookie and nonce in Suspense boundaries that resolve 0 to 300 ms later, in an action result's promise and async iterable that resolve after timers, and in the ssr graph's modulepreload nonce. A doubled install registers when its module evaluates, which for a module only a route reaches is that route's first request, not startup, so the build also fails when a server graph holds two copies of the laroux runtime. Without the check, the second copy found no store, the segment client-rendered empty and the page still answered 200.
 
 ### 3.2 Order of a request
 
 Host (laroux-server/runtime), before any app code:
 1. `/_laroux/health`.
 2. Rate limit on the peer address (forwarded headers only from trustProxy peers).
-3. Static dist/client, `_prev/<buildId>/` from `--keep-assets`, and prerendered `index.html` and `_.rsc` files. The static layer never serves a path containing `/_.query/`, `/_.island/` or `/_laroux/`, and never answers a request that carries `x-rsc-action` (resolves gap 4).
+3. Static dist/client, `_prev/<buildId>/` from `--keep-assets`, and prerendered `index.html` and `_.rsc` files. The static layer never serves a path containing `/_.query/`, `/_.island/` or `/_laroux/`, and never answers a request that carries `x-rsc-action` (resolves gap 4). On Workers, static assets answer any method at a path with a file, a POST or PUT with 405, so the Worker-first routes of section 19 keep `_.rsc` posts and no-JS posts to prerendered pages away from them (L-S4).
 4. Body cap from `resolveBodyCap` (per-action cap from the id when the action declares one, otherwise the global cap; no-JS page posts always get the global cap), enforced while streaming, plus the `bodyReadMs` read deadline.
 5. The app's fetch handler, which is the composed handler of section 16.
 
@@ -405,13 +405,16 @@ import { Defer } from "@eserstack/laroux/rsc/server";
 - `fetch` is a separate request to `<owning segment path>/_.island/<id>?t=<token>[&<declared search keys>]`. A layout-level Defer has one URL on every page.
 - The child is exactly one element whose type is a module-level server component; its props must fit the island props codec (JSON plus Date, Map, Set, BigInt, URL, typed arrays, undefined and special numbers). Children and slots are a build error in R1.
 - Tokens: signed by default, `v1.<kid>.<codec>.<tags>.<payload>.<mac>`, HMAC-SHA-256 under the `island-sign` subkey over version, kid, codec, id, segment pattern, tags and payload, so the same props give the same URL even from per-request shells. `props: "sealed"` uses AES-256-GCM with a random IV under `island-seal` and is confidential, but its URL is stable only in cached or prerendered shells. The actions design's SIV construction is dropped (resolves inconsistency 12).
+- L-S4 (S-I6) on Node and workerd: the signed format and the URL layout hold. A layout-level Defer had one URL on two pages and across renders; a sealed token changes per render. A sealed token is `v1s.<kid>.<codec>.<tags>.<iv+ciphertext>` with the same fields as additional data. The cache policy (scope, maxAge, swr) rides in the authenticated payload next to the props, since the endpoint must know the scope before it renders. A tampered payload or tags field, a garbage token and a sealed token at another id got 400, an unknown kid or codec 409, the wrong segment and an unknown id 404, PUT 405. After a rotation that kept the old kid as second, old tokens still answered 200; after it was retired, 409.
 - Props are readable in signed tokens, and the docs say so; dev warns on props named like secrets.
 - The props codec is laroux-owned and versioned, decodes only after the MAC or AEAD check, builds null-prototype objects, rejects prototype keys and enforces the codec limits. The decoder accepts the current and the previous codec version, so a React upgrade never invalidates cached tokens. **(planner default over React's encodeReply)**
 - Dispatch order: rate limit and body cap; method (GET or POST, else 405); the island guard (5); manifest lookup by id (unknown gets 404 before any module loads); token parse (400 for bad format, 409 for an unknown codec or kid, 400 for a failed MAC); segment pattern check; the Defer's `use` middleware; props decode; render inside the request store with the island flags (scope, cookie and session writes throw, a time budget, the search-param allow-list).
 - Public scope: cookies(), headers(), session() and undeclared search params throw. The CacheProvider stores only public responses, with `Cache-Tag` and `Surrogate-Key` headers. Responses that set cookies are never stored.
 - `islandContext()` returns the signed segment pattern and params, the locale, and the declared search params as an untrusted hint.
 - Client: during SSR the DeferBoundary renders the fallback and preloads the URL as fetch; after hydration it calls createFromFetch on the same URL and swaps the content in inside startTransition, sharing the page's context.
-- Island render errors return 500 with a generic body and a digest, and go to onRequestError with kind `island`.
+- L-S4 client results: DeferBoundary counts as a JS reference, so a page whose only client part is a fetch-mode Defer still ships JS. Chromium 159 reused `<link rel="preload" as="fetch" crossorigin="anonymous">` for `fetch(url, { credentials: "same-origin" })`, one request per island. WebKit 27.2 sent two requests in every preload shape tried (anonymous, none, use-credentials, omit, with or without a cacheable response); an early fetch from the pre-hydration script would avoid the second request but was not tried. A URL over 2048 characters (a 3000-character prop gave 4157) posts its token as `text/plain` to `<segment>/_.island/<id>`. A 409 reloads once under a per-path sessionStorage guard and then shows the fallback with `data-island-failed="409"`: one reload in both browsers. A client component inside the island hydrated and worked after the transition swap.
+- Through a CDN-like proxy on Node, a public island was stored on the first GET, hit on the second, also with a cookie, missed again after a purge by its Cache-Tag; private, failing and Set-Cookie responses were never stored.
+- Island render errors return 500 with a generic body and a digest, and go to onRequestError with kind `island`. To answer 500, the endpoint renders the island's Flight completely before it sends the status; in L-S4 a public-scope island that read cookies() got 500 with a digest on both targets. The owning segment's proxy.ts ran for each island request and its 403 ended the request before the render.
 
 ## 10. Prerendering and partial prerendering
 
@@ -460,7 +463,7 @@ interface CacheProvider {
 
 ## 12. Sessions
 
-R1 (decision-54). New design, modeled on Astro's sessions; no spike has checked it yet, so TASK-285 covers the Workers driver.
+R1 (decision-54). New design, modeled on Astro's sessions. L-S4 ran the memory and cookie drivers on Node and the cookie and cloudflare-kv drivers in `wrangler dev` with a local namespace: lazy (no cookie until a write), set, read back with Date, Map and BigInt through the codec into null-prototype objects, regenerate, destroy, and a forged cookie read as no session.
 
 API, from `/rsc/server`:
 
@@ -506,8 +509,8 @@ interface SessionDriver {
 
 R1 drivers:
 - `memory`: Node and dev, a bounded per-process map; the docs say it does not survive restarts or span instances.
-- `cookie`: stateless, both targets; needs the keyring.
-- `cloudflare-kv`: Workers, through a KV binding. KV is eventually consistent, so a write may not be visible from another location at once, and the docs say so.
+- `cookie`: stateless, both targets; needs the keyring. It cannot revoke: in L-S4 the cookie from before `regenerate()` and the cookie `destroy()` cleared both still decoded, since they replace only the browser's copy. The sealed data carries its own expiry, and the docs send apps that need revocation on login or logout to a server-side driver.
+- `cloudflare-kv`: Workers, through a KV binding. KV is eventually consistent, so a write may not be visible from another location at once, and the docs say so. KV refuses an `expirationTtl` under 60 seconds (`Invalid expiration_ttl of 30`, L-S4), so the driver raises shorter TTLs to 60.
 - Any module path that exports a SessionDriver (for example a Redis driver an app writes).
 
 ## 13. i18n routing
@@ -602,7 +605,7 @@ export default createHandler({
 - A per-request nonce threaded into Fizz, the rsdw edge client, the inline Flight, the bootstrap and the pre-hydration script, sent as a header and on in dev.
 - L-S2 had zero violations on a streamed page with three islands under `script-src 'nonce-…' 'strict-dynamic'; style-src 'self' 'nonce-…'`: Fizz takes `nonce: { script, style }` and nonces its bootstrap and streaming scripts, and the ssr require passes the nonce to `ReactDOM.preloadModule`. Without the nonce on modulepreload links Chromium reported no violation but fetched each preloaded module twice.
 - `<laroux-island>` gets `display: contents` from a nonce'd `<style>` in the head, never from a style attribute: a policy without `'unsafe-inline'` for styles blocks the attribute, one violation per island in L-S2. The style ships on every page with a marker, also on one that ships no JS, such as a page with only never() islands (L-S3).
-- Prerendered pages: SHA-256 hashes of their inline scripts, sent as a header (runtime/ on Node, the `_headers` path on Workers, S-I8).
+- Prerendered pages: SHA-256 hashes of their inline scripts, sent as a header (runtime/ on Node, the `_headers` path on Workers, S-I8). Under `'strict-dynamic'` with hashes, a parser-inserted `<script src>`, a `<link rel="modulepreload">` and an `import()` from a hashed inline module are all blocked, so a prerendered page loads its bootstrap from a hashed classic inline script that appends the modulepreload links and a `<script type="module">` element. That page had zero violations and hydrated in Chromium and WebKit on Workers static assets (L-S4). `script-src 'self'` plus the hashes also worked, but it admits any same-origin script.
 - Partial routes: see 10.2.
 - Flight responses: the sandbox policy in 4.3.
 
@@ -626,10 +629,13 @@ decision-52. One fetch entry for both targets:
 - Bodies: a byte-counting stream into `new Request(body).formData()` or `text()`, then decodeReply, on both targets. No custom multipart parser. L-S2 on Node 26 and workerd: a Content-Length over the cap gets 413 before any read; a 100 MB streamed body stops at the cap after the client pushed 2 to 3 MB, with server memory flat; an unknown id or an unbound path answers 404 with the body unread. Parts and files are counted after formData(), which holds the whole body up to the cap: 30 requests at the cap left the Node heap flat (RSS +9 to +24 MB) and workerd's RSS 23 MB higher. A client still uploading when the early answer comes sometimes sees a reset instead (undici: 0 to 8 of 20 runs), on both targets and whether or not the Node host closes the connection.
 - Crypto: WebCrypto only.
 - Node: `node dist/server/index.js`, self-contained, with no node_modules.
-- Workers: `laroux build --target workerd` writes the Worker bundle with nodejs_compat, wrangler config, dist/client for static assets, the `_headers` file for prerendered CSP hashes, and Worker-first routing for `/_.rsc`, `/_.query/`, `/_.island/` and `/_laroux/` paths if S-I8 shows static assets would answer them. Secrets come from the Worker env.
+- Workers: `laroux build --target workerd` writes the Worker bundle with nodejs_compat, wrangler config, dist/client for static assets, the `_headers` file for prerendered CSP hashes, and Worker-first routing. Secrets come from the Worker env.
+- L-S4 (S12, S-I8) in `wrangler dev` 4.166 (workerd 1.20261119): static assets answered GET at a prerendered page and its `_.rsc` file, and 405 for POST and PUT there, so an action post or a no-JS form post to a prerendered page never reached the Worker. `run_worker_first` lists `/*/_.rsc`, `/_.rsc`, `/*/_.query/*`, `/*/_.island/*`, `/_laroux/*` and the prerendered paths whose HTML holds a server-action form. The Worker answers GET and HEAD on those paths through `env.ASSETS.fetch`, which applies `_headers`. `not_found_handling` stays `none`: with `404-page` or `single-page-application`, navigations to dynamic pages got the 404 page or `index.html` and never reached the Worker.
+- Prerendered pages are written as `<path>.html`, because `<path>/index.html` makes assets redirect `/path` to `/path/`, where the `_headers` rule for `/path` no longer applies. `_headers` sets `Content-Type: text/x-component` on prerendered `_.rsc` files, which assets otherwise send with no content type, and a long immutable Cache-Control on `/assets/*`, which assets otherwise send as `public, max-age=0, must-revalidate`.
+- The workerd build (edge builds, platform neutral, `node:*` external; only `node:async_hooks` remained) imports and prerenders on Node at build time. Wrangler vars reached both the Worker env and `process.env` under nodejs_compat at compatibility date 2026-11-01. `caches.default` in `wrangler dev` stored and matched, and skipped a Set-Cookie response without an error.
 - Rate limiting on Workers is isolate-local in R1 and documented as weak.
 
-**The ajan bridge on Workers.** workerd has no node:ffi, so the ajan loader uses the wasi-profile reactor there (decision-45, amended 2026-10-24; TASK-318): the Worker bundle imports eser-ajan.wasm as a Wasm module through the ajan `workerd` condition, one instance per isolate is built on the first call, and it runs on the plain WASI shim. The build fails when the rsc or ssr graph reaches `node:ffi` or a binding outside the profile; the fs names answer a typed error unless L-S4 finds a preopen, and the network names work only if TASK-277 shows JSPI works on workerd. L-S4 measures the load time, memory and the bundle's compressed size against the Workers limits.
+**The ajan bridge on Workers.** workerd has no node:ffi, so the ajan loader uses the wasi-profile reactor there (decision-45, amended 2026-10-24; TASK-318): the Worker bundle imports eser-ajan.wasm as a Wasm module through the ajan `workerd` condition, one instance per isolate is built on the first call, and it runs on the plain WASI shim. The build fails when the rsc or ssr graph reaches `node:ffi` or a binding outside the profile; the fs names answer a typed error unless L-S4 finds a preopen, and the network names work only if TASK-277 shows JSPI works on workerd. L-S4 results: workerd refuses `WebAssembly.compile`, `new WebAssembly.Module` and `WebAssembly.instantiate` on bytes (`Wasm code generation disallowed by embedder`). The reactor imported as a CompiledWasm module ran on the plain shim in `wrangler dev`, with formatEncode and cryptoHash results equal to the reactor and the native library on Node on five fixtures. In a fresh isolate, the first request took 53 to 60 ms, covering instantiation, the Go runtime start, the handshake and five calls; later requests took 3 ms. Linear memory went from 7.0 MiB to 10.8 MiB over the first 10k calls and stayed there for 70k more. The Worker with the reactor is 2.41 MiB gzip, of which the module is 2.22 MiB, against 3 MB on the free plan and 10 MB on paid. workerd has JSPI, and `httpRequest` through the host fetch import worked, so the network names can run on workerd. `node:fs` sees only `/bundle` (read-only) and `/tmp`, never the project's files, and `node:wasi` is a stub whose WASI constructor throws, so the fs names keep the typed error.
 
 ## 20. Build flow
 
@@ -673,7 +679,7 @@ Dropped with decision-53: S2, S3, S4, S5, S8, S10, S11. Dropped with decision-48
 The two designs' parity matrices stand, with these rows moved by decision-54 and this merge:
 - Sessions: worse, now equal with Astro (memory, sealed cookie, KV, custom drivers).
 - i18n routing: worse, now equal (prefix routing, detection, domains, hreflang); laroux ships no message catalogs.
-- Separately cacheable server fragments: worse (phase 2), now better pending S-I6.
+- Separately cacheable server fragments: worse (phase 2), now better (S-I6 confirmed on Node and workerd, L-S4).
 - Partial prerendering: worse, now equal with Next pending S-I7, except that laroux re-renders Flight in full per request.
 - Typed env split: missing, now equal with astro:env.
 - Composable fetch handlers: missing, now equal with astro/fetch.

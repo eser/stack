@@ -25,6 +25,8 @@ doc-3 section 19 and decision-52. `laroux build --target workerd`: the Worker bu
 
 The new modules ship beside the old pipeline (additive in 5.x). Rules: javascript-practices, security-practices where the section touches input, keys or output.
 
+L-S4 result (TASK-285): Worker-first routing is needed (static assets answer POST with 405 at a prerendered path), `not_found_handling` stays `none`, prerendered pages are `<path>.html`, `_headers` sets `text/x-component` on `_.rsc` files and the long cache on `/assets/*`, the prerendered bootstrap comes from a hashed inline loader, the Worker serves worker-first GETs through `env.ASSETS.fetch`, the KV driver raises TTLs under 60 s to 60, and `caches.default` in `wrangler dev` skips Set-Cookie responses (doc-3 17 and 19).
+
 Plan key: L5e. Effort: large.
 <!-- SECTION:DESCRIPTION:END -->
 

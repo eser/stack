@@ -29,6 +29,8 @@ In pkg/@eserstack/ajan:
 - The build check that laroux-server runs for workerd (TASK-312) reads the TASK-238 table: a workerd server graph may reach @eserstack/ajan, and fails when it reaches node:ffi or a binding whose `wasm` field is not `yes`. Pick how the check finds the reachable bindings (per-name call modules generated from the table, or a scan of literal names in the bundle), and record the choice in WIRING.md.
 - Measure the Worker bundle's compressed size with and without the reactor, the first-call time in a fresh isolate and memory after 10k calls, and document them in the ajan README with the Workers limits they are compared against.
 
+L-S4 result (TASK-285): workerd refuses Wasm compiled from bytes; the reactor as a CompiledWasm import ran on the plain shim with results equal to Node's reactor and native library; first request in a fresh isolate 53-60 ms, linear memory 10.8 MiB after 10k calls, 2.41 MiB gzip with the app; JSPI works on workerd, so the network names run there; node:fs has only /bundle and /tmp and node:wasi is a stub, so the fs names keep the typed error (doc-3 19).
+
 Plan key: L8. Effort: medium.
 <!-- SECTION:DESCRIPTION:END -->
 

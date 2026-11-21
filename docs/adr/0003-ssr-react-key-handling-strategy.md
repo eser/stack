@@ -2,7 +2,11 @@
 
 ## Status
 
-Accepted
+Superseded by
+[ADR 0008](./0008-laroux-r1-rsc-runtime-and-server-functions.md). laroux R1
+renders HTML from the Flight stream with React's own client in the ssr graph, so
+`preprocessTree` and the SSR renderer this record describes are deleted with the
+old pipeline (TASK-317). This record stays as written for the 5.x pipeline.
 
 ## Context and Problem Statement
 

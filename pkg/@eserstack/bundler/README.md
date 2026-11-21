@@ -101,6 +101,10 @@ JSX transform, externals, input and output directory. A framework adapter uses
 it to build a browser bundle and one or more server bundles from the same
 source, and to run scan passes that write nothing.
 
+> **Experimental.** laroux R1 is built on this entry, and its API may change in
+> a minor release until R1 ships. The dev server hooks (`configureDevServer`,
+> `hotUpdate`) are typed, but `build()` does not call them yet.
+
 ### Environments
 
 Each key of `environments` names one. A `"client"` environment builds for the

@@ -17,6 +17,7 @@
     "./types": "./types.ts",
     "./backends": "./backends/mod.ts",
     "./backends/rolldown": "./backends/rolldown.ts",
+    "./host": "./host/mod.ts",
     "./css": "./css/mod.ts",
     "./css/tailwind": "./css/tailwind-plugin.ts",
     "./css/lightning": "./css/lightning.ts",
@@ -40,6 +41,10 @@
       "./backends/rolldown": {
         "types": "./dist/backends/rolldown.d.ts",
         "import": "./dist/backends/rolldown.js"
+      },
+      "./host": {
+        "types": "./dist/host/mod.d.ts",
+        "import": "./dist/host/mod.js"
       },
       "./css": {
         "types": "./dist/css/mod.d.ts",

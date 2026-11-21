@@ -16,16 +16,21 @@ A bundler abstraction on Rolldown, with CSS processing utilities.
 - **Font Optimization**: Google Fonts self-hosting with preload hints
 - **Code Splitting**: Advanced chunking strategies for optimal loading
 - **Plugin System**: Extensible with resolve, load, and transform hooks
+- **Environment Host**: Named rolldown builds (client, server, scan passes)
+  ordered by plugins, with a manifest per build
 
 ## Installation
 
 ```typescript
 import * as bundler from "@eserstack/bundler";
 import * as css from "@eserstack/bundler/css";
+import * as host from "@eserstack/bundler/host";
 ```
 
 The CSS tools live in their own `@eserstack/bundler/css` entry, so importing the
-bundler does not load Lightning CSS or Tailwind.
+bundler does not load Lightning CSS or Tailwind. The environment host lives in
+`@eserstack/bundler/host`, beside the backend API, which keeps working as it
+did.
 
 ## Quick Start
 
@@ -87,6 +92,145 @@ const chunked = bundler.createRolldownBackend({
 const react = bundler.createRolldownWithPreset("react");
 // Available presets: "default", "react", "library", "ssr", "performance"
 ```
+
+## Environment Host
+
+`@eserstack/bundler/host` builds an app as named environments, each one
+`rolldown()` call with its own platform, resolve conditions, define, inject,
+JSX transform, externals, input and output directory. A framework adapter uses
+it to build a browser bundle and one or more server bundles from the same
+source, and to run scan passes that write nothing.
+
+### Environments
+
+Each key of `environments` names one. A `"client"` environment builds for the
+browser and bundles every package. A `"server"` environment builds for Node and
+bundles every package too (`noExternal: true`), so its output runs from a
+directory with no `node_modules`; pass a list to `noExternal` to bundle only the
+packages it matches.
+
+```typescript
+import * as host from "@eserstack/bundler/host";
+
+const app = host.createHost({
+  root: import.meta.dirname,
+  environments: {
+    client: {
+      consumer: "client",
+      input: { main: "./src/entry.browser.ts" },
+      output: { dir: "dist/client", entryFileNames: "[name]-[hash].js" },
+    },
+    server: {
+      consumer: "server",
+      input: { index: "./src/entry.server.ts" },
+      output: { dir: "dist/server", entryFileNames: "[name].js" },
+      conditions: ["edge-light", "node", "import", "default"],
+      // Supplies a global through an import, as rolldown's transform.inject does.
+      define: { __load_module__: "__app_load_module__" },
+      inject: { __app_load_module__: ["./src/loader.ts", "loadModule"] },
+      // Left external; the build fails if one lists react.
+      serverExternalPackages: ["your_native_driver"],
+    },
+  },
+});
+
+const result = await app.build();
+for (const [name, build] of result.environments) {
+  console.log(name, build.manifest.entries, build.durationMs);
+}
+```
+
+A package on `serverExternalPackages` stays an `import` in the server output.
+The build fails when that package is not installed, or when it lists `react` in
+`dependencies` or `peerDependencies`, because the external copy would load a
+second React next to the bundled one.
+
+### Plugins
+
+A host plugin is a rolldown plugin. Every hook gets the environment it runs in
+as `this.environment`, and one plugin instance serves every environment. Beside
+rolldown's hooks the host supports a fixed list; a hook is added only by
+amending ADR 0007:
+
+| Hook                 | When it runs                                                    |
+| -------------------- | --------------------------------------------------------------- |
+| `enforce`            | Orders the plugin first (`"pre"`) or last (`"post"`)            |
+| `applyToEnvironment` | Before each build; `false` leaves the plugin out of it          |
+| `config`             | Before environments resolve; returns a patch to merge           |
+| `configEnvironment`  | For each environment before it resolves; returns a patch        |
+| `configResolved`     | Once, with the resolved configuration                           |
+| `buildApp`           | Once per `build()`, with the AppBuilder                         |
+| `configureDevServer` | Called by a dev server; `build()` never calls it                |
+| `hotUpdate`          | Called by a dev server for a changed file; `build()` never does |
+
+`buildApp` runs the builds in the order the adapter needs. `builder.build(name, { write: false })`
+makes a scan pass, `builder.manifest(name)` reads the last build's manifest,
+and `builder.shared` carries state from one build to the next. After every
+`buildApp` hook, the host builds the environments no hook built, in the order
+they are declared.
+
+```typescript
+import * as host from "@eserstack/bundler/host";
+
+const order: host.HostPlugin = {
+  name: "your_adapter:order",
+  transform(code, id) {
+    if (this.environment.name === "scan" && code.includes("your_marker")) {
+      console.log("marked", id);
+    }
+
+    return null;
+  },
+  buildApp: async (builder) => {
+    const scan = await builder.build("scan", { write: false });
+    builder.shared.set("modules", [...scan.manifest.modules.keys()]);
+    await builder.build("client");
+    await builder.build("server");
+  },
+};
+```
+
+Raw rolldown plugins that need no environment go in an environment's own
+`plugins` list and pass through unchanged.
+
+### Manifests and Module Maps
+
+Each build hands back an `EnvironmentManifest`, built in `generateBundle`:
+
+- `entries`: entry name to entry chunk file
+- `chunks`: each chunk's file, imports, dynamic imports, CSS, other assets and
+  module ids; an asset belongs to a chunk when one of its original file names
+  is a module of the chunk
+- `byModuleId`: the chunk files that hold each module
+- `modules`: every module with the ids it imports statically and dynamically,
+  for reachability walks
+
+`resolveModuleMap` turns module map entries into the chunks that load them. An
+entry `{ id, module }` names a module of the build by its rolldown id (an
+absolute path for a file); an alias `{ id, target }`
+names another entry and resolves to the same module, file and chunks, so
+loading the alias never loads the module a second time. The host gives an alias
+no other meaning.
+
+```typescript
+import * as host from "@eserstack/bundler/host";
+
+const result = await app.build();
+const clientManifest = result.environments.get("client")?.manifest;
+
+if (clientManifest !== undefined) {
+  const map = host.resolveModuleMap(clientManifest, [
+    { id: "your_reference_id", module: your_module_id },
+    { id: "your_reference_id~d", target: "your_reference_id" },
+  ]);
+
+  // The alias gets the target's file and chunks, plus target: "your_reference_id".
+  console.log(map.get("your_reference_id~d"));
+}
+```
+
+`HostConfigError` reports a configuration the host cannot build, and
+`ModuleMapError` an entry the build cannot back.
 
 ## CSS Processing
 

@@ -27,6 +27,8 @@ The new modules ship beside the old pipeline (additive in 5.x). Rules: javascrip
 
 L-S1 result (TASK-282): the build order is rsc scan, client, rsc, ssr, because client-imported actions and their binding come from the client graph; the ssr require emits a modulepreload per non-alias reference; a non-literal dynamic import in a server graph is a build error; the fixtures are listed in TASK-282's notes (doc-3 7.4 and 20).
 
+L-S6 result (TASK-287): the prerender worker aborts each partial render once Node is quiet (a baseline taken once, every non-idle resource counted, 10 s limit), writes dist/server/ppr/ for Node, and for Workers bundles the records as lazy ES modules within 64 KB gzip per route and 256 KB in all, the rest under /_laroux/ppr/ in assets, blocked from outside (doc-3 10.2 and 20).
+
 Plan key: L5b. Effort: large.
 <!-- SECTION:DESCRIPTION:END -->
 

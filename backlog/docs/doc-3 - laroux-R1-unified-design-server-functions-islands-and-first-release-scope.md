@@ -435,12 +435,30 @@ export function staticParams() { return [{ id: "1" }, { id: "2" }]; }   // with 
 
 ### 10.2 `prerender: "partial"`
 
-R1 (decision-54), on a spike that has to show how, not whether (S-I7, TASK-287; if it fails, the owner decides what replaces it):
-- Build: Flight `prerender` with dynamic APIs postponed (rsdw 19.3.1 halted tasks emit nothing, verified), then Fizz `prerender` with abort, which gives the static prelude and the postponed state.
-- Dynamic holes are the Suspense boundaries above code that calls a dynamic API: cookies(), headers(), session(), locale detection, searchParams or `connection()`. A dynamic API outside any Suspense boundary is a build error on a partial route.
-- Request: the app handler runs (i18n, sessions, proxy chain), then streams the prelude at once, renders Flight in full (rsdw 19.3.1 exports no Flight resume, verified), and continues with react-dom `resume(postponed)`. Partial routes therefore always reach the server; only their prelude bytes are static.
-- Postponed state: on Node in `dist/server/ppr/`; on Workers bundled into the Worker as a JSON module under a size budget, otherwise in static assets on a path the Worker blocks externally. S-I7 decides the budget.
-- The prelude is cacheable output (6.4). CSP on partial routes: prelude script hashes plus a nonce for the resumed scripts in one header, or nonce mode is refused on partial routes if S-I7 shows a conflict.
+R1 (decision-54). L-S6 (S-I7, TASK-287) showed it works on Node and in `wrangler dev`, with these rules:
+- Build: Flight `prerender` with dynamic APIs postponed, then Fizz `prerender` of the halted Flight with abort, which gives the static prelude and the postponed state. During the prerender a dynamic API throws a promise that never settles: rsdw 19.3.1 halts the task, in sync and async components alike, and writes no row for it. The ssr side feeds Fizz the halted rows on a stream it never closes: with a closed stream the pending rows became "Connection closed." errors and the prerender had no holes.
+- When to abort: the prerender step runs on Node and aborts each render once it is quiet, meaning no Node resource beyond a baseline for three turns a macrotask apart (`process.getActiveResourcesInfo()`, every resource except the idle kinds a host keeps open: TTY, pipes, server sockets, watchers, message ports). The baseline is taken once before the first route, and each route first waits for what the previous one left running; a per-route baseline aborted a route early, and an allow-list of resource kinds missed undici's `TCPSocketWrap`, so a static `fetch` was cut off. A render that is not quiet after 10 seconds fails the build.
+- Fizz keeps `progressiveChunkSize` in the postponed state, where Infinity becomes null through JSON, so the prerender passes `Number.MAX_SAFE_INTEGER` (8.5).
+- The prelude: react-dom 19.3.1 ends it with `</body></html>` even when holes follow, so the build strips that tail. It also strips the modulepreload links React wrote for the static part's client modules, which a build cannot nonce, and the request sends them again with the nonce. It adds the island style (17).
+- Dynamic holes are the Suspense boundaries above code that calls a dynamic API: cookies(), headers(), session(), locale detection, searchParams or `connection()`. A dynamic API outside any Suspense boundary is a build error on a partial route, detected as follows. Because the route generator wraps the page segment in a Suspense boundary (8.2), such a call postpones that whole segment, which shows nothing at build time. So during the prerender the segment boundary's fallback is a sentinel element, and a prelude that contains it, or an empty prelude (a dynamic API in a layout above the segment), fails the build with the API and the component from the recorded call stack (`cookies() in Page`). Static work still running when the render is aborted gives the same symptom, so the message names both causes.
+- A partial route with no holes gets a null postponed state; the build warns and serves it as `prerender: true`. **(planner default)**
+- Request: the app handler runs (i18n, sessions, proxy chain), then writes the prelude at once, followed by the modulepreload links, the pre-hydration script and the bootstrap, all with the request's nonce. It then renders Flight in full (rsdw 19.3.1 exports no Flight resume) and continues with react-dom `resume(postponed)` and the inline Flight. Partial routes therefore always reach the server; only their prelude bytes are static. A POST renders the route dynamically, as on a prerendered page (10.1).
+- react-dom's resume consumes the postponed state it gets (its replay nodes): when two requests shared one parsed object, the second rendered no holes and the browsers client-rendered them. Every request parses or clones its own copy.
+- Holes wait for the static data. resume wrote no hole until every uncached static read of the full Flight render had resolved, whatever the order in the document: with 300 ms of static data and a 10 ms hole, the hole arrived at 302 ms on the partial route against 11 ms on the same route rendered dynamically, on Node and workerd. Through a cache (`cached()`, 11) it arrived at 12 ms on Node and 15 ms on workerd. The docs tell apps to read the static data of partial routes through `cached()`, and the build records each partial route's static render time and warns above 50 ms. **(planner default)**
+- Data changes after the build: in Chromium and WebKit on both targets, a changed text in the static part gave one hydration mismatch (React error 418), and React client-rendered the page segment with the new data. A keyed list item added before the holes gave the same result. A removed item also failed the resume on the server ("Couldn't find all resumable slots"), and its boundaries were client-rendered. The final content was right in every case, but the server HTML was thrown away. So the static part of a partial route is build-time data: a rebuild refreshes the prelude, and a `revalidatePath` or `revalidateTag` that reaches a partial route makes it render dynamically in that process until the next build. **(planner default)** With unchanged data, the static Flight rows of a request render on Node were identical to the build's, row ids included, except the root row; that could later detect a stale prelude.
+- Measured in L-S6, rolldown 1.2.14, react 19.3.1, Node 26.12.0 (26.13.1 and rolldown 1.3.1 gave the same results), p50 of 40 requests, identity encoding, 40 ms static data and a 100 ms hole:
+
+  | Route | Node first static byte | Node CPU per request | workerd first static byte |
+  | --- | --- | --- | --- |
+  | small page, partial | 0.8 ms | 1.95 ms | 2.2 ms (bundled), 3.3 ms (assets) |
+  | small page, dynamic | 41.7 ms | 1.84 ms | 44.2 ms |
+  | 5,000 elements, partial | 4.2 ms | 7.7 ms | 5.6 ms (bundled), 6.1 ms (assets) |
+  | 5,000 elements, dynamic | 41.8 ms | 11.0 ms | 44.2 ms |
+
+  The holes arrived at the same time on both kinds of route (about 102 ms on Node, 105 ms on workerd), and the HTML was the same size (15 KB and 544 KB), because the inline Flight carries the whole page either way. The full Flight render per request kept 70% of the dynamic route's CPU on the large page, and on the small page the partial route cost slightly more than the dynamic one. In `wrangler dev`, a gzip response reached the client only at its end, on both kinds of route; the measurements use identity encoding.
+- Sizes: postponed state of 676 to 928 bytes (at most 453 bytes gzip) per route with holes; the prelude of the 5,000-element page is 184 KB (14 KB gzip). The build-time prerender of a route took 8 to 76 ms.
+- Postponed state and prelude storage: on Node in `dist/server/ppr/`, read at startup. On Workers they are bundled into the Worker as one ES module per route, imported lazily and cloned per request, while a route's record is at most 64 KB gzip and all records together at most 256 KB gzip; the rest goes to static assets under `/_laroux/ppr/`, which the Worker reads through `env.ASSETS.fetch` and answers with 404 from outside. The seven L-S6 routes added 19 KB gzip to a 213 KB Worker, and the budget keeps room for the ajan reactor (2.41 MB gzip, L-S4) under the 3 MB limit. **(planner default for the budget)**
+- The prelude is cacheable output (6.4). CSP on partial routes: the prelude's inline script and style hashes plus the request's nonce for everything after the prelude, in one header: `script-src 'nonce-…' 'sha256-…' 'strict-dynamic'; style-src 'self' 'nonce-…' 'sha256-…'`. A prelude holds one inline script (React's `$RT` timer) and the island style. Chromium 159 and WebKit 27.2 reported no violation on the partial routes they loaded, on Node and workerd, and fetched each module of the small page once. Nonce mode stays on for partial routes.
 
 ## 11. Caching
 
@@ -650,7 +668,7 @@ decision-52. One fetch entry for both targets:
 2. client: entry.browser, one dynamic entry per client reference, alias entries, server-reference stubs, CSS, the env split. It runs before rsc because the reference table and the binding manifest need the "use server" modules that only client modules import, and the client graph that reaches them (L-S1).
 3. rsc: client-reference proxies, server-reference registration with hashed ids, the reference table, the binding manifest, island manifest.
 4. ssr: real client modules, consumer manifest, assets manifest.
-5. prerender (Node worker): `prerender: true` pages, partial-route preludes and postponed state.
+5. prerender (Node worker): `prerender: true` pages, partial-route preludes and postponed state, each render aborted once quiet (10.2).
 6. finalize: critical CSS, precompression, `dist/server/index.js` and `entry.js`, `laroux-build-keys.json`, the client-chunk secret scan, `--keep-assets` copies, `dist/.laroux/build.json`.
 
 ## 21. Testing
@@ -686,7 +704,7 @@ The two designs' parity matrices stand, with these rows moved by decision-54 and
 - Sessions: worse, now equal with Astro (memory, sealed cookie, KV, custom drivers).
 - i18n routing: worse, now equal (prefix routing, detection, domains, hreflang); laroux ships no message catalogs.
 - Separately cacheable server fragments: worse (phase 2), now better (S-I6 confirmed on Node and workerd, L-S4).
-- Partial prerendering: worse, now equal with Next pending S-I7, except that laroux re-renders Flight in full per request.
+- Partial prerendering: worse, now equal with Next (S-I7 confirmed on Node and workerd, L-S6), except that laroux re-renders Flight in full per request, so holes wait for uncached static data and the static part is build-time data (10.2).
 - Typed env split: missing, now equal with astro:env.
 - Composable fetch handlers: missing, now equal with astro/fetch.
 - Unified error hook: missing, now equal with Next's onRequestError.

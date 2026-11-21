@@ -20,7 +20,8 @@
     "./image": "./image/mod.ts",
     "./router": "./router/mod.ts",
     "./config": "./config/mod.ts",
-    "./chunk-manifest": "./chunk-manifest/mod.ts"
+    "./chunk-manifest": "./chunk-manifest/mod.ts",
+    "./rsc/transforms": "./rsc/transforms/mod.ts"
   },
   "publishConfig": {
     "exports": {
@@ -47,6 +48,10 @@
       "./chunk-manifest": {
         "types": "./dist/chunk-manifest/mod.d.ts",
         "import": "./dist/chunk-manifest/mod.js"
+      },
+      "./rsc/transforms": {
+        "types": "./dist/rsc/transforms/mod.d.ts",
+        "import": "./dist/rsc/transforms/mod.js"
       }
     }
   },
@@ -54,9 +59,11 @@
     "build": "node ../../../etc/scripts/build-library.ts"
   },
   "dependencies": {
-    "@eserstack/standards": "workspace:*"
+    "@eserstack/standards": "workspace:*",
+    "@vitejs/plugin-rsc": "^0.5.39"
   },
   "devDependencies": {
-    "@eserstack/test-kit": "workspace:*"
+    "@eserstack/test-kit": "workspace:*",
+    "rolldown": "^1.3.1"
   }
 }

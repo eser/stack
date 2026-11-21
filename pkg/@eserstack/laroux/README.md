@@ -47,6 +47,8 @@ laroux.isExternalUrl("https://other.com"); // true
   `@eserstack/logging`
 - **Chunk manifest**: the build output format the bundler, the server and the
   client share
+- **RSC transforms** (`@eserstack/laroux/rsc/transforms`, experimental): the
+  "use client", "use server", island and Defer transforms of laroux R1
 
 ## 📦 Laroux Ecosystem
 
@@ -264,6 +266,91 @@ export function chunksOf(
 }
 ```
 
+### RSC Transforms
+
+> **Experimental.** laroux R1 is built on this entry, and its API may change in
+> a minor release until R1 ships. It is framework-internal: laroux-server's
+> build calls it, and apps do not import it.
+
+`@eserstack/laroux/rsc/transforms` turns the modules of an app into the forms
+each build graph needs, on top of the transforms of `@vitejs/plugin-rsc`. Each
+transform takes a module whose TypeScript and JSX are already lowered, the
+ESTree program parsed from it, and the names and resolvers it needs, and
+returns the new code; it reads no files and resolves nothing itself.
+
+| Transform                        | Graph       | What it does                                                             |
+| -------------------------------- | ----------- | ------------------------------------------------------------------------ |
+| `transformServerModule`          | rsc         | Registers every export of a "use server" module with its id              |
+| `transformServerReferenceStubs`  | client, ssr | Turns those exports into `createServerReference` stubs with the same ids |
+| `transformInlineServerFunctions` | rsc         | Hoists inline "use server" functions and seals what they capture         |
+| `transformClientModule`          | rsc         | Turns a "use client" module into client reference proxies                |
+| `transformIslandAliases`         | rsc         | Defers the client children of an Island that is not `load()`             |
+| `transformDeferRegistrations`    | rsc         | Registers each Defer child as a server island                            |
+| `checkModuleImports`             | all         | Reports imports a graph must not have                                    |
+
+```typescript
+import * as rolldownUtils from "rolldown/utils";
+import * as transforms from "@eserstack/laroux/rsc/transforms";
+
+const path = "/app/actions.ts";
+const source = '"use server";\nexport async function save() {}\n';
+const code = rolldownUtils.transformSync(path, source).code;
+const program = rolldownUtils.parseSync("actions.js", code)
+  .program as unknown as transforms.Program;
+const module = { code, program, path };
+
+const ids = {
+  root: "/app",
+  salt: transforms.resolveIdSalt({ packageName: "my-app" }),
+};
+
+transforms.analyzeModule(module); // { directive: "use server", ... }
+
+const server = await transforms.transformServerModule(module, {
+  ids,
+  register: {
+    module: "@eserstack/laroux/rsc",
+    name: "registerServerReference",
+  },
+});
+
+const browser = await transforms.transformServerReferenceStubs(module, {
+  ids,
+  createServerReference: {
+    module: "react-server-dom-webpack/client",
+    name: "createServerReference",
+  },
+  callServer: { module: "@eserstack/laroux/browser", name: "callServer" },
+});
+// server.references and browser.references hold the same ids
+```
+
+Ids follow doc-3 section 6.1: `deriveId` hashes the kind, the salt, the
+module's path relative to the root (`<package>/<path>` inside
+`node_modules`) and the export name, and puts the flags byte first. The
+client-visible options of `defineAction` and `defineQuery` (`concurrency`,
+`bound`, `state`, `usesPrevState`, `accept`) set that byte, so they must be
+literals, and changing one changes the id. An inline function's id hashes
+`$$inline:<enclosing export>:<name>`, so inserting another inline function
+keeps it. An anonymous inline function has no name to hash and uses its
+position among the module's hoisted functions instead: its id shifts when a
+function above it is added or removed, and the transform returns an
+`ANONYMOUS_INLINE_ID` warning for it.
+
+`transformIslandAliases` rewrites the direct client children of an Island
+whose `when` is not statically `load()`, and of every ClientOnly, to alias
+references the browser holds until the island opens, and passes their ids in
+the Island's `$$larouxAliases` prop. A component passed as a prop value is not
+a child and loads with the page; one the resolver cannot find loads with the
+page too, with an `ISLAND_ALIAS_UNRESOLVED` warning.
+
+A build error is a `TransformError` with a `code`, the module path and the
+offset: `export *` in a directive module, a server function export that is not
+an async function, a non-literal client-visible option, an inline "use server"
+in a "use client" module, a Defer child that is not one exported server
+component or has children or element props, and the import errors of
+`checkModuleImports`.
+
 ## 🔌 API Reference
 
 ### Navigation
@@ -320,6 +407,26 @@ export function chunksOf(
 | `ChunkManifest`      | A client build's manifest                      |
 | `ComponentChunkInfo` | The main chunk and dependencies of a component |
 | `FileInfo`           | Name, size and hash of a bundled file          |
+
+### RSC Transforms
+
+| Export                                                                 | Description                                                                           |
+| ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `analyzeModule`                                                        | A module's directive and inline server functions; fails on the directive build errors |
+| `transformServerModule`                                                | The rsc graph's form of a "use server" module                                         |
+| `transformServerReferenceStubs`                                        | The client and ssr graphs' form of a "use server" module                              |
+| `transformInlineServerFunctions`                                       | Hoists, registers and seals inline server functions                                   |
+| `transformClientModule`                                                | Client reference proxies for a "use client" module                                    |
+| `clientReferenceId`                                                    | The reference id of a "use client" module                                             |
+| `transformIslandAliases`                                               | Transform (i): alias references for deferred island children                          |
+| `transformDeferRegistrations`                                          | Transform (iii): server island registrations                                          |
+| `checkModuleImports`                                                   | The import build errors of a module in a graph                                        |
+| `deriveId`, `idPathOf`, `resolveIdSalt`                                | Id derivation, the id path and the salt                                               |
+| `readIdFlags`, `aliasIdOf`, `ActionFlags`                              | The flags byte, alias ids and the flag bits                                           |
+| `readActionFlags`                                                      | The flags of a `defineAction` or `defineQuery` call                                   |
+| `larouxIslandComponents`, `larouxLoadStrategy`, `larouxDeferComponent` | The default recognizers of Island, ClientOnly, `load` and Defer                       |
+| `ALIASES_PROP`, `ISLAND_ID_PROP`                                       | The props the transforms add for the runtime                                          |
+| `TransformError`                                                       | A build error with its code, path and offset                                          |
 
 ## Upgrading from 4.x
 

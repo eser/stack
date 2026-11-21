@@ -26,3 +26,13 @@ minimumReleaseAge: 0
 fetchTimeout: 600000
 fetchRetries: 5
 networkConcurrency: 6
+
+# @eserstack/laroux uses @vitejs/plugin-rsc for its /transforms only
+# (decision-48). The package lists vite as a required peer, which pnpm would
+# install with a second rolldown; laroux never loads vite, and L-S1 (TASK-282)
+# passed every check without it, so the peer is marked optional here.
+packageExtensions:
+  "@vitejs/plugin-rsc":
+    peerDependenciesMeta:
+      vite:
+        optional: true

@@ -25,6 +25,8 @@ New subpaths ship beside the existing laroux exports (additive in 5.x). Rules: j
 
 L-S4 result (TASK-285): the signed token format and the `<segment>/_.island/<id>?t=` layout hold on Node and workerd, and a layout-level URL is the same on every page; sealed tokens are `v1s.<kid>.<codec>.<tags>.<iv+ciphertext>`, the cache policy rides in the authenticated payload, and the endpoint buffers the island Flight to answer 500 with a digest; DeferBoundary counts as a JS reference; Chromium reuses the `crossorigin="anonymous"` preload and WebKit 27.2 fetches twice; the 2048-character POST fallback, the one-reload 409 guard and the segment's proxy.ts ran on both targets (doc-3 9).
 
+L-S7 result (TASK-288): codec c1 is frozen as doc-3 section 9 specifies it (tags of exactly `$` and `v`, `-0`, typed arrays, holes, UTF-8 byte limit, a 10,000-node budget, CodecError only), after property tests found the prototype's gaps; an island id the build does not know answers 409 with `x-laroux-island-unknown`, not 404; the tags field is decoded after verification; signed tokens' base64url fields decode canonically only, since four spellings of a MAC verified otherwise; tokens of a retired kid answer 409 (doc-3 4.4 and 9).
+
 Plan key: L4f. Effort: large.
 <!-- SECTION:DESCRIPTION:END -->
 

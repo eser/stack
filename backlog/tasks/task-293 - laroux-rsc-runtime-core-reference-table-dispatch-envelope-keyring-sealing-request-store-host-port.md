@@ -37,6 +37,8 @@ L-S1 result (TASK-282): route binding is precise, so there is no root-bound fall
 
 L-S2 result (TASK-283): the envelope commits its tree in the action's transition and a parallel action turns refresh into `invalidate`; the body cap is resolved from the id before any read and a counted stream feeds formData() on Node and workerd; `replyArraySize` defaults to 1e6 and Node gets no decode pool; handler wrappers live in the require, because plugin-rsc ignores what the registration returns (doc-3 4.2, 7.1, 7.9 and 19).
 
+L-S7 result (TASK-288): an action id the build does not know answers 409 with `x-laroux-action-unknown` (a moved action and a changed flags byte both change the id), a known id outside its binding stays 404; a seal is `<kid>.<exp>.<iv+ciphertext>` with kid and exp in the additional data, and a kid the keyring lacks or an expired seal answers 409 (`x-laroux-seal`), a forged one 400; every response carries `x-laroux-build: <buildId>~<keyring fingerprint>`; `LAROUX_KEYS` kids are `[A-Za-z0-9_-]{1,32}` and unique, keys canonical base64, base64url fields decode canonically only, MACs are checked by WebCrypto alone; startup refuses a build whose laroux-build-keys.json names a kid the keyring lacks; no-JS skew posts get a 409 page (doc-3 4.4, 6.2 and 6.3).
+
 Plan key: L4a. Effort: large.
 <!-- SECTION:DESCRIPTION:END -->
 

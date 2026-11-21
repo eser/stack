@@ -31,6 +31,8 @@ L-S2 result (TASK-283): callServer sets the tree in startTransition while the ac
 
 L-S3 result (TASK-284): a serial action releases the chunks of dehydrated islands when it starts, not when the envelope arrives (0.64 s against 1.24 s in L-S3), a parallel action never does, and navigation releases at its start only for the islands on retained layouts (doc-3 8.4).
 
+L-S7 result (TASK-288): the skew guard keeps every `x-laroux-build` value the tab reloaded for (a last-value guard looped 695 times in 8 s between two builds behind a non-sticky balancer); a 409 skew answer or a tree of another build reloads once per value, a data-only response of another build is delivered, and a Flight navigation of another build becomes a document load; DeferBoundary uses the same guard (doc-3 4.4).
+
 Plan key: L4d. Effort: large.
 <!-- SECTION:DESCRIPTION:END -->
 

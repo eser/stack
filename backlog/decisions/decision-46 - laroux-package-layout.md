@@ -38,3 +38,10 @@ Plan key: `laroux-package-layout`
 ## Amended
 
 decision-53 (2026-10-23) removes `adapters/start` and the optional TanStack peer dependencies from laroux-server.
+
+2026-11-21 (TASK-289, doc-3 section 2, ADR 0007): `react` and `react-dom` are both peers of @eserstack/laroux on the same minor, because `/client` needs react-dom/client and `/ssr` needs react-dom/server, which throws under the react-server condition. The Flight runtime is not vendored: `react-server-dom-webpack` (~19.3.1) and `@vitejs/plugin-rsc` (~0.5.38, for `/transforms` only) are plain dependencies (decision-48, confirmed by L-S1). The subpaths of @eserstack/laroux are:
+
+- App-facing: `/config` (defineConfig and the config types), `/rsc/server` (react-server only: request APIs, control signals, cache calls, `after`, `session`, `locale`, `Defer`, `islandContext`, `bindSealed`, `getActionResult`, `callAction`, `getActionContext`, the env server reader and React's taint APIs), `/actions` (isomorphic: defineAction, defineQuery, defineMiddleware, ActionError and the helpers), `/islands` (strategy constructors and types, StrategyHandler, the island props codec), `/client` (client-safe: Island, ClientOnly, Form, Link, the router and its hooks, the island client API, useLocale, the env client reader), `/server` (react-server only: composable fetch handlers) and `/guard` (guardActionRequest and its policy types).
+- Framework-internal, imported only by generated entries: `/rsc` (reference table, dispatch, envelope, seal and keyring, request store, HostContext and port types), `/rsc/transforms` (pure transforms over plugin-rsc's), `/ssr` (Flight injection, zero-JS buffering, nonce threading, bot rendering, the partial-prerender stitcher), `/browser` (callServer, the call queue, tree commit, skew handling) and `/rsc/testing`.
+
+Importing `/rsc/server`, `/server` or `/rsc` from a client graph, or `/ssr` or `/browser` from app code, is a build error. Two items of the original decision are gone: doc-3's `/client` list has no image entry (images are a bundler plugin), and there is no `vendor/` directory, since nothing is vendored.

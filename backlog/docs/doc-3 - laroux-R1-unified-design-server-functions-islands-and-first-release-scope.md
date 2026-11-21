@@ -45,7 +45,7 @@ Separate designs, not part of R1: a `"use cache"` directive and data cache, KV- 
 
 ## 2. Packages and subpaths
 
-decision-46 fixes three packages. This section amends its subpath list (planner default; it needs a decision-46 amendment, TASK-289).
+decision-46 fixes three packages. This section amends its subpath list (planner default; decision-46 carries the amendment, TASK-289).
 
 **@eserstack/laroux** (what app code imports, decision-47). Peers: `react` and `react-dom` on the same minor. react-dom becomes a peer because /client needs react-dom/client and /ssr needs react-dom/server, which throws under the react-server condition. Dependencies: `react-server-dom-webpack` (~19.3.1) and `@vitejs/plugin-rsc` (~0.5.38) for its /transforms only (decision-48). L-S1 confirmed both work as plain dependencies in fully bundled server graphs, so nothing is vendored. Their required peers make pnpm and npm install vite and webpack by default (L-S1: 7 to 97 packages and 26 MB to 101 MB beside react, react-dom and rolldown); laroux never imports either, and an app with `auto-install-peers=false` builds and runs without them (24 packages, 34 MB). The /transforms declarations import `ESTree` from vite, so laroux keeps vite as a devDependency for its own type check; without it the AST parameters are silently `any`. Both are the newest stable releases on 2026-10-24; decision-59 keeps the ranges on the newest React minor that passes the contract suite.
 
@@ -794,7 +794,7 @@ Milestone m-7. Each task is one package (spikes and the ADR task touch no packag
 - TASK-280: laroux-server: run the proxy chain of the requested path for GET /rsc (interim, old pipeline)
 - TASK-281: laroux-server: escape comment and script openers in the inline payload of the await-all shell (interim, old pipeline)
 - TASK-282 (L-S1) to TASK-288 (L-S7): the spikes in section 22
-- TASK-289 (L0): ADRs 0006 to 0008 and the decision-46 amendment
+- TASK-289 (L0): ADRs 0007 to 0009 and the decision-46 amendment
 - TASK-290 (L2a): bundler: environment host, AppBuilder, EnvironmentManifest, define, inject and alias entries
 - TASK-291 (L2b): bundler: CSS, assets, env, fonts and images plugins
 - TASK-292 (L3): standards: runtime.http drain, timeouts, unix socket, trustProxy and upgrade identity

@@ -86,7 +86,7 @@ Both adapters build one output contract: dist/client plus dist/server/index.js. 
 
 15. **Versioning.** decision-29 fixes only 5.0.0. Track L lands after 5.0.0, and all 47 packages share one version, so the design ships additively in 5.x minors: new packages, new subpath exports, the old pipeline deprecated. The old pipeline is deleted in the next repo-wide major. An owner question covers the alternatives.
 
-16. **ADR 0003 is superseded.** docs/adr/0003-ssr-react-key-handling-strategy.md (status Accepted, line 5) describes preprocessTree in the SSR renderer this design deletes. ADR 0007 marks it Superseded.
+16. **ADR 0003 is superseded.** docs/adr/0003-ssr-react-key-handling-strategy.md (status Accepted, line 5) describes preprocessTree in the SSR renderer this design deletes. ADR 0008 marks it Superseded.
 
 17. **Where the tooling lives.** The compat-ledger generator is a scanner, so under decision-22 (Go owns validators and release tooling) and decision-32 it moves to Go codebasefx on the M0-T16 lexer. The conformance harness is an owner question.
 
@@ -111,7 +111,7 @@ Host:
 - Server-consumer environments (ssr, rsc and adapter providers) default to noExternal: true. The output is self-contained and holds one React per graph. An explicit `serverExternalPackages` allow-list is checked: the build fails if a listed package lists react in dependencies or peerDependencies.
 - One plugin instance per environment set, with this.environment in hook contexts.
 - Raw rolldown/Rollup plugins pass through with hook filters and sourcemap chaining.
-- A fixed extra-hook list recorded in ADR 0006: enforce, applyToEnvironment, config, configEnvironment, configResolved, buildApp, configureDevServer (fetch-style) and hotUpdate. A hook is added only by ADR amendment.
+- A fixed extra-hook list recorded in ADR 0007: enforce, applyToEnvironment, config, configEnvironment, configResolved, buildApp, configureDevServer (fetch-style) and hotUpdate. A hook is added only by ADR amendment.
 - An AppBuilder runs builds in adapter order, including write:false scan passes, with shared state.
 - A per-environment EnvironmentManifest built in generateBundle. It carries entries, chunks with file, imports, dynamicImports, css, assets and moduleIds, and byModuleId.
 

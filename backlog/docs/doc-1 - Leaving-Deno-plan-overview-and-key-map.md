@@ -335,7 +335,7 @@ Tasks:
 
 ### Track L laroux R1 (m-7), after M2 and in parallel with M3 to M6
 
-doc-3 is the design and doc-2 the background. Two interim fixes to the shipping pipeline land in M0 (TASK-280, TASK-281, next to TASK-271). Spikes TASK-282 to TASK-288 gate the implementation tasks, TASK-289 writes ADRs 0006 to 0008, and TASK-290 to TASK-317 build R1 one package per task, and TASK-318 runs the ajan reactor on workerd. The track ends with the old pipeline's deletion in 6.0.0, right after the R1 minor (decision-58).
+doc-3 is the design and doc-2 the background. Two interim fixes to the shipping pipeline land in M0 (TASK-280, TASK-281, next to TASK-271). Spikes TASK-282 to TASK-288 gate the implementation tasks, TASK-289 writes ADRs 0007 to 0009, and TASK-290 to TASK-317 build R1 one package per task, and TASK-318 runs the ajan reactor on workerd. The track ends with the old pipeline's deletion in 6.0.0, right after the R1 minor (decision-58).
 
 Exit criteria: see milestone m-7.
 

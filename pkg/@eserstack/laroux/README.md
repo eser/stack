@@ -309,15 +309,15 @@ transforms.analyzeModule(module); // { directive: "use server", ... }
 const server = await transforms.transformServerModule(module, {
   ids,
   register: {
-    module: "@eserstack/laroux/rsc",
-    name: "registerServerReference",
+    module: "@eserstack/laroux/rsc/flight-node",
+    name: "registerServerFunction",
   },
 });
 
 const browser = await transforms.transformServerReferenceStubs(module, {
   ids,
   createServerReference: {
-    module: "react-server-dom-webpack/client",
+    module: "@vitejs/plugin-rsc/vendor/react-server-dom/client.browser",
     name: "createServerReference",
   },
   callServer: { module: "@eserstack/laroux/browser", name: "callServer" },
@@ -350,6 +350,139 @@ an async function, a non-literal client-visible option, an inline "use server"
 in a "use client" module, a Defer child that is not one exported server
 component or has children or element props, and the import errors of
 `checkModuleImports`.
+
+### RSC Runtime
+
+> **Experimental.** laroux R1 is built on this entry, and its API may change in
+> a minor release until R1 ships. It is framework-internal: the rsc entry that
+> laroux-server generates imports it, and apps do not.
+
+`@eserstack/laroux/rsc` is what the rsc graph runs for server functions: the
+reference table, action dispatch, the response envelope, the keyring and
+sealing, the request store, the host port types and the startup checks. The
+Flight runtime is the copy of React's `react-server-dom` that
+`@vitejs/plugin-rsc` vendors, so no webpack package is installed and rolldown
+bundles the graph. `@eserstack/laroux/rsc/flight-node` and
+`@eserstack/laroux/rsc/flight-edge` export it for Node and for Workers; both
+need the `react-server` condition, and `@eserstack/laroux/rsc` itself loads
+without it. `react` and `react-dom` are peers on `~19.3.1`, the version the
+vendored Flight runtime is built for.
+
+A generated rsc entry wires it up like this sketch, in which `./manifests.ts`
+stands for what the build generates (the reference table entries, the binding
+manifest, the client manifest and the page renderer) and `./guard.ts` for the
+guard of `/guard`:
+
+```typescript
+import * as flight from "@eserstack/laroux/rsc/flight-node";
+import * as rsc from "@eserstack/laroux/rsc";
+import * as guard from "./guard.ts";
+import * as manifests from "./manifests.ts";
+
+const store = rsc.registerRequestStore("rsc");
+
+const runtime = rsc.createRscRuntime({
+  flight: flight.flightServer,
+  references: rsc.createReferenceTable(manifests.serverReferences),
+  bindings: manifests.bindings,
+  clientManifest: manifests.clientManifest,
+  guard: guard.guardActionRequest,
+});
+
+export const handle = (request: Request, host: rsc.HostContext) => {
+  const path = new URL(request.url).pathname.replace(/\/_\.rsc$/, "");
+  const state = rsc.createRequestState({
+    request,
+    host,
+    pagePath: path === "" ? "/" : path,
+  });
+
+  return store.run(state, () =>
+    runtime.dispatchAction({
+      route: { path: state.pagePath, segments: ["/"] },
+      renderTree: (url) => manifests.renderPage(url),
+    }),
+  );
+};
+```
+
+The generated entry also gives Flight `runtime.require` and
+`runtime.loadChunk` as `__webpack_require__` and `__webpack_chunk_load__`
+through the bundler's define and inject.
+
+Dispatch checks the action id before it reads the body: a malformed id gets
+400, an id the build does not know gets 409 with `x-laroux-action-unknown: 1`,
+and a known id outside the route's binding gets 404. The server manifest
+throws for any key that is not a well-formed id in the table, and the require
+answers a module that holds only the registered export, so `<id>#<export>`,
+`<id>#*` and prototype keys never reach a module. Then the guard, the
+segments' `onAction` hooks and the action's pre middleware run, the body is
+read under its cap (413 above it), and `decodeReply` or `decodeAction`
+decodes it.
+
+Every call from the client passes through a handler wrapper. For an action
+whose id has the sealed-bound flag, the wrapper opens the first argument
+before anything else runs, so a plaintext or forged bound argument fails with
+400 on a JS call, inside another call's arguments (`$h`) and in a no-JS form
+(`$ACTION_REF_`). An expired seal, or one whose kid the keyring no longer
+lists, gets 409 with `x-laroux-seal` so the page reloads once. In state mode
+without `usesPrevState`, prevState is a frozen marker (`OPAQUE_PREV_STATE`)
+instead of the value the client sent, and `$ACTION_` fields leave FormData
+arguments. Input validation, post middleware, the handler and output
+validation run after that.
+
+A JS call answers with one Flight envelope, `{ v: 1, ok, data | error, tree?,
+redirect?, invalidate? }`. A serial action that refreshed, revalidated,
+changed a cookie or redirected in process gets the new tree; a parallel
+action never does, and its changes come back as `invalidate`. Expected action
+errors keep their code and message; any other error becomes
+`INTERNAL_SERVER_ERROR` with a digest, and its message stays in the server
+log. A Response an action returns is passed through with `nosniff` and
+without its Set-Cookie headers.
+
+The keyring reads `LAROUX_KEYS="kid1:base64key,kid2:base64key"` (the first key
+seals, the others still open) or `LAROUX_SECRET`, from the env the host
+passes. Each purpose (`bound`, `flash`, `island-sign`, `island-seal`,
+`session`) gets its own HKDF-SHA256 subkey, so a value sealed for one purpose
+never opens as another. Seals are AES-256-GCM, `<kid>.<exp>.<iv+ciphertext>`,
+with the kid and expiry in the additional data; MACs are HMAC-SHA-256 checked
+by WebCrypto. A kid is 1 to 32 characters of `A-Za-z0-9_-`, a key is
+canonical base64 of at least 32 bytes, and errors name the kid, never the
+key.
+
+```typescript
+import * as rsc from "@eserstack/laroux/rsc";
+
+// Runs once per process, or on the first request on Workers.
+export const checkStartup = (
+  env: Readonly<Record<string, string | undefined>>,
+  buildKeysJson: string,
+  versions: rsc.ReactVersions,
+): rsc.Keyring | null => {
+  const keyring = rsc.keyringFromEnv(env, { mode: "production" });
+
+  rsc.assertKeyringReady({
+    keyring,
+    required: true,
+    buildKids: rsc.parseBuildKeys(buildKeysJson),
+  });
+  rsc.assertReactVersions(versions);
+
+  return keyring;
+};
+```
+
+`buildKeysJson` is the text of `dist/server/laroux-build-keys.json`. Startup
+refuses to serve when the build needs keys and none are set, when the build
+sealed output with a kid the keyring lacks, and when react, react-dom and the
+Flight runtime report different versions or a version below 19.3.1.
+`readFlightVersion` reads the Flight version at build time, since the
+self-contained dist has no node_modules to read it from.
+
+`registerRequestStore` registers the store of the `rsc` or `ssr` graph under
+`Symbol.for("laroux.requestStore:<env>")`. A second registration in the same
+graph throws a `StartupError`, which is how a doubled install of laroux shows
+up; the rsc and ssr graphs each register one.
 
 ## 🔌 API Reference
 
@@ -427,6 +560,26 @@ component or has children or element props, and the import errors of
 | `larouxIslandComponents`, `larouxLoadStrategy`, `larouxDeferComponent` | The default recognizers of Island, ClientOnly, `load` and Defer                       |
 | `ALIASES_PROP`, `ISLAND_ID_PROP`                                       | The props the transforms add for the runtime                                          |
 | `TransformError`                                                       | A build error with its code, path and offset                                          |
+
+### RSC Runtime
+
+| Export                                                                              | Description                                                                  |
+| ----------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `createRscRuntime`                                                                  | Dispatch for one build: `dispatchAction`, `dispatchFormPost`, `dispatchJson` |
+| `RscRuntime.resolveBodyCap`                                                         | The body cap of a request, from the action id before any read                |
+| `createReferenceTable`, `createServerManifest`, `createServerRequire`               | The reference table and what Flight resolves ids through                     |
+| `createRegister`, `registerServerFunction` (`/rsc/flight-node`, `/rsc/flight-edge`) | The `register` runtime of the "use server" transforms                        |
+| `flightServer` (`/rsc/flight-node`, `/rsc/flight-edge`)                             | The vendored Flight server for Node or Workers                               |
+| `sealBound`, `unsealBound`                                                          | The `seal` and `unseal` runtime of the inline server function transform      |
+| `keyringFromEnv`, `parseKeys`, `createKeyring`                                      | The keyring and its parser                                                   |
+| `sealText`, `unsealText`, `signBytes`, `verifyBytes`, `sealExpiry`                  | Sealing and MACs on the keyring                                              |
+| `registerRequestStore`, `currentRequest`, `createRequestState`, `recordEffect`      | The request store and what an action changed                                 |
+| `attachActionMeta`, `actionMetaOf`, `runMiddleware`                                 | What the action helpers attach, and the middleware runner                    |
+| `createEnvelope`, `serializeActionError`, `createControlSignal`                     | The envelope, error wire form and control signals                            |
+| `flightHeaders`, `rejectResponse`, `staleFormResponse`                              | The Flight header policy and the pre-dispatch answers                        |
+| `assertReactVersions`, `assertKeyringReady`, `parseBuildKeys`, `readFlightVersion`  | The startup checks                                                           |
+| `HostContext`, `CacheProvider`, `SessionDriver`, `RateLimiter`, `Keyring`           | The host port types                                                          |
+| `RejectError`, `SealError`, `StartupError`, `KeyringError`                          | The errors, with their statuses and codes                                    |
 
 ## Upgrading from 4.x
 

@@ -4,6 +4,7 @@
 import * as flightLoader from "./testdata/flight.ts";
 import * as nodeTest from "node:test";
 import * as assert from "@eserstack/test-kit/assert";
+import * as guard from "../guard/mod.ts";
 import * as dispatch from "./dispatch.ts";
 import type * as envelope from "./envelope.ts";
 import * as keyring from "./keyring.ts";
@@ -348,6 +349,44 @@ nodeTest.describe("dispatchAction", () => {
     assert.assertEquals(response.status, 403);
     assert.assertEquals(guarded.calls, []);
   });
+
+  // AC #3 of TASK-299, through dispatch with the /guard guard.
+  nodeTest.it(
+    "refuses a headerless post unless the action opts in",
+    async () => {
+      const lines: string[] = [];
+      const guarded = await testActions.createTestApp(flight, {
+        guard: guard.createActionGuard(
+          {},
+          { build: "b1~", dev: { log: (line) => lines.push(line) } },
+        ),
+      });
+      const post = async (id: string): Promise<Response> =>
+        await inRequest(
+          new Request("https://app.test/_.rsc", {
+            method: "POST",
+            headers: { "x-rsc-action": id },
+            body: await client.encodeReply(["x"]),
+          }),
+          async () => await guarded.runtime.dispatchAction(ROOT),
+        );
+
+      const refused = await post(guarded.ids.plain);
+
+      assert.assertEquals(refused.status, 403);
+      assert.assertEquals(await refused.text(), "FORBIDDEN");
+      assert.assertEquals(lines.length, 1);
+      assert.assert(lines[0]?.includes(`action ${guarded.ids.plain} (rsc)`));
+      assert.assert(lines[0]?.includes('headerless: "allow"'));
+      assert.assertEquals(guarded.calls, []);
+
+      const allowed = await post(guarded.ids.headerless);
+
+      assert.assertEquals(allowed.status, 200);
+      assert.assertEquals(guarded.calls, [{ name: "headerless", args: ["x"] }]);
+      assert.assertEquals(lines.length, 1);
+    },
+  );
 });
 
 // AC #2: a forged plaintext bound argument fails with 400 before the

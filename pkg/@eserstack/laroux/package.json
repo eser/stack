@@ -21,6 +21,7 @@
     "./router": "./router/mod.ts",
     "./config": "./config/mod.ts",
     "./chunk-manifest": "./chunk-manifest/mod.ts",
+    "./guard": "./guard/mod.ts",
     "./rsc": "./rsc/mod.ts",
     "./rsc/flight-edge": "./rsc/flight-edge.ts",
     "./rsc/flight-node": "./rsc/flight-node.ts",
@@ -51,6 +52,10 @@
       "./chunk-manifest": {
         "types": "./dist/chunk-manifest/mod.d.ts",
         "import": "./dist/chunk-manifest/mod.js"
+      },
+      "./guard": {
+        "types": "./dist/guard/mod.d.ts",
+        "import": "./dist/guard/mod.js"
       },
       "./rsc": {
         "types": "./dist/rsc/mod.d.ts",

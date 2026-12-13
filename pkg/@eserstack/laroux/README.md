@@ -49,6 +49,8 @@ laroux.isExternalUrl("https://other.com"); // true
   client share
 - **RSC transforms** (`@eserstack/laroux/rsc/transforms`, experimental): the
   "use client", "use server", island and Defer transforms of laroux R1
+- **Request guard** (`@eserstack/laroux/guard`, experimental): the Fetch
+  Metadata and Origin rules of laroux R1's endpoints
 
 ## 📦 Laroux Ecosystem
 
@@ -369,14 +371,14 @@ without it. `react` and `react-dom` are peers on `~19.3.1`, the version the
 vendored Flight runtime is built for.
 
 A generated rsc entry wires it up like this sketch, in which `./manifests.ts`
-stands for what the build generates (the reference table entries, the binding
-manifest, the client manifest and the page renderer) and `./guard.ts` for the
-guard of `/guard`:
+stands for what the build and startup provide (the reference table entries,
+the binding manifest, the client manifest, the page renderer and the
+`x-laroux-build` value):
 
 ```typescript
 import * as flight from "@eserstack/laroux/rsc/flight-node";
+import * as guard from "@eserstack/laroux/guard";
 import * as rsc from "@eserstack/laroux/rsc";
-import * as guard from "./guard.ts";
 import * as manifests from "./manifests.ts";
 
 const store = rsc.registerRequestStore("rsc");
@@ -386,7 +388,10 @@ const runtime = rsc.createRscRuntime({
   references: rsc.createReferenceTable(manifests.serverReferences),
   bindings: manifests.bindings,
   clientManifest: manifests.clientManifest,
-  guard: guard.guardActionRequest,
+  guard: guard.createActionGuard(
+    { canonicalOrigin: "https://example.com" },
+    { build: manifests.buildHeader },
+  ),
 });
 
 export const handle = (request: Request, host: rsc.HostContext) => {
@@ -484,6 +489,125 @@ self-contained dist has no node_modules to read it from.
 graph throws a `StartupError`, which is how a doubled install of laroux shows
 up; the rsc and ssr graphs each register one.
 
+### Request Guard
+
+> **Experimental.** laroux R1 is built on this entry, and its API may change in
+> a minor release until R1 ships.
+
+`@eserstack/laroux/guard` decides whether an endpoint may serve a request. It
+reads the method, the Fetch Metadata headers (`Sec-Fetch-Site`,
+`Sec-Fetch-Mode`, `Sec-Fetch-Dest`), `Origin` and the content type, never the
+body. It holds no state and imports nothing, so dispatch and laroux-server's
+runtime call the same rules. Dispatch runs it after the action id checks and
+before the `onAction` hooks.
+
+```typescript
+import * as guard from "@eserstack/laroux/guard";
+
+export const check = (request: Request, actionId: string) => {
+  const decision = guard.guardActionRequest(
+    request,
+    { canonicalOrigin: "https://example.com" },
+    "rsc",
+    { headerless: "reject", actionId },
+  );
+
+  // { ok: true }, or { ok: false, status, code, reason }: a 400, 403, 404 or
+  // 415 with its client code and the rule that refused the request.
+  return decision;
+};
+```
+
+`createActionGuard(policy, { build, dev })` turns it into the `guard` option
+of `createRscRuntime`. It parses the policy once, so an origin with a path or
+without a scheme throws at startup. A refused request gets its status, the
+client code as a text body, `cache-control: no-store` and `x-laroux-build`;
+any other request goes on to the action.
+
+| Kind                                       | Request                                                 | Passes when                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| ------------------------------------------ | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `rsc`, `json`, `query` POST, `island` POST | A JS action call, a JSON action, a long query or island | `Sec-Fetch-Mode` is not `navigate`, `Origin` is not `null`, and `Sec-Fetch-Site` is `same-origin` or `none` (`same-site` with `allowSameSite`). Without `Sec-Fetch-Site`, `Origin` equals the expected origin or an `allowedOrigins` entry. With neither header, only for an action with `headerless: "allow"`. `rsc` also needs `x-rsc-action` (else 400) and a text/plain or multipart body, `json` needs application/json, and urlencoded gets 415 |
+| `form-page` (provisional)                  | A no-JS POST to a page                                  | The body is multipart, and `Sec-Fetch-Site` is `same-origin` with `Sec-Fetch-Mode: navigate` and `Sec-Fetch-Dest` `document`, `iframe` or `frame`. Without Fetch Metadata, `Origin` equals the expected origin. Anything else gets 403                                                                                                                                                                                                                |
+| `query` GET, `island` GET                  | A query or server island fetch                          | Always, except a navigation or a `document` request, which gets 404                                                                                                                                                                                                                                                                                                                                                                                   |
+
+The expected origin is `canonicalOrigin`, or the request's own origin when you
+set none. Origins compare as the full scheme, host and port:
+`http://example.com` and `https://example.com:8443` do not match
+`https://example.com`. `X-Forwarded-Host` and `X-Forwarded-Proto` count only
+with `trustProxy`, so set it only when a proxy you run writes them.
+`allowedOrigins` names reverse-proxy origins that serve the app. It is not
+CORS: laroux answers no preflight, and `x-rsc-action` forces one for every
+cross-origin fetch.
+
+The `form-page` row is provisional. Its values come from Chromium 159 and
+WebKit 27.2 (WebKit sends no `Sec-Fetch-User`, which the guard does not read).
+Firefox is not recorded yet, and the row may change when it is. A form inside
+a frame passes because laroux's default `frame-ancestors 'self'` already
+limits frames to same-origin pages.
+
+#### Requests without Origin or Fetch Metadata
+
+Browsers send `Origin` or `Sec-Fetch-Site` with every POST. curl, scripts,
+server-to-server calls, old clients and some proxies that strip headers send
+neither. The guard refuses those requests on the endpoints that can change
+something:
+
+- JS action calls (`POST <path>/_.rsc`), JSON actions
+  (`POST /_laroux/a/<id>`), query POSTs and server island POSTs get 403 with
+  the body `FORBIDDEN`, which the client reports as the `FORBIDDEN` code,
+  unless the action sets `headerless: "allow"`.
+- No-JS form posts to a page always get 403 `FORBIDDEN`, because the action
+  id is in the body, which the guard does not read.
+- Query GETs and server island GETs accept them: those endpoints have no side
+  effects (cookie and session writes throw there), and CDNs revalidate them
+  without these headers.
+
+The reason is cross-site request forgery. A page on another site can make
+your visitor's browser post to your app with the visitor's cookies, and
+`Origin` and `Sec-Fetch-Site` are how the server tells those posts from your
+own pages' posts. A request that carries neither cannot be told apart, so the
+default refuses it.
+
+In dev, pass `dev: { log }` to `createActionGuard`, and each such refusal logs
+one line that names the action, the missing headers and the opt-in:
+
+```text
+laroux: 403 FORBIDDEN for action your_action_id (rsc): the request has neither an Origin nor a Sec-Fetch-Site header. Send an Origin header that matches the app's origin, or set headerless: "allow" on the action to accept such requests.
+```
+
+A script or another server that calls your app sends your app's origin in
+`Origin`. With curl:
+
+```bash
+curl -X POST "https://example.com/_laroux/a/your_action_id" \
+  -H "Origin: https://example.com" \
+  -H "Content-Type: application/json" \
+  --data '{"name":"Ada"}'
+```
+
+From a server, Node's and Deno's `fetch` let you set the header; a browser
+sets it itself:
+
+```typescript
+const response = await fetch("https://example.com/_laroux/a/your_action_id", {
+  method: "POST",
+  headers: {
+    origin: "https://example.com",
+    "content-type": "application/json",
+  },
+  body: JSON.stringify({ name: "Ada" }),
+});
+```
+
+`headerless: "allow"` in an action's `ActionMeta` turns the refusal off for
+that action. A current browser on another site is still refused, because it
+sends `Origin` or `Sec-Fetch-Site`. What the opt-in gives up is the requests
+the guard cannot place: an old browser, an extension or a proxy that strips
+both headers can then carry a forged post with your visitor's cookies to the
+action. Use it only for an action that checks something a forged request
+cannot carry, such as an API token in a header or a signed body, and never
+for one that trusts cookies alone.
+
 ## 🔌 API Reference
 
 ### Navigation
@@ -580,6 +704,16 @@ up; the rsc and ssr graphs each register one.
 | `assertReactVersions`, `assertKeyringReady`, `parseBuildKeys`, `readFlightVersion`  | The startup checks                                                           |
 | `HostContext`, `CacheProvider`, `SessionDriver`, `RateLimiter`, `Keyring`           | The host port types                                                          |
 | `RejectError`, `SealError`, `StartupError`, `KeyringError`                          | The errors, with their statuses and codes                                    |
+
+### Request Guard
+
+| Export                                                                     | Description                                                                        |
+| -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `guardActionRequest`                                                       | The decision for one request and endpoint kind: pass, or a status, code and reason |
+| `createActionGuard`                                                        | The `guard` option of `createRscRuntime`, with refusals as Responses and dev logs  |
+| `headerlessLogLine`                                                        | The dev line of a refused request without Origin or Fetch Metadata                 |
+| `GuardPolicy`, `GuardKind`, `GuardOptions`, `GuardDecision`, `GuardReason` | The policy, the kinds, what dispatch passes and the answer                         |
+| `ActionGuardOptions`                                                       | The build header and the dev logger of `createActionGuard`                         |
 
 ## Upgrading from 4.x
 

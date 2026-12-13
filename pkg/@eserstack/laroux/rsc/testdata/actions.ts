@@ -41,7 +41,8 @@ export type ActionIds = Readonly<Record<
   | "expected"
   | "unexpected"
   | "admin"
-  | "formEcho",
+  | "formEcho"
+  | "headerless",
   string
 >>;
 
@@ -77,6 +78,7 @@ export const createTestApp = async (
     unexpected: await idOf("unexpected"),
     admin: await idOf("admin"),
     formEcho: await idOf("formEcho"),
+    headerless: await idOf("headerless"),
   };
 
   const record = (name: string, args: unknown[]): void => {
@@ -202,6 +204,14 @@ export const createTestApp = async (
 
       return "echoed";
     },
+    headerless: actionMeta.attachActionMeta(
+      (...args: unknown[]) => {
+        record("headerless", args);
+
+        return "headerless";
+      },
+      { headerless: "allow" },
+    ),
   };
 
   const modules = Object.fromEntries(

@@ -12,8 +12,8 @@ codebase's module layout and commands are in its `AGENTS.md`.
 
 ## Always
 
-- Business packages (`business/<domain>/`) import only the standard library; all
-  wiring happens in one composition root (`adapters/appcontext/`).
+- Business packages (`business/<area>/`) import only the standard library and
+  other business packages. Wire services in `adapters/appcontext/`.
 - Files are snake_case.
 - Check every error and wrap with a context prefix:
   `fmt.Errorf("load session %q: %w", id, err)`. Lowercase messages, `%q` for

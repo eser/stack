@@ -96,9 +96,9 @@ types turn that expectation into a compile error.
 Scope: Interfaces and the functions that accept them, in TypeScript and Go
 
 Rule: Define small, purpose-specific interfaces in the package that uses them
-(in a hexagonal package, the `domain/` that declares the port). Public functions
-accept an interface, not a concrete type, so callers can pass any implementation
-and tests can pass a fake. Pass dependencies in (parameters, a deps object, a
+(see architecture-guidelines: Hexagonal Architecture (Double-Layered)).
+Public functions accept small interfaces so callers can supply their own
+implementations and tests can pass a fake. Pass dependencies in (parameters, a deps object, a
 constructor) instead of inheriting behavior from a base class. Do not add a
 wrapper that only forwards to another method; call the method directly.
 

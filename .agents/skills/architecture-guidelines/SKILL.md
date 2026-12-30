@@ -10,8 +10,11 @@ documented as decisions.
 
 ## Always
 
-- Domain logic and its port types live together in `domain/`; adapters live in
-  `adapters/`. No `ports/` directory.
+- Keep business logic and the ports it consumes in `business/<area>/`. Put
+  implementations in `adapters/<adapter>/`. Pure modules can stay flat.
+- Export every reusable module, contract, adapter and test helper. First-party
+  extensions use the same public entry points available to external callers.
+  Verify this from a separate consumer.
 - Callers import adapters explicitly and pass them in. No string-selected
   adapters, no convenience factories, no dynamic imports inside a package.
 - Library code reaches the runtime through an adapter

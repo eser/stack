@@ -23,6 +23,22 @@ tools, and product incubator, all built on a single philosophy.
 > and community channels
 > ([@eserstack/directives](./pkg/@eserstack/directives/README.md)).
 
+## Skills for people and agents
+
+You can read the [same skills our coding agents use](./.agents/skills/) as
+plain Markdown. Open a skill's `SKILL.md` for the short version. Follow its
+references for examples and the reasons behind each rule. You can read them
+without installing anything or running an agent.
+
+- Planning a change? Start with [workflow practices](./.agents/skills/workflow-practices/SKILL.md).
+- Writing a guide? See [documentation conventions](./.agents/skills/documentation-conventions/SKILL.md).
+- Building an adapter? Read [how we separate business logic from adapters](./.agents/skills/architecture-guidelines/references/hexagonal-architecture.md).
+
+For community expectations, read the [Code of Conduct](./pkg/@eserstack/directives/01-social.md)
+and [how to contribute](./pkg/@eserstack/directives/03-contributing.md).
+The [skills proposal](./docs/adr/0013-skills-for-people-and-agents.md)
+describes how we plan to bring these guides together in `eser/skills`.
+
 ## Why eserstack?
 
 Built for developers who:

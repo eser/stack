@@ -1,6 +1,6 @@
 # Hexagonal Architecture and Public Surface
 
-How packages separate domain logic from adapters, how callers compose them, and
+How packages separate business logic from adapters, how callers compose them, and
 how public APIs and request metadata are shaped.
 
 ## Contents
@@ -14,34 +14,39 @@ how public APIs and request metadata are shaped.
 
 ## Hexagonal Architecture (Double-Layered)
 
-Scope: Packages with external dependencies (TypeScript; the Go form is in
-go-practices)
+Scope: TypeScript and Go modules that interact with external systems.
+See go-practices: Hexagonal Layers in Go for Go wiring.
 
-Rule: The domain layer holds business logic and its port types together; there
-is no separate `ports/` directory. Adapters implement the domain types and live
-in `adapters/`. The caller composes by importing the adapters it wants and
-passing them in as parameters. No string-based adapter selection, no convenience
-factories that pick adapters for the caller, no dynamic imports inside the
-package.
+Rule: Put each capability in `business/<area>/`. The code consuming a port owns
+its small interface alongside the business rules. Keep business code free of
+SDKs, I/O implementations and adapter imports. Pure libraries can stay flat.
+Skip separate port directories.
 
-```
+Put concrete implementations in `adapters/<adapter>/`. The caller imports each
+adapter explicitly and passes it to the service. Avoid string selectors,
+factories that choose adapters and dynamic imports inside a package.
+
+A bundler can expose compilation separately from its framework and CSS plugins.
+
+```text
 package/
-├── domain/                    # Business logic + port types
-│   ├── mod.ts
-│   ├── bundler.ts             # Bundler type + BundleData
-│   ├── framework-plugin.ts    # FrameworkPlugin type + noopPlugin
-│   └── build-cache.ts         # BuildCache type + implementation
+├── business/
+│   └── compilation/
+│       ├── mod.ts
+│       ├── bundler.ts
+│       ├── framework-plugin.ts
+│       └── build-cache.ts
 ├── adapters/
-│   ├── react/                 # implements FrameworkPlugin
-│   ├── tailwindcss/           # implements CssPlugin
-│   └── prebuilt-bundler/      # implements Bundler
+│   ├── react/
+│   ├── tailwindcss/
+│   └── prebuilt-bundler/
 └── mod.ts
 ```
 
 Correct:
 
 ```typescript
-import * as bundler from "@scope/bundler";
+import * as bundler from "@scope/bundler/business/compilation";
 import * as react from "@scope/bundler/adapters/react";
 import * as tailwind from "@scope/bundler/adapters/tailwindcss";
 import * as prebuilt from "@scope/bundler/adapters/prebuilt-bundler";
@@ -60,14 +65,14 @@ await bundle({ framework: "react", css: "tailwindcss" }); // dynamic imports ins
 
 const plugins = await createReactTailwindPlugins(); // hides which adapters load
 
-import type { Plugin } from "./ports/plugin.ts"; // ports split from the domain
+import type { Plugin } from "./ports/plugin.ts"; // ports separated from their consumer
 ```
 
-A domain type ships with a noop implementation for callers that do not need the
+An optional port ships with a noop implementation for callers that do not need the
 capability:
 
 ```typescript
-// domain/framework-plugin.ts
+// business/compilation/framework-plugin.ts
 export type FrameworkPlugin = {
   name: string;
   analyzeClientComponents?: (srcDir: string) => Promise<ClientComponent[]>;
@@ -124,6 +129,16 @@ environment variables
 
 Rule:
 
+- Export each reusable module at a documented entry point, including business
+  services, port types, adapters, composition helpers, fakes and test utilities.
+  Keep lower-level modules importable alongside curated entry points. Avoid
+  `internal/`, private helper packages and privileged hooks.
+- Use those public entry points between modules. Public access preserves
+  dependency direction. Business imports work without optional adapter SDKs.
+- Prove parity in a consumer outside the workspace using the packed library.
+  Implement a replacement adapter against the exported port and run the same
+  service as a built-in caller. Use only published paths and types. This
+  catches missing declarations and aliases that only resolve in the repo.
 - The common case works with no configuration. Every option has a default that
   is safe and correct for production.
 - A fixed policy value a caller may need to change (a timeout, a size limit, a

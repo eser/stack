@@ -8,6 +8,13 @@ the Go 1.27 toolchain. `go fix ./...` (rewritten in Go 1.26) applies many of
 these rewrites automatically; review its diff like any other change, in a
 commit of its own.
 
+## Contents
+
+- Replace These Idioms
+- JSON: Stay on `encoding/json` for Now
+- Tooling
+- Raising the `go` Directive
+
 ---
 
 ## Replace These Idioms

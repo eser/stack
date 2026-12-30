@@ -1,0 +1,22 @@
+{
+  "skill_name": "architecture-guidelines",
+  "evals": [
+    {
+      "id": 1,
+      "name": "provider-layout",
+      "prompt": "Sketch the TypeScript layout for a completion service with two provider SDKs. Where do providers and their contracts live?",
+      "assertions": [
+        "The service and its provider port share business/completion/."
+      ]
+    },
+    {
+      "id": 2,
+      "name": "external-compiler-plugin",
+      "prompt": "Our compiler uses a plugin and fake from a private workspace helper. How should we distribute and test the extension API?",
+      "assertions": [
+        "The plugin, port and fake all have public entry points.",
+        "An outside consumer installs the packed library and substitutes its own plugin."
+      ]
+    }
+  ]
+}

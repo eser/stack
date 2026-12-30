@@ -48,6 +48,9 @@ Rule:
 
 - A business package imports only the standard library and other business
   packages. It defines its ports as interfaces next to the code that uses them.
+- Follow architecture-guidelines: Public API and CLI Surface for exported
+  contracts and consumer tests. External Go callers supply implementations
+  through the same exported constructor.
 - Adapters implement those ports with concrete dependencies (pgx, HTTP, Redis,
   LLM providers).
 - All wiring happens in the composition root, `adapters/appcontext/`: it loads

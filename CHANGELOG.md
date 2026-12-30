@@ -8,6 +8,57 @@ and this project adheres to
 
 ## Unreleased
 
+## 6.0.0 - 2026-12-30
+
+### Added
+
+- **laroux**: add the request guard tables per endpoint kind (19c748d)
+- **laroux**: add the RSC runtime core with dispatch, envelope, keyring sealing and request store (5195866)
+- **laroux**: add the RSC transforms for directives, ids, inline sealing, island aliases and Defer (4bcbb5d)
+- **bundler**: add the environment host with app builds, manifests and alias entries (412c485)
+- **httpfx**: report the address the HTTP/3 service bound (6ffe955)
+- **standards**: let serve set how long a closing WebSocket waits (668956e)
+
+### Fixed
+
+- **eser**: embed the native asset verification key in package.json (930775a)
+- **go**: update both modules to Go 1.27.5 and x/net v0.65.0 (349b834)
+- type the mux frames the Go server sends in noskills-client (e5e3f03)
+
+### Changed
+
+- **eser**: show how to migrate imports and commands to eser 6 (b857727)
+- **architecture**: accept the single eser package and shared skills catalog (7c0b3eb)
+- **backlog**: close the laroux RSC runtime core task and source Flight from plugin-rsc (50b0a9a)
+- **backlog**: close the laroux RSC transforms task (4cb590b)
+- **bundler**: mark the environment host as experimental until laroux R1 (a8712d8)
+- **backlog**: close the bundler environment host task (91228cc)
+- **backlog**: renumber the laroux ADRs and amend the package layout decision (bf52c89)
+- **adr**: propose the laroux R1 platform, RSC runtime and islands records (66a845f)
+- **backlog**: record the laroux S7 spike results and their design changes (a179ca7)
+- **backlog**: record the laroux S6 spike results and their design changes (e1df5ac)
+- **backlog**: record the laroux S5 spike results and their design changes (31b9617)
+- **backlog**: record the laroux S4 spike results and their design changes (d199bf3)
+- **backlog**: record the laroux S3 spike results and their design changes (413875a)
+- **backlog**: record the laroux S2 spike results and their design changes (630f368)
+- **backlog**: record the laroux S1 spike results and their design changes (1d7e6cb)
+- **backlog**: close the noskills-client mux types task (236d2b3)
+- **backlog**: close the native function review findings task (baaf9a3)
+- **backlog**: close the HTTP/3 port and TypeScript noskills tasks and plan the client mux types (68a1c2c)
+- **backlog**: close the synchronization point task and plan the HTTP/3 test port fix (e12d2ca)
+- order the tests that waited or timed by a synchronization point (cdf0977)
+- **backlog**: record the deno-free gate run of the cutover task (11513d9)
+- **backlog**: close the eser and noskills channel tasks (5785962)
+- **noskills**: keep the Homebrew dry run from autoremoving formulae (b749113)
+- **workflowfx**: evaluate step expressions without expr-lang (e11cb5a)
+- **nix**: update binary hashes for v5.1.0 (eb784e7)
+
+### Removed
+
+- **eser**: publish one package with public modules and a shared skills catalog (aa09318)
+- **functionsfx**: close the open review findings of the native function work (a9847b2)
+- **noskills**: run watch, web and manager in Go and drop the TypeScript packages (4f0ebe9)
+
 ### Migration
 
 - Install `eser` and switch library imports to its public paths. For example,

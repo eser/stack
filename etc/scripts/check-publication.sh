@@ -26,7 +26,7 @@ if (pkg.name !== "eser" || pkg.version !== version)
   throw Error("Wrong package");
 const manifest = assets.verify(
   JSON.parse(read("dist/eser-bin/assets.json")),
-  read("dist/eser-bin/assets.pem"),
+  pkg.eserAssetPublicKey,
   version,
 );
 const integrity = "sha512-" + Buffer.from(sha, "hex").toString("base64");

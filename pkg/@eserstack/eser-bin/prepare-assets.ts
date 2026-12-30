@@ -75,5 +75,6 @@ const signed = {
 };
 assets.verify(signed, key, version);
 const dest = path.join(temp, "eser-candidate/dist/eser-bin");
-fs.writeFileSync(path.join(dest, "assets.pem"), key);
 fs.writeFileSync(path.join(dest, "assets.json"), JSON.stringify(signed));
+// The candidate embeds this public key in package.json, separate from the signed payload.
+process.stdout.write(key);

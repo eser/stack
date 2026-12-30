@@ -83,10 +83,14 @@ export const verify = (
 export const packaged = (): Manifest => {
   const read = (file: string): string =>
     fs.readFileSync(new URL(file, import.meta.url), "utf8");
+  const pkg = JSON.parse(read("../../package.json")) as {
+    readonly eserAssetPublicKey: string;
+    readonly version: string;
+  };
   return verify(
     JSON.parse(read("./assets.json")) as Signed,
-    read("./assets.pem"),
-    JSON.parse(read("../../package.json")).version as string,
+    pkg.eserAssetPublicKey,
+    pkg.version,
   );
 };
 

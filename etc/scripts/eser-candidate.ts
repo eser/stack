@@ -232,7 +232,7 @@ const main = async (): Promise<void> => {
       ),
     );
   }
-  await run(
+  const eserAssetPublicKey = await run(
     "node",
     [
       "pkg/@eserstack/eser-bin/prepare-assets.ts",
@@ -288,6 +288,7 @@ const main = async (): Promise<void> => {
     repository: { type: "git", url: "git+https://github.com/eser/stack.git" },
     bin: { eser: "./dist/eser-bin/candidate.js" },
     exports: entries,
+    eserAssetPublicKey,
     peerDependencies: peers,
     peerDependenciesMeta: Object.fromEntries(
       Object.keys(peers).map((name) => [name, { optional: true }]),

@@ -122,6 +122,8 @@ assert.assertEquals(
   7,
 );
 assert.assert(!fs.existsSync("cache"));
+assert.assert(!fs.existsSync("node_modules/eser/dist/eser-bin/assets.pem"));
+assert.assert(manifest.eserAssetPublicKey.startsWith("-----BEGIN PUBLIC KEY-----"));
 const m = assets.packaged();
 for (const component of ["ajan", "wasm", "eser", "noskills"]) {
   await assets.acquire(m, component, {

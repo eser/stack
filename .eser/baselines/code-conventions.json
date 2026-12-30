@@ -1,7 +1,5 @@
 {
-  "namespace-import": {
-    "pkg/@eserstack/shell/vterm/terminal.ts": 1
-  },
+  "namespace-import": {},
   "or-default": {},
   "export-star": {}
 }

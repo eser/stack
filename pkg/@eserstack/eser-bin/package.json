@@ -32,7 +32,13 @@
     "noskills": "workspace:*"
   },
   "devDependencies": {
+    "@eserstack/events": "workspace:*",
+    "@eserstack/functions": "workspace:*",
+    "@eserstack/logging": "workspace:*",
+    "@eserstack/primitives": "workspace:*",
+    "@eserstack/shell": "workspace:*",
     "@eserstack/standards": "workspace:*",
+    "@eserstack/streams": "workspace:*",
     "@eserstack/test-kit": "workspace:*"
   },
   "optionalDependencies": {

@@ -1,9 +1,10 @@
 ---
 id: TASK-429
 title: Plan and apply project-local skill installs
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-30T19:13:01Z'
+updated_date: '2026-12-30T19:46:48Z'
 labels:
   - skills
   - eser
@@ -23,6 +24,12 @@ Expose installation planning and application through eser/skills with explicit f
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A fresh .agents/skills tree passes a compatible reader. Identical installs are no-ops and edited files remain untouched.
-- [ ] #2 Tests cover traversal, symlink escapes, collisions, cancellation and rollback. Record installed digests and never execute bundled scripts.
+- [x] #1 A fresh .agents/skills tree passes a compatible reader. Identical installs are no-ops and edited files remain untouched.
+- [x] #2 Tests cover traversal, symlink escapes, collisions, cancellation and rollback. Record installed digests and never execute bundled scripts.
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Tested digests, identical reinstalls, edits, path traversal, symlinks and rollback. All bundled agent entries install in a clean tree.
+<!-- SECTION:FINAL_SUMMARY:END -->

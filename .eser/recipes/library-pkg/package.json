@@ -6,9 +6,6 @@
     ".": "./mod.ts"
   },
   "dependencies": {
-    "@eserstack/primitives": "workspace:*"
-  },
-  "devDependencies": {
-    "@eserstack/test-kit": "workspace:*"
+    "eser": "latest"
   }
 }

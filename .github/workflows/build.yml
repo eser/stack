@@ -24,7 +24,7 @@ on:
   # Resuming a release: pick the tag and the chain runs against that tag's tree
   # with no git involvement. `post-publish` skips validate, the smoke tests and
   # the registry publish (all idempotent anyway) and goes straight to release
-  # notes, binaries, assets, ajan platform packages, Homebrew and Nix — the
+  # notes, binaries, asset verification, Homebrew and Nix — the
   # stages that used to require delete-and-repush of the tag to retry.
   workflow_dispatch:
     inputs:
@@ -321,7 +321,7 @@ jobs:
             exit 1
           fi
 
-          # release-notes runs AFTER npm is written, so a missing CHANGELOG
+          # Validate notes before creating a release. A missing CHANGELOG
           # section used to surface only once the registry was irreversibly
           # published — that is how the v4.3.0 release died.
           #
@@ -562,129 +562,10 @@ jobs:
             Write-Host "$bin -> $($cmd.Source)"
           }
 
-  # ── Release: publish ────────────────────────────────────────────
-  publish:
-    name: Publish
-    # The preflight, which release-gate needs, installs every npm package from
-    # its tarball outside the repo before anything reaches a registry: the
-    # libraries, laroux, and the eser and noskills launchers with this host's
-    # platform packages. publish-ajan comes first: the launchers pin their
-    # platform packages to the exact version, so those packages must exist on
-    # npm before eser@VERSION and noskills@VERSION do. A platform publish
-    # failure therefore blocks the launchers instead of shipping a command
-    # whose binary is missing. A post-publish resume skips this job.
-    needs: [release-gate, publish-ajan]
-    if: needs.release-gate.outputs.resume != 'true'
-    # GitHub-hosted: npm OIDC trusted publishing is tied to GitHub-issued
-    # id-tokens from GitHub-hosted runners. JSR stays frozen at 4.5.x
-    # (decision-5), so this job publishes to npm only: the @eserstack
-    # libraries, then the laroux, noskills and eser packages.
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 25
-
-    permissions:
-      contents: read
-      id-token: write
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-        with:
-          fetch-depth: 1
-          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
-
-      - name: Setup pnpm
-        # No version: pnpm/action-setup reads packageManager from package.json.
-        uses: pnpm/action-setup@v6
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          registry-url: "https://registry.npmjs.org"
-          cache: "pnpm"
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      # The libraries and the laroux, noskills and eser packages build into the
-      # dist/ of their packages in this fresh checkout.
-      - name: Build the libraries
-        run: pnpm -r build
-
-      # Every non-private package with exports, in one `pnpm -r publish
-      # --provenance --access public --no-git-checks`; a version npm already
-      # has is skipped (the same `npm view` check as publish-ajan), so a
-      # re-run publishes nothing twice. The preflight runs it with --dry-run.
-      # A name npm does not have yet fails here until the owner bootstraps it
-      # (docs/agents/release-and-ci.md: Bootstrapping New npm Names).
-      - name: Publish the libraries to npm
-        run: node ./etc/scripts/publish-libraries.ts
-
-      # The npm package laroux is the bin of pkg/@eserstack/laroux-bin, which
-      # depends on @eserstack/laroux-server at this version (TASK-237), so it
-      # follows the libraries. pnpm publishes it from the workspace with its
-      # publishConfig.bin and the workspace:* range rewritten to the version.
-      - name: Publish laroux to npm
-        run: |
-          NAME=$(node -p "require('./package.json').name")
-          VERSION=$(node -p "require('./package.json').version")
-          if npm view "$NAME@$VERSION" version >/dev/null 2>&1; then
-            echo "$NAME@$VERSION is already on npm — skipping so a later stage can be re-run"
-          else
-            pnpm publish --provenance --access public --no-git-checks
-          fi
-        working-directory: pkg/@eserstack/laroux-bin
-
-      # The npm package noskills is the launcher of pkg/@eserstack/noskills-bin:
-      # it runs the Go binary of the noskills-<platform> packages publish-ajan
-      # published. pnpm publishes it from the workspace as it does laroux.
-      - name: Publish noskills to npm
-        run: |
-          NAME=$(node -p "require('./package.json').name")
-          VERSION=$(node -p "require('./package.json').version")
-          if npm view "$NAME@$VERSION" version >/dev/null 2>&1; then
-            echo "$NAME@$VERSION is already on npm — skipping so a later stage can be re-run"
-          else
-            pnpm publish --provenance --access public --no-git-checks
-          fi
-        working-directory: pkg/@eserstack/noskills-bin
-
-      # The npm package eser is the launcher of pkg/@eserstack/eser-bin
-      # (TASK-254): it runs the Go binary of the eser-<platform> packages
-      # publish-ajan published, and depends on noskills at this version, so
-      # the `npx eser@latest noskills` hooks find it; it follows noskills.
-      - name: Publish eser to npm
-        run: |
-          NAME=$(node -p "require('./package.json').name")
-          VERSION=$(node -p "require('./package.json').version")
-          if npm view "$NAME@$VERSION" version >/dev/null 2>&1; then
-            echo "$NAME@$VERSION is already on npm — skipping so a later stage can be re-run"
-          else
-            pnpm publish --provenance --access public --no-git-checks
-          fi
-        working-directory: pkg/@eserstack/eser-bin
-
-      - name: Summary
-        run: |
-          VERSION=$(cat VERSION)
-          echo "### Published v$VERSION" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "- **npm (eser):** https://www.npmjs.com/package/eser/v/$VERSION" >> $GITHUB_STEP_SUMMARY
-          echo "- **npm (noskills):** https://www.npmjs.com/package/noskills/v/$VERSION" >> $GITHUB_STEP_SUMMARY
-          echo "- **npm (laroux):** https://www.npmjs.com/package/laroux/v/$VERSION" >> $GITHUB_STEP_SUMMARY
-          echo "- **npm (libraries):** https://www.npmjs.com/org/eserstack" >> $GITHUB_STEP_SUMMARY
-
-  # ── Release: sync release notes ────────────────────────────────
   release-notes:
     name: Sync Release Notes
-    needs: [release-gate, publish]
-    # On a post-publish resume `publish` is skipped by design; a FAILED publish
-    # still blocks, so a half-published version never gets release notes.
-    if: >-
-      !cancelled() && needs.release-gate.result == 'success' &&
-      (needs.publish.result == 'success' ||
-       (needs.publish.result == 'skipped' && needs.release-gate.outputs.resume == 'true'))
+    needs: release-gate
+    if: "!cancelled() && needs.release-gate.result == 'success'"
     # GitHub-hosted: this job drives `gh` against the release, and the image
     # guarantees the CLI version; the same class upload-assets uses.
     runs-on: ubuntu-24.04-arm
@@ -879,9 +760,15 @@ jobs:
 
       - name: Build Go shared libraries (linux + windows)
         run: |
-          make ajan-lib TARGET=aarch64-linux
-          make ajan-lib TARGET=x86_64-linux
-          make ajan-lib TARGET=x86_64-windows
+          make ajan-lib TARGET=aarch64-linux &
+          arm=$!
+          make ajan-lib TARGET=x86_64-linux &
+          intel=$!
+          make ajan-lib TARGET=x86_64-windows &
+          windows=$!
+          wait "$arm"
+          wait "$intel"
+          wait "$windows"
 
       - name: Build Go WASM modules
         run: make ajan-wasm
@@ -897,10 +784,7 @@ jobs:
       - name: Compile for all platforms
         run: SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)" go run ./cmd/eser codebase dist compile
 
-      # Copies the noskills binary of each target into its workspace member
-      # (pkg/@eserstack/noskills-<platform>/), which the noskills npm launcher
-      # pins as an optional dependency; the manifests are committed.
-      - name: Stage noskills binaries into their npm packages
+      - name: Stage both CLI payloads for the signed asset manifest
         run: go run ./cmd/eser codebase dist npm-binaries
 
       - name: Upload binary bundle
@@ -913,10 +797,10 @@ jobs:
       # artifact extracts as ajan-<platform>/, eser-<platform>/ and
       # noskills-<platform>/ directories — each a complete, publishable package
       # (committed manifest + staged binary). eser-*-* leaves out eser-bin.
-      - name: Upload ajan, eser and noskills platform packages
+      - name: Upload raw native inputs
         uses: actions/upload-artifact@v7
         with:
-          name: ajan-npm-packages
+          name: native-payloads
           path: |
             pkg/@eserstack/ajan-*/package.json
             pkg/@eserstack/ajan-*/README.md
@@ -932,128 +816,131 @@ jobs:
             pkg/@eserstack/noskills-*-*/noskills.exe
           if-no-files-found: error
 
-  # ── Release: publish ajan npm packages ─────────────────────
-  publish-ajan:
-    name: Publish ajan packages
-    # The preflight's npm install checks, which release-gate needs, are its
-    # barrier, as for `publish`. On a post-publish resume this is the job that
-    # publishes platform packages missed by an earlier run.
-    needs: [release-gate, compile-binaries]
-    if: "!cancelled() && needs.compile-binaries.result == 'success'"
-    # GitHub-hosted: npm OIDC trusted publishing, same as `publish`.
+  # ── Release: verify the eser tarball ─────────────────────
+  package-eser:
+    name: Test the release tarball
+    needs: [release-gate, compile-binaries, release-notes]
+    if: >-
+      !cancelled() && needs.release-gate.result == 'success' &&
+      needs.compile-binaries.result == 'success' && needs.release-notes.result == 'success'
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 10
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      digest: ${{ steps.verify.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - uses: actions/download-artifact@v8
+        with:
+          name: native-payloads
+          path: pkg/@eserstack/
+      - run: pnpm install --frozen-lockfile
+      - name: Recover the original candidate when resuming
+        id: recover
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESUME: ${{ needs.release-gate.outputs.resume }}
+        run: |
+          set -euo pipefail
+          version=$(cat VERSION)
+          name="eser-$version.tgz"
+          names=$(gh release view "v$version" --json assets --jq '.assets[].name')
+          if grep -Fxq "$name" <<< "$names"; then
+            mkdir -p etc/temp/eser-candidate etc/temp/eser-assets
+            gh release download "v$version" -p "$name" -p "$name.sha512" -D etc/temp
+            test "$(sha512sum "etc/temp/$name" | cut -d' ' -f1)" = "$(cat "etc/temp/$name.sha512")"
+            tar -xOf "etc/temp/$name" package/package.json > etc/temp/eser-candidate/package.json
+            gh release download "v$version" -p "*-v$version-*" -D etc/temp/eser-assets
+            find etc/temp/eser-assets -type f \( -name '*.zip' -o -name '*.tar.gz' -o -name '*.bundle' \) -delete
+            echo 'reuse=true' >> "$GITHUB_OUTPUT"
+          elif [ "$RESUME" = true ]; then
+            echo "::error::No tested tarball on this release. Resume the original workflow run."
+            exit 1
+          fi
+      - name: Pack the complete native matrix once
+        if: steps.recover.outputs.reuse != 'true'
+        run: |
+          pnpm -r build
+          node etc/scripts/eser-candidate.ts --release-assets
+          go run ./cmd/eser codebase dist check-eser
+      - name: Verify both external consumers
+        id: verify
+        run: |
+          sh etc/scripts/rehearse-eser.sh
+          echo "digest=$(cat etc/temp/eser-*.tgz.sha512)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tested-eser
+          if-no-files-found: error
+          path: |
+            etc/temp/eser-*.tgz
+            etc/temp/eser-*.tgz.sha512
+            etc/temp/eser-assets/
 
+  publish:
+    name: Publish eser
+    needs: [release-gate, package-eser, upload-assets]
+    if: >-
+      !cancelled() && needs.upload-assets.result == 'success' &&
+      needs.package-eser.result == 'success' && needs.release-gate.result == 'success'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
     permissions:
       contents: read
       id-token: write
-
     steps:
-      # Only the two version pins: the setup actions read packageManager from
-      # package.json and the Node version from .node-version. Checked out
-      # before any download, since actions/checkout empties a workspace that
-      # is not a repository yet.
-      - name: Checkout the version pins
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
-          sparse-checkout: |
-            package.json
-            .node-version
-          sparse-checkout-cone-mode: false
-
-      - name: Download ajan npm packages
-        uses: actions/download-artifact@v8
-        with:
-          name: ajan-npm-packages
-          path: ajan-npm/
-
-      - name: Setup pnpm
-        # No version: pnpm/action-setup reads packageManager from package.json.
-        uses: pnpm/action-setup@v6
-
-      # No `cache: "pnpm"`: this job publishes prebuilt directories from an
-      # artifact and checks out only the version pins, so there is no lockfile
-      # for setup-node's pnpm cache to key on.
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
+          persist-credentials: false
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
-          registry-url: "https://registry.npmjs.org"
-
-      # Auth = npm OIDC trusted publishing (id-token:write + --provenance + the
-      # setup-node registry-url above), EXACTLY like the main `publish` job. Do
-      # NOT add `env: NODE_AUTH_TOKEN` — there is no NPM_TOKEN secret in this
-      # project, and an empty token writes `_authToken=` into .npmrc, making pnpm
-      # attempt (and fail) token auth (ENEEDAUTH) instead of using OIDC. Each
-      # @eserstack/ajan-* package must have a trusted publisher configured on npm
-      # (publisher: GitHub Actions, repo: eser/stack, workflow: build.yml). The
-      # FIRST publish of a brand-new package name can't use OIDC (npm can't attach
-      # a trusted publisher to a nonexistent package) — bootstrap it once via
-      # .github/workflows/publish-ajan.yml, then this job self-sustains.
-      #
-      # A real publish error FAILS the job (only versions already on npm are
-      # skipped) — the previous `|| echo "may already exist"` swallowed ENEEDAUTH
-      # and published nothing while going green.
-      - name: Publish ajan and noskills platform packages to npm
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: tested-eser
+          path: tested/
+      - name: Verify all public assets and compare npm integrity
+        env:
+          DIGEST: ${{ needs.package-eser.outputs.digest }}
+          RESUME: ${{ needs.release-gate.outputs.resume }}
         run: |
           set -euo pipefail
-          published=0
-          skipped=0
-          untrusted=""
-          for dir in ajan-npm/ajan-*/ ajan-npm/eser-*-*/ ajan-npm/noskills-*-*/; do
-            [ -f "$dir/package.json" ] || continue
-            name=$(node -p "require('./$dir/package.json').name")
-            version=$(node -p "require('./$dir/package.json').version")
-            if npm view "$name@$version" version >/dev/null 2>&1; then
-              echo "✓ $name@$version already on npm — skipping"
-              skipped=$((skipped + 1))
-              continue
-            fi
-            echo "→ Publishing $name@$version ..."
-            if (cd "$dir" && pnpm publish --provenance --access public --no-git-checks 2>&1 | tee "$RUNNER_TEMP/publish.log"); then
-              published=$((published + 1))
-              continue
-            fi
-            # npm answers 404 on the PUT when the package has no trusted
-            # publisher for this repo/workflow. That is a one-time npmjs.com
-            # setting, not a build problem, so keep going and list every such
-            # package at the end instead of stopping at the first one. Any other
-            # failure is a real publish error and fails right here.
-            if grep -q "npm error 404 Not Found - PUT" "$RUNNER_TEMP/publish.log"; then
-              untrusted="$untrusted $name"
-              continue
-            fi
-            echo "::error::$name@$version failed to publish for a reason other than a missing trusted publisher — see the log above."
-            exit 1
-          done
-          echo "Done: $published published, $skipped already-present."
-          if [ -n "$untrusted" ]; then
-            {
-              echo "### platform packages missing an npm trusted publisher"
-              echo ""
-              echo "npm returned 404 on PUT for:$untrusted"
-              echo ""
-              echo "Fix once on npmjs.com for each package: Settings → Trusted publishing → GitHub Actions, repository eser/stack, workflow build.yml. Then resume this tag with workflow_dispatch (stage: post-publish)."
-            } | tee -a "$GITHUB_STEP_SUMMARY"
-            echo "::error::No trusted publisher on npm for:$untrusted"
-            exit 1
-          fi
-          # No root @eserstack/ajan meta-package — the eser CLI lists
-          # @eserstack/ajan-* as optionalDependencies directly, and the
-          # noskills launcher lists @eserstack/noskills-* the same way.
+          archive="tested/eser-$(cat VERSION).tgz"
+          action=$(sh etc/scripts/check-publication.sh "$archive" "$DIGEST" remote)
+          case "$action" in
+            skip) echo "Registry already has the tested tarball" ;;
+            publish)
+              test "$RESUME" != true
+              npm publish "$archive" --ignore-scripts --provenance --access public
+              ;;
+            *) exit 1 ;;
+          esac
 
-  # ── Release: upload assets + sign ─────────────────────────────
   upload-assets:
     name: Upload & Sign Assets
-    needs: [compile-binaries, release-notes]
+    needs: [compile-binaries, release-notes, package-eser]
     # Explicit, with !cancelled(): a job without its own condition is skipped
     # whenever ANY job upstream in the chain was skipped, and validate + preflight
     # are skipped by design on a post-publish resume. Only the direct needs
     # decide here.
     if: >-
       !cancelled() && needs.compile-binaries.result == 'success' &&
-      needs.release-notes.result == 'success'
+      needs.release-notes.result == 'success' && needs.package-eser.result == 'success'
     # GitHub-hosted: cosign keyless signing and `gh release upload` need the
     # GitHub-issued id-token and a known image.
     runs-on: ubuntu-24.04-arm
@@ -1077,6 +964,25 @@ jobs:
         with:
           name: binary-bundle
           path: binaries/
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: tested-eser
+          path: tested/
+      - name: Attach verified payloads and save the tested tarball last
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIGEST: ${{ needs.package-eser.outputs.digest }}
+        run: |
+          set -euo pipefail
+          version=$(cat VERSION)
+          archive="tested/eser-$version.tgz"
+          test "$(sha512sum "$archive" | cut -d' ' -f1)" = "$DIGEST"
+          names=$(gh release view "v$version" --json assets --jq '.assets[].name')
+          if ! grep -Fxq "eser-$version.tgz" <<< "$names"; then
+            gh release upload "v$version" tested/eser-assets/* "$archive.sha512" --clobber
+            gh release upload "v$version" "$archive"
+          fi
 
       - name: Install cosign
         uses: sigstore/cosign-installer@v3
@@ -1149,12 +1055,12 @@ jobs:
     # After upload-assets, whose last step publishes the draft release:
     # `eser codebase dist homebrew` reads SHA256SUMS.txt from the public
     # download URL, which serves nothing for a draft.
-    needs: upload-assets
+    needs: publish
     # Explicit, with !cancelled(): a job without its own condition is skipped
     # whenever ANY job upstream in the chain was skipped, and validate + preflight
     # are skipped by design on a post-publish resume. Only the direct needs
     # decide here.
-    if: "!cancelled() && needs.upload-assets.result == 'success'"
+    if: "!cancelled() && needs.publish.result == 'success'"
     # ubicloud: a short Go command pushing to the tap with an App token; the
     # minutes cover compiling it.
     runs-on: ubicloud-standard-2-arm
@@ -1198,12 +1104,12 @@ jobs:
     # After upload-assets, whose last step publishes the draft release:
     # `eser codebase dist nix-hashes` reads SHA256SUMS.txt from the public
     # download URL, which serves nothing for a draft.
-    needs: upload-assets
+    needs: publish
     # Explicit, with !cancelled(): a job without its own condition is skipped
     # whenever ANY job upstream in the chain was skipped, and validate + preflight
     # are skipped by design on a post-publish resume. Only the direct needs
     # decide here.
-    if: "!cancelled() && needs.upload-assets.result == 'success'"
+    if: "!cancelled() && needs.publish.result == 'success'"
     # ubicloud: a short Go command writing hashes, pushed with an App token;
     # the minutes cover compiling it.
     runs-on: ubicloud-standard-2-arm

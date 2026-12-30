@@ -3,6 +3,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -11,8 +12,10 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/eser/stack"
 	"github.com/eser/stack/pkg/ajan/clifx"
 	"github.com/eser/stack/pkg/ajan/codebasefx"
+	"github.com/eser/stack/pkg/ajan/skillsfx"
 )
 
 var errBuildsFailed = errors.New("some builds failed")
@@ -253,6 +256,57 @@ func distCommand(e *env) *clifx.Command {
 					_, _ = fmt.Fprintf(e.stdout, "Wrote %s\n", path)
 
 					return nil
+				},
+			},
+			{
+				Name:  "migrate-eser",
+				Short: "Print migrated imports or one CLI invocation for review",
+				Flags: func(fs *flag.FlagSet) {
+					fs.String("map", "etc/temp/eser-inventory.json", "path to the generated migration inventory")
+					fs.String("file", "", "source file to read")
+					fs.String("command", "", "command to translate")
+				},
+				Run: func(c *clifx.Context) error {
+					data, err := os.ReadFile(c.String("map"))
+					if err != nil {
+						return fmt.Errorf("read inventory: %w", err)
+					}
+					var mapping codebasefx.EserMapping
+					if err = json.Unmarshal(data, &mapping); err != nil {
+						return fmt.Errorf("parse inventory: %w", err)
+					}
+					if command := c.String("command"); command != "" {
+						_, _ = fmt.Fprintln(e.stdout, mapping.MigrateCommand(command))
+						return nil
+					}
+					source, err := os.ReadFile(c.String("file"))
+					if err != nil {
+						return fmt.Errorf("read source: %w", err)
+					}
+					result, notes := mapping.MigrateImports(source)
+					for _, note := range notes {
+						_, _ = fmt.Fprintln(e.stderr, note)
+					}
+					_, _ = fmt.Fprint(e.stdout, result)
+					return nil
+				},
+			},
+			{
+				Name:  "check-eser",
+				Short: "Check the staged single-package export graph",
+				Run: func(_ *clifx.Context) error {
+					return codebasefx.CheckEserPackage(os.DirFS(filepath.Join(e.cwd, "etc/temp/eser-candidate")))
+				},
+			},
+			{
+				Name:  "skills",
+				Short: "Write the public skills snapshot for npm",
+				Run: func(_ *clifx.Context) error {
+					catalog, err := skillsfx.Load(stack.SkillSources)
+					if err != nil {
+						return err
+					}
+					return e.skillsJSON(catalog)
 				},
 			},
 			distNpmBinariesCommand(e),

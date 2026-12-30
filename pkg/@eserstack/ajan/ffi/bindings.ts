@@ -859,6 +859,31 @@ export const BINDINGS = {
     ErrorAnswer & { readonly hash?: string }
   >,
 
+  terminal: {
+    kind: "call",
+    blocking: false,
+    wasm: "no",
+    async: false,
+  } as Call<
+    BridgeRequest,
+    ErrorAnswer & {
+      readonly handle?: string;
+      readonly alternate?: boolean;
+      readonly cursor?: {
+        readonly x: number;
+        readonly y: number;
+        readonly hidden: boolean;
+      };
+      readonly lines?: readonly (readonly {
+        readonly text?: string;
+        readonly width: number;
+        readonly flags?: number;
+        readonly fg?: number;
+        readonly bg?: number;
+      }[])[];
+    }
+  >,
+
   // Cache (cachefx)
   cacheCreate: {
     kind: "call",

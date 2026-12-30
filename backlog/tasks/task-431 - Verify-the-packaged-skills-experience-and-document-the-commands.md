@@ -1,9 +1,10 @@
 ---
 id: TASK-431
 title: Verify the packaged skills experience and document the commands
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-30T19:13:02Z'
+updated_date: '2026-12-30T19:46:49Z'
 labels:
   - skills
   - eser
@@ -24,6 +25,12 @@ Run the complete list, read and install flow in a fresh project against the cand
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Compare selected agent content with installed files and verify human examples, offline use, optional dependency closure and stable JSON.
-- [ ] #2 README links, CLI help and API examples agree. Report snapshot size and prove no second npm write or external installer is needed.
+- [x] #1 Compare selected agent content with installed files and verify human examples, offline use, optional dependency closure and stable JSON.
+- [x] #2 README links, CLI help and API examples agree. Report snapshot size and prove no second npm write or external installer is needed.
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Documented the commands and snapshot measurement. check-eser.sh installs one tarball offline and exercises both audiences without peers or another installer.
+<!-- SECTION:FINAL_SUMMARY:END -->

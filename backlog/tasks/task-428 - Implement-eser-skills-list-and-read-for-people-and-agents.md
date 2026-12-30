@@ -1,9 +1,10 @@
 ---
 id: TASK-428
 title: Implement eser skills list and read for people and agents
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-30T19:13:01Z'
+updated_date: '2026-12-30T19:46:48Z'
 labels:
   - skills
   - eser
@@ -23,6 +24,12 @@ Reserve skills in the Go CLI. Add grouped listing, searchable topic selection an
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 TTY, piped Markdown and JSON fixtures cover both audiences, unknown and absent slugs, fallback and no prompts outside a terminal.
-- [ ] #2 List and read work offline without project writes or script execution. Human output preserves source links and agent output matches SKILL.md.
+- [x] #1 TTY, piped Markdown and JSON fixtures cover both audiences, unknown and absent slugs, fallback and no prompts outside a terminal.
+- [x] #2 List and read work offline without project writes or script execution. Human output preserves source links and agent output matches SKILL.md.
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Verified CLI list, human Markdown and agent JSON, missing and unknown slugs, and interactive selection in an external pseudo-terminal.
+<!-- SECTION:FINAL_SUMMARY:END -->

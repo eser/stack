@@ -15,6 +15,8 @@
   "exports": {
     ".": "./mod.ts",
     "./logger": "./logger.ts",
+    "./config": "./config.ts",
+    "./sinks": "./sinks.ts",
     "./tracer": "./tracer.ts",
     "./go-logger": "./go-logger.ts"
   },
@@ -27,6 +29,14 @@
       "./logger": {
         "types": "./dist/logger.d.ts",
         "import": "./dist/logger.js"
+      },
+      "./config": {
+        "types": "./dist/config.d.ts",
+        "import": "./dist/config.js"
+      },
+      "./sinks": {
+        "types": "./dist/sinks.d.ts",
+        "import": "./dist/sinks.js"
       },
       "./tracer": {
         "types": "./dist/tracer.d.ts",

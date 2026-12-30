@@ -25,8 +25,16 @@ export class VTermWidget {
    * @param rows - Terminal height in rows.
    * @param cols - Terminal width in columns.
    */
-  constructor(rows: number, cols: number) {
-    this.#terminal = new vterm.VTerminal(rows, cols);
+  constructor(rows: number, cols: number, backend?: vterm.TerminalBackend) {
+    this.#terminal = new vterm.VTerminal(rows, cols, backend);
+  }
+
+  close(): void {
+    this.#terminal.close();
+  }
+
+  [Symbol.dispose](): void {
+    this.close();
   }
 
   /** Feed raw PTY data — parses ANSI and updates internal screen. */

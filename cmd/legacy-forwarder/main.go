@@ -6,8 +6,8 @@
 // runs the npm package of the same name (noskills had a stub too, until
 // cmd/noskills took its archive name in TASK-261):
 //
-//	<name> <args>      runs npx --yes <name>@<version> <args>, or prints
-//	                   `npm i -g <name>` when npx is not on PATH
+//	<name> <args>      runs npx --yes eser@<version> <name> <args>, or prints
+//	                   `npm i -g eser` when npx is not on PATH
 //	<name> version     prints the stub's version (also --version)
 //	<name> update      prints how to move to the npm package
 //

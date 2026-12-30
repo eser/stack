@@ -3,12 +3,22 @@
 /**
  * @module @eserstack/shell/vterm
  *
- * Virtual terminal emulator — powered by @xterm/headless for 100% terminal
- * compatibility. Parses all ANSI escape sequences and maintains a 2D
- * character grid. Used by TUI widgets to embed terminal output.
+ * Virtual terminal emulator backed by Go's muxfx/vt through Ajan.
  */
 
-export { VTerminal } from "./terminal.ts";
+export {
+  VTerminal,
+  nativeTerminal,
+  type TerminalBackend,
+  type TerminalBuffer,
+  type TerminalFrame,
+  type BufferCell,
+  type XTermBuffer,
+  COLOR_MODE_DEFAULT,
+  COLOR_MODE_16,
+  COLOR_MODE_256,
+  COLOR_MODE_RGB,
+} from "./terminal.ts";
 export {
   type RenderOptions,
   renderScreen,

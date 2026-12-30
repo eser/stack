@@ -4,19 +4,25 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "laroux dev",
-    "build": "laroux build",
-    "serve": "laroux serve"
+    "dev": "eser laroux dev",
+    "build": "eser laroux build",
+    "serve": "eser laroux serve"
   },
   "dependencies": {
-    "@eserstack/laroux": "^5.0.0",
-    "@eserstack/laroux-react": "^5.0.0",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "tailwindcss": "^4.3.5"
+    "eser": "latest",
+    "@tailwindcss/node": "^4.3.5",
+    "@tailwindcss/oxide": "^4.3.5",
+    "lightningcss": "^1.33.0",
+    "rolldown": "^1.3.1",
+    "@vitejs/plugin-rsc": "~0.5.39",
+    "react": "~19.3.1",
+    "react-dom": "~19.3.1",
+    "tailwindcss": "^4.3.5",
+    "@opentelemetry/api": "^1.10.0"
   },
   "devDependencies": {
     "@types/react": "^19.3.0",
-    "laroux": "^5.0.0"
+    "@types/react-dom": "^19.3.0",
+    "@types/node": "^26.6.6"
   }
 }

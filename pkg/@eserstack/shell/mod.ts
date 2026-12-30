@@ -9,7 +9,7 @@
  * - `exec` - Shell command execution
  * - `env` - Shell and environment detection, and executable lookup on PATH
  * - `tui` - Terminal UI: prompts, spinners, progress bars, and output utilities
- * - `vterm` - Virtual terminal emulation backed by `@xterm/headless`
+ * - `vterm` - Virtual terminal emulation backed by Go's `muxfx/vt` via Ajan
  * - `goExec` - Command execution through the Go native library only
  *
  * `Module` and its configuration types are exported at the top level.
@@ -35,7 +35,7 @@ export * as exec from "./exec/mod.ts";
 export * as env from "./env/mod.ts";
 /** Terminal UI: prompts, spinners, progress bars, layout and widgets. */
 export * as tui from "./tui/mod.ts";
-/** Virtual terminal backed by `@xterm/headless`, rendered as ANSI. */
+/** Virtual terminal backed by Go's `muxfx/vt` via Ajan, rendered as ANSI. */
 export * as vterm from "./vterm/mod.ts";
 /** Command execution through the Go native library only, with no fallback. */
 export * as goExec from "./go-exec.ts";

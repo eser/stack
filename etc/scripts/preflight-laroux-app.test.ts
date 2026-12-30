@@ -299,45 +299,37 @@ const larouxRecipe = async (): Promise<Recipe> => {
   return recipe;
 };
 
-nodeTest.test(
-  "laroux-app: the laroux packages come from npm and laroux is a dev dependency",
-  async () => {
-    const recipe = await larouxRecipe();
-    const manifest = await readJson<Manifest>(
-      ".eser/recipes/laroux-app/package.json",
-    );
-    const specs = {
-      ...manifest.dependencies,
-      ...manifest.devDependencies,
-    };
+nodeTest.test("laroux-app: eser supplies the library and command", async () => {
+  const recipe = await larouxRecipe();
+  const manifest = await readJson<Manifest>(
+    ".eser/recipes/laroux-app/package.json",
+  );
+  const specs = {
+    ...manifest.dependencies,
+    ...manifest.devDependencies,
+  };
 
-    assert.assertEquals(
-      recipe.dependencies?.npm?.includes("@eserstack/laroux"),
-      true,
-    );
-    assert.assertEquals(recipe.dependencies?.npmDev, ["laroux"]);
-    assert.assertEquals(
-      manifest.dependencies?.["@eserstack/laroux"] !== undefined,
-      true,
-    );
-    assert.assertEquals(
-      manifest.devDependencies?.["laroux"] !== undefined,
-      true,
-    );
-    assert.assertEquals(
-      Object.entries(specs).filter(([, spec]) => /^(npm|jsr):/.test(spec)),
-      [],
-    );
-    assert.assertEquals(manifest.scripts, {
-      dev: "laroux dev",
-      build: "laroux build",
-      serve: "laroux serve",
-    });
-  },
-);
+  assert.assertEquals(recipe.dependencies?.npm, ["eser"]);
+  assert.assertEquals(manifest.dependencies?.["eser"] !== undefined, true);
+  assert.assertEquals(
+    Object.keys(specs).filter(
+      (name) => name === "laroux" || name.startsWith("@eserstack/"),
+    ),
+    [],
+  );
+  assert.assertEquals(
+    Object.entries(specs).filter(([, spec]) => /^(npm|jsr):/.test(spec)),
+    [],
+  );
+  assert.assertEquals(manifest.scripts, {
+    dev: "eser laroux dev",
+    build: "eser laroux build",
+    serve: "eser laroux serve",
+  });
+});
 
 nodeTest.test(
-  "laroux-app: every @eserstack import names an export of a workspace package",
+  "laroux-app: every eser import maps to a public Laroux export",
   async () => {
     const recipe = await larouxRecipe();
     const sources = recipe.files
@@ -349,7 +341,7 @@ nodeTest.test(
       // oxlint-disable-next-line no-await-in-loop
       const text = await fs.readFile(`${REPO_ROOT}/.eser/${source}`, "utf8");
 
-      for (const match of text.matchAll(/from\s+"(@eserstack\/[^"]+)"/g)) {
+      for (const match of text.matchAll(/from\s+"(eser\/[^"]+)"/g)) {
         imports.push(match[1]!);
       }
     }
@@ -366,7 +358,8 @@ nodeTest.test(
 
       assert.assertEquals(
         manifest !== null &&
-          manifest.name === `${scope}/${name}` &&
+          scope === "eser" &&
+          manifest.name === `@eserstack/${name}` &&
           typeof manifest.exports === "object" &&
           manifest.exports !== null &&
           subPath in manifest.exports,

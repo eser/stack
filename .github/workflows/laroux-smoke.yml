@@ -1,14 +1,6 @@
 name: laroux Smoke Test
 
-# The npm package laroux as a user gets it (TASK-237): every workspace package
-# is built and packed, a new app from the laroux-app recipe is installed with
-# npm outside the repo from those tarballs, and it runs `laroux dev` with one
-# HMR edit, `laroux build` and `laroux serve` with no config file, loading one
-# React and one action registry. etc/scripts/preflight-laroux-app.ts holds the
-# steps; the release preflight runs the same script.
-#
-# Reusable: build.yml calls it on every branch push and pull request, and the
-# laroux conformance harness (TASK-315) builds on the same install.
+# Install the local eser tarball and test a fresh Laroux app outside the workspace.
 on:
   workflow_call:
     inputs:
@@ -66,19 +58,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # The packed @eserstack/ajan-* platform packages carry no library; the
-      # script hands this one to the app's servers through ESER_AJAN_LIB_PATH.
-      - name: Build the native library
-        run: make ajan-lib
-
-      - name: Build the libraries and the laroux package
-        run: pnpm -r build
-
-      - name: Pack every workspace package
-        run: >-
-          rm -rf etc/temp/npm-packs &&
-          pnpm -r --filter "./pkg/@eserstack/*" pack
-          --pack-destination etc/temp/npm-packs
-
-      - name: Run dev, build and serve on a new laroux app
-        run: node ./etc/scripts/preflight-laroux-app.ts
+      - name: Build the candidate and verify its public extensions
+        run: |
+          make ajan-lib ajan-wasm
+          pnpm -r build
+          node etc/scripts/eser-candidate.ts
+          sh etc/scripts/check-eser-peers.sh

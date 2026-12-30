@@ -291,9 +291,27 @@ importers:
         specifier: workspace:*
         version: link:../noskills-bin
     devDependencies:
+      '@eserstack/events':
+        specifier: workspace:*
+        version: link:../events
+      '@eserstack/functions':
+        specifier: workspace:*
+        version: link:../functions
+      '@eserstack/logging':
+        specifier: workspace:*
+        version: link:../logging
+      '@eserstack/primitives':
+        specifier: workspace:*
+        version: link:../primitives
+      '@eserstack/shell':
+        specifier: workspace:*
+        version: link:../shell
       '@eserstack/standards':
         specifier: workspace:*
         version: link:../standards
+      '@eserstack/streams':
+        specifier: workspace:*
+        version: link:../streams
       '@eserstack/test-kit':
         specifier: workspace:*
         version: link:../test-kit
@@ -717,9 +735,6 @@ importers:
       '@eserstack/streams':
         specifier: workspace:*
         version: link:../streams
-      '@xterm/headless':
-        specifier: ^6.0.0
-        version: 6.0.0
     devDependencies:
       '@eserstack/test-kit':
         specifier: workspace:*
@@ -1671,9 +1686,6 @@ packages:
       vite:
         optional: true
 
-  '@xterm/headless@6.0.0':
-    resolution: {integrity: sha512-5Yj1QINYCyzrZtf8OFIHi47iQtI+0qYFPHmouEfG8dHNxbZ9Tb9YGSuLcsEwj9Z+OL75GJqPyJbyoFer80a2Hw==}
-
   agent-base@7.1.4:
     resolution: {integrity: sha512-MnA+YT8fwfJPgBx3m60MNqakm30XOkyIoH1y6huTQvC0PwZG7ki8NacLBcrPbNoo8vEZy7Jpuk7+jMO+CUovTQ==}
     engines: {node: '>= 14'}
@@ -2617,8 +2629,6 @@ snapshots:
       strip-literal: 4.0.0
       turbo-stream: 3.2.1
       vitefu: 1.1.4
-
-  '@xterm/headless@6.0.0': {}
 
   agent-base@7.1.4: {}
 

@@ -72,7 +72,7 @@ func (f *forwarder) run(ctx context.Context, args []string) int {
 
 	if slices.Contains(f.environ, guardVar+"="+f.name) {
 		_, _ = fmt.Fprintf(f.stderr, "%s: npx ran this forwarding stub again instead of the npm package.\n"+
-			"Install the package directly:\n  npm i -g %s\n", f.name, f.name)
+			"Install the package directly:\n  npm i -g %s\n", f.name, "eser")
 
 		return exitFailure
 	}
@@ -81,7 +81,7 @@ func (f *forwarder) run(ctx context.Context, args []string) int {
 	if err != nil {
 		_, _ = fmt.Fprintf(f.stderr, "%s is distributed on npm now, and this binary runs it through npx, "+
 			"which is not on PATH.\nInstall Node.js, which includes npx, or install %s with npm:\n  npm i -g %s\n",
-			f.name, f.name, f.name)
+			f.name, "eser", "eser")
 
 		return exitFailure
 	}
@@ -89,25 +89,25 @@ func (f *forwarder) run(ctx context.Context, args []string) int {
 	return f.forward(ctx, npx, args)
 }
 
-// packageSpec is <name>@<version>, or the bare name for a build without a
+// packageSpec is eser@<version>, or the bare name for a build without a
 // release version, which npx resolves to the latest release.
 func (f *forwarder) packageSpec() string {
 	if semverPattern.MatchString(f.version) {
-		return f.name + "@" + f.version
+		return "eser@" + f.version
 	}
 
-	return f.name
+	return "eser"
 }
 
 func (f *forwarder) printVersion() {
 	_, _ = fmt.Fprintf(f.stdout, "%s %s\nThis binary is a forwarding stub; it runs npx --yes %s.\n",
-		f.name, f.version, f.packageSpec())
+		f.name, f.version, f.packageSpec()+" "+f.name)
 }
 
 func (f *forwarder) printUpdate() {
 	_, _ = fmt.Fprintf(f.stdout, "%s is distributed on npm now. This binary is a forwarding stub that runs "+
 		"npx --yes %s,\nso it has no newer binary to update to. Install the npm package instead:\n"+
-		"  npm i -g %s\nand then delete this binary: %s\n", f.name, f.packageSpec(), f.name, f.executable)
+		"  npm i -g %s\nand then delete this binary: %s\n", f.name, f.packageSpec()+" "+f.name, "eser", f.executable)
 }
 
 // forward runs npx --yes <spec> <args> with this process's stdio and
@@ -115,7 +115,7 @@ func (f *forwarder) printUpdate() {
 // so the stub ignores it and waits; a SIGTERM sent to the stub alone is
 // passed on.
 func (f *forwarder) forward(ctx context.Context, npx string, args []string) int {
-	cmd := exec.CommandContext(ctx, npx, append([]string{"--yes", f.packageSpec()}, args...)...) //nolint:gosec // G204: npx from PATH with the user's arguments, as the stub's purpose
+	cmd := exec.CommandContext(ctx, npx, append([]string{"--yes", f.packageSpec(), f.name}, args...)...) //nolint:gosec // G204: npx from PATH with the user's arguments, as the stub's purpose
 	cmd.Stdin = f.stdin
 	cmd.Stdout = f.stdout
 	cmd.Stderr = f.stderr

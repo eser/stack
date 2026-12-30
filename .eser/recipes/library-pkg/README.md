@@ -8,11 +8,11 @@ package does, who it is for and the design choice that shapes its API.
 ## Quick Start
 
 Import the package as a namespace and call `greet`. It returns a `Result` from
-`@eserstack/primitives`, so check it before reading the greeting:
+`eser/core/primitives`, so check it before reading the greeting:
 
 ```typescript
 import * as packageName from "@eserstack/package-name";
-import * as primitives from "@eserstack/primitives";
+import * as primitives from "eser/core/primitives";
 
 const result = packageName.greet("World");
 
@@ -30,7 +30,7 @@ empty name returns `Fail` with an `Error` instead of throwing.
 
 ```typescript
 import * as packageName from "@eserstack/package-name";
-import * as primitives from "@eserstack/primitives";
+import * as primitives from "eser/core/primitives";
 
 const result = packageName.greet("  ");
 

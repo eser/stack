@@ -201,9 +201,12 @@ func TestEserAjanVersionIsTheHandshake(t *testing.T) {
 func TestRegistryServesEveryDomain(t *testing.T) {
 	t.Parallel()
 
-	// The native build registers every domain: 93 calls and 10 streams.
-	if got := len(registeredNames()); got != 103 {
-		t.Errorf("expected 103 registered names, got %d: %v", got, registeredNames())
+	// The native build registers every domain: 94 calls and 10 streams.
+	if !slices.Contains(registeredNames(), "terminal") {
+		t.Error("missing native terminal binding")
+	}
+	if got := len(registeredNames()); got != 104 {
+		t.Errorf("expected 104 registered names, got %d: %v", got, registeredNames())
 	}
 
 	want := []string{

@@ -7,7 +7,7 @@ import * as renderer from "./renderer.ts";
 import type { RenderState } from "./renderer.ts";
 
 // =============================================================================
-// Helper: write and wait for xterm to process
+// Helper: write and wait for the terminal to process
 // =============================================================================
 
 const writeAndFlush = async (
@@ -18,7 +18,7 @@ const writeAndFlush = async (
 };
 
 // =============================================================================
-// VTerminal — xterm-headless wrapper
+// VTerminal — Go terminal adapter
 // =============================================================================
 
 bdd.describe("VTerminal", () => {
@@ -320,3 +320,21 @@ bdd.describe("renderScreen", () => {
     assert.assertEquals(state.prevCursorCol, term.cursorCol);
   });
 });
+
+bdd.it(
+  "preserves split CSI, wide cells, cursor visibility and explicit invalidation",
+  () => {
+    using term = new terminal.VTerminal(3, 10);
+    term.write("\x1b[3");
+    term.write("1m界\x1b[?25l");
+    const line = term.activeBuffer.getLine(0);
+    assert.assertEquals(line?.getCell(0)?.getFgColor(), 1);
+    assert.assertEquals(line?.getCell(1)?.getWidth(), 0);
+    assert.assertEquals(term.cursorVisible, false);
+    term.clearDirty();
+    term.markLineDirty(2);
+    assert.assert(term.getDirtyLines().has(2));
+    term.close();
+    assert.assertThrows(() => term.write("closed"));
+  },
+);

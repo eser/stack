@@ -186,7 +186,7 @@ func assertForwardsToNpx(t *testing.T, fixture, name string) {
 	}
 
 	data, _ := os.ReadFile(record) //nolint:gosec // the test's own file
-	if want := "guard=" + name + "\n--yes\n" + name + "@" + legacyRelease + "\ninit\n--yes"; string(data) != want {
+	if want := "guard=" + name + "\n--yes\neser@" + legacyRelease + "\n" + name + "\ninit\n--yes"; string(data) != want {
 		t.Errorf("npx ran with %q, want %q", data, want)
 	}
 }

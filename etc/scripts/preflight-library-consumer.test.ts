@@ -168,3 +168,18 @@ nodeTest.test("typeCheckSource: imports every specifier as a type", () => {
     ].join("\n"),
   );
 });
+
+nodeTest.test(
+  "only Flight server entry points require the react-server condition",
+  () => {
+    for (const prefix of ["@eserstack", "eser"]) {
+      assert.assert(
+        consumer.needsReactServer(prefix + "/laroux/rsc/flight-node"),
+      );
+      assert.assert(
+        consumer.needsReactServer(prefix + "/laroux/rsc/flight-edge"),
+      );
+      assert.assertFalse(consumer.needsReactServer(prefix + "/laroux/rsc"));
+    }
+  },
+);

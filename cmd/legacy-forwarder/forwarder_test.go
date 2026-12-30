@@ -130,14 +130,14 @@ func TestForwardsToTheNpmPackageThroughNpx(t *testing.T) {
 		wantArgs []string
 	}{
 		{"laroux with arguments", "laroux", "5.0.0", []string{"dev", "--port", "3000"}, 0,
-			[]string{"--yes", "laroux@5.0.0", "dev", "--port", "3000"}},
+			[]string{"--yes", "eser@5.0.0", "laroux", "dev", "--port", "3000"}},
 		{"noskills passes the exit code on", "noskills", "5.0.0", []string{"next"}, 7,
-			[]string{"--yes", "noskills@5.0.0", "next"}},
-		{"no arguments", "laroux", "5.1.0-rc.1", nil, 0, []string{"--yes", "laroux@5.1.0-rc.1"}},
+			[]string{"--yes", "eser@5.0.0", "noskills", "next"}},
+		{"no arguments", "laroux", "5.1.0-rc.1", nil, 0, []string{"--yes", "eser@5.1.0-rc.1", "laroux"}},
 		{"a dev build runs the latest release", "laroux", "dev", []string{"build"}, 0,
-			[]string{"--yes", "laroux", "build"}},
+			[]string{"--yes", "eser", "laroux", "build"}},
 		{"a later version argument is forwarded", "laroux", "5.0.0", []string{"build", "version"}, 0,
-			[]string{"--yes", "laroux@5.0.0", "build", "version"}},
+			[]string{"--yes", "eser@5.0.0", "laroux", "build", "version"}},
 	}
 
 	for _, tc := range cases {
@@ -177,7 +177,7 @@ func TestPrintsTheNpmInstallCommandWithoutNpx(t *testing.T) {
 				t.Error("exit 0 without npx; want non-zero")
 			}
 
-			if !strings.Contains(got.stderr, "npm i -g "+stub+"\n") || !strings.Contains(got.stderr, "not on PATH") {
+			if !strings.Contains(got.stderr, "npm i -g eser\n") || !strings.Contains(got.stderr, "not on PATH") {
 				t.Errorf("stderr %q", got.stderr)
 			}
 
@@ -196,11 +196,11 @@ func TestAnswersVersionAndUpdateItself(t *testing.T) {
 		args []string
 		want []string
 	}{
-		{"version", []string{"version"}, []string{"laroux 5.0.0\n", "npx --yes laroux@5.0.0"}},
+		{"version", []string{"version"}, []string{"laroux 5.0.0\n", "npx --yes eser@5.0.0 laroux"}},
 		{"system version", []string{"system", "version"}, []string{"laroux 5.0.0\n"}},
 		{"--version, which the Homebrew formula test runs", []string{"--version"}, []string{"laroux 5.0.0\n"}},
-		{"update", []string{"update"}, []string{"npm i -g laroux\n", "delete this binary: /opt/bin/laroux\n"}},
-		{"system update", []string{"system", "update", "--force"}, []string{"npm i -g laroux\n"}},
+		{"update", []string{"update"}, []string{"npm i -g eser\n", "delete this binary: /opt/bin/laroux\n"}},
+		{"system update", []string{"system", "update", "--force"}, []string{"npm i -g eser\n"}},
 	}
 
 	for _, tc := range cases {
@@ -229,7 +229,7 @@ func TestRefusesToForwardToItself(t *testing.T) {
 	f := &forwarder{name: "noskills", version: "5.0.0", environ: []string{guardVar + "=noskills"}} //nolint:exhaustruct // runStub fills the rest
 
 	got := runStub(t, f, true, 0, "", "next")
-	if got.code == 0 || got.record != nil || !strings.Contains(got.stderr, "npm i -g noskills") {
+	if got.code == 0 || got.record != nil || !strings.Contains(got.stderr, "npm i -g eser") {
 		t.Errorf("exit %d, npx record %q, stderr %q", got.code, got.record, got.stderr)
 	}
 }
@@ -283,7 +283,7 @@ func TestBuiltBinaryTakesItsNameFromTheLinker(t *testing.T) {
 	}
 
 	data, _ := os.ReadFile(record) //nolint:gosec // the test's own file
-	if string(data) != "guard=noskills\n--yes\nnoskills@5.0.0\ninit" {
+	if string(data) != "guard=noskills\n--yes\neser@5.0.0\nnoskills\ninit" {
 		t.Errorf("npx ran with %q", data)
 	}
 }

@@ -55,6 +55,8 @@ export const resolveWasmPath = (moduleDirHint?: string): string => {
     checkedPaths.push(`$ESER_AJAN_WASM_PATH = ${envPath}`);
   }
 
+  const verified = ffiResolve.packagedAsset("wasm");
+  if (verified !== null) return verified;
   const moduleDir = ffiResolve.getModuleDir(moduleDirHint);
 
   // 2. Adjacent to this module (wasm/ directory)

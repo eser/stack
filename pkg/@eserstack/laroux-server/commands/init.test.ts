@@ -98,7 +98,7 @@ bdd.describe("laroux init: the recipe source", () => {
           ),
         ) as { name: string; scripts: Record<string, string> };
         assert.assertEquals(packageJson.name, "demo");
-        assert.assertEquals(packageJson.scripts["dev"], "laroux dev");
+        assert.assertEquals(packageJson.scripts["dev"], "eser laroux dev");
         assert.assert(
           await runtime.fs.exists(
             runtime.path.join(projectDir, "src/app/routes/home/page.tsx"),

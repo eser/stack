@@ -212,6 +212,8 @@ export const resolveLibraryPath = (moduleDirHint?: string): string => {
     checkedPaths.push(`$ESER_AJAN_LIB_PATH = ${envPath}`);
   }
 
+  const verified = packagedAsset("ajan");
+  if (verified !== null) return verified;
   const moduleDir = getModuleDir(moduleDirHint);
 
   // 2. Adjacent to this module (ffi/ directory)
@@ -326,4 +328,24 @@ export const getBuiltinModuleSync = <T>(id: string): T | undefined => {
   } catch {
     return undefined;
   }
+};
+
+// Node can load the package's synchronous cache adapter without introducing
+// static Node dependencies in the browser WASM graph.
+export const packagedAsset = (kind: "ajan" | "wasm"): string | null => {
+  if (!import.meta.url.endsWith("/dist/ajan/ffi/resolve.js")) return null;
+  const loader =
+    getBuiltinModuleSync<typeof import("node:module")>("node:module");
+  if (loader === undefined) return null;
+  const load = loader.createRequire(import.meta.url);
+  const cache = load("eser/cli/assets") as {
+    packaged: () => unknown;
+    cached: (manifest: unknown, component: string) => string | null;
+  };
+  const file = cache.cached(cache.packaged(), kind);
+  if (file === null)
+    throw new Error(
+      "Run eser prefetch " + kind + " to populate the verified cache",
+    );
+  return file;
 };

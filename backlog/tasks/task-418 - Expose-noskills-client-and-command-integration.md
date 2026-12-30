@@ -1,9 +1,10 @@
 ---
 id: TASK-418
 title: Expose noskills client and command integration
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-30T19:08:31Z'
+updated_date: '2026-12-30T20:00:24Z'
 labels:
   - migration
   - eser
@@ -23,6 +24,12 @@ Stage the client and transport paths and resolve the verified noskills executabl
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 An external client runs protocol fixtures through eser/noskills.
-- [ ] #2 The eser noskills command works offline after prefetch and needs no globally installed launcher.
+- [x] #1 An external client runs protocol fixtures through eser/noskills.
+- [x] #2 The eser noskills command works offline after prefetch and needs no globally installed launcher.
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Ran a GET /api/projects fixture with a custom transport and the verified noskills CLI offline from the local tarball.
+<!-- SECTION:FINAL_SUMMARY:END -->

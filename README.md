@@ -1,9 +1,8 @@
 # eserstack
 
-> **Note:** JSR is frozen at 4.5.x. From 5.0.0 the `@eserstack/*` libraries are
-> published on npm under the same names, and the `eser`, `noskills` and `laroux`
-> tools as the npm packages of those names; the JSR versions stay available but
-> get no updates.
+> The [single-package migration](docs/agents/eser-migration.md) is staged for
+> the next breaking release. Current 5.x installs use the package names below.
+> JSR stays frozen at 4.5.x.
 
 [![npm eser](https://img.shields.io/npm/v/eser)](https://www.npmjs.com/package/eser)
 [![codecov](https://codecov.io/gh/eser/stack/branch/main/graph/badge.svg?token=7TIL2XPJB6)](https://codecov.io/gh/eser/stack)
@@ -36,8 +35,22 @@ without installing anything or running an agent.
 
 For community expectations, read the [Code of Conduct](./pkg/@eserstack/directives/01-social.md)
 and [how to contribute](./pkg/@eserstack/directives/03-contributing.md).
-The [skills proposal](./docs/adr/0013-skills-for-people-and-agents.md)
-describes how we plan to bring these guides together in `eser/skills`.
+The [skills catalog](./docs/agents/skills-catalog.md) includes social guides
+and engineering practices. In this checkout, run `go run ./cmd/eser skills list`.
+With the single-package candidate installed locally, try these commands offline.
+
+```sh
+npx eser skills list
+npx eser skills read open-source
+npx eser skills read workflow-practices --view agent
+npx eser skills install
+npx eser skills install documentation-conventions --dry-run
+```
+
+Choose multiple skills with Space and confirm with Enter. Review the plan before
+writing to `.agents/skills/`. For automation, pass explicit names and `--yes`.
+Local edits are preserved. The [public API](./docs/adr/0013-skills-for-people-and-agents.md)
+is available from `eser/skills` in the candidate.
 
 ## Why eserstack?
 

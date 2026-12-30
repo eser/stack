@@ -1,172 +1,218 @@
 // Copyright 2023-present Eser Ozvataf and other contributors. All rights reserved. Apache-2.0 license.
 
-/**
- * VTerminal — wraps @xterm/headless for 100% terminal emulation compatibility.
- *
- * Provides the same public API shape as the previous custom implementation.
- * Adds dirty-line tracking via snapshot diff at render time.
- *
- * @module
- */
+import type { ResponseOf } from "@eserstack/ajan/ffi/bindings";
+import * as client from "@eserstack/ajan/ffi/client";
 
-// A CommonJS bundle with no detectable named exports: Terminal is on default.
-import xtermHeadless from "@xterm/headless";
-
-// xterm color mode constants (from IBufferCell.getFgColorMode / getBgColorMode)
 export const COLOR_MODE_DEFAULT = 0;
-export const COLOR_MODE_16 = 0x1000000; // 16777216
-export const COLOR_MODE_256 = 0x2000000; // 33554432
-export const COLOR_MODE_RGB = 0x3000000; // 50331648
+export const COLOR_MODE_16 = 0x1000000;
+export const COLOR_MODE_256 = 0x2000000;
+export const COLOR_MODE_RGB = 0x3000000;
 
-export type XTermBuffer = ReturnType<
-  NonNullable<
-    InstanceType<typeof xtermHeadless.Terminal>["buffer"]["active"]["getLine"]
-  >
->;
+export type TerminalFrame = ResponseOf<"terminal">;
+export type TerminalBackend = (request: {
+  readonly handle?: string;
+  readonly rows?: number;
+  readonly cols?: number;
+  readonly data?: string;
+  readonly snapshot?: boolean;
+  readonly close?: boolean;
+}) => TerminalFrame;
 
-/**
- * A headless terminal emulator: write raw PTY output to it and read back the
- * screen, the cursor and the lines that changed since the last render.
- */
+export const nativeTerminal: TerminalBackend = (request) =>
+  client.requireLibSync().call("terminal", request);
+
+type Lines = NonNullable<TerminalFrame["lines"]>;
+type Cell = Lines[number][number];
+
+const bufferCell = (cell?: Cell) => ({
+  getChars: () => cell?.text ?? "",
+  getWidth: () => cell?.width ?? 1,
+  getFgColorMode: () => (cell?.fg ?? 0) & 0xff000000,
+  getFgColor: () => (cell?.fg ?? 0) & 0xffffff,
+  getBgColorMode: () => (cell?.bg ?? 0) & 0xff000000,
+  getBgColor: () => (cell?.bg ?? 0) & 0xffffff,
+  isBold: () => (cell?.flags ?? 0) & 1,
+  isDim: () => (cell?.flags ?? 0) & 2,
+  isItalic: () => (cell?.flags ?? 0) & 4,
+  isUnderline: () => (cell?.flags ?? 0) & 8,
+});
+export interface BufferCell {
+  getChars(): string;
+  getWidth(): number;
+  getFgColorMode(): number;
+  getFgColor(): number;
+  getBgColorMode(): number;
+  getBgColor(): number;
+  isBold(): number;
+  isDim(): number;
+  isItalic(): number;
+  isUnderline(): number;
+}
+
+const bufferLine = (line: Lines[number], cols: number) => ({
+  length: cols,
+  getCell: (col: number) =>
+    col >= 0 && col < cols ? bufferCell(line[col]) : undefined,
+  translateToString: (trimRight = false, start = 0, end = cols) => {
+    let text = "";
+    for (let col = Math.max(0, start); col < Math.min(cols, end); col++) {
+      const cell = line[col];
+      if (cell?.width !== 0)
+        text += cell?.text === "" ? " " : (cell?.text ?? " ");
+    }
+    return trimRight ? text.trimEnd() : text;
+  },
+});
+
+export interface XTermBuffer {
+  readonly length: number;
+  getCell(col: number): BufferCell | undefined;
+  translateToString(trimRight?: boolean, start?: number, end?: number): string;
+}
+export interface TerminalBuffer {
+  readonly cursorX: number;
+  readonly cursorY: number;
+  readonly type: "normal" | "alternate";
+  readonly length: number;
+  getLine(row: number): XTermBuffer | undefined;
+}
+
+const cleanup = new FinalizationRegistry<{
+  backend: TerminalBackend;
+  handle: string;
+}>(({ backend, handle }) => {
+  try {
+    backend({ handle, close: true });
+  } catch {
+    /* The bridge may have shut down. */
+  }
+});
+
+/** A PTY screen. Writes advance the parser immediately. Only readers pull cells. */
 export class VTerminal {
-  readonly #term: InstanceType<typeof xtermHeadless.Terminal>;
+  readonly #backend: TerminalBackend;
+  readonly #handle: string;
+  #frame: TerminalFrame;
   #rows: number;
   #cols: number;
+  #closed = false;
   #dirty = new Set<number>();
-  #prevSnapshot: string[] = [];
-  #allDirty = true;
+  #previous: string[] = [];
 
-  /**
-   * Create a blank terminal of the given size, with no scrollback.
-   *
-   * @param rows - Height in rows.
-   * @param cols - Width in columns.
-   */
-  constructor(rows: number, cols: number) {
+  constructor(
+    rows: number,
+    cols: number,
+    backend: TerminalBackend = nativeTerminal,
+  ) {
+    this.#backend = backend;
+    const frame = backend({ rows, cols });
+    if (!frame.handle || frame.error)
+      throw new Error(frame.error ?? "Missing terminal handle");
+    this.#handle = frame.handle;
+    this.#frame = frame;
     this.#rows = rows;
     this.#cols = cols;
-    this.#term = new xtermHeadless.Terminal({
-      cols,
+    cleanup.register(this, { backend, handle: this.#handle }, this);
+  }
+
+  #update(rows: number, cols: number, data: string, snapshot = false): void {
+    if (this.#closed) throw new Error("Terminal closed");
+    const frame = this.#backend({
+      handle: this.#handle,
       rows,
-      allowProposedApi: true,
-      scrollback: 0,
+      cols,
+      data,
+      snapshot,
     });
-
-    this.#prevSnapshot = Array.from({ length: rows }, () => "");
-    this.#allDirty = true;
+    if (frame.error) throw new Error(frame.error);
+    this.#frame = frame;
   }
 
-  /** Feed raw PTY data (async — xterm processes in microtasks). */
+  get #lines(): Lines {
+    if (this.#frame.lines === undefined)
+      this.#update(this.rows, this.cols, "", true);
+    if (!this.#frame.lines) throw new Error("Missing terminal snapshot");
+    return this.#frame.lines;
+  }
+
   write(data: string): void {
-    this.#term.write(data);
+    this.#update(this.rows, this.cols, data);
   }
-
-  /** Feed raw PTY data and wait for processing to complete. */
   writeAsync(data: string): Promise<void> {
-    return new Promise((resolve) => {
-      this.#term.write(data, () => resolve());
-    });
+    return Promise.try(() => this.write(data));
   }
-
-  /** Resize the terminal. */
   resize(rows: number, cols: number): void {
+    this.#update(rows, cols, "");
     this.#rows = rows;
     this.#cols = cols;
-    this.#term.resize(cols, rows);
-    this.#prevSnapshot = Array.from({ length: rows }, () => "");
-    this.#allDirty = true;
+    this.markAllDirty();
   }
-
-  /** Height in rows. */
   get rows(): number {
     return this.#rows;
   }
-
-  /** Width in columns. */
   get cols(): number {
     return this.#cols;
   }
-
-  /** Access the xterm active buffer. */
-  get activeBuffer(): InstanceType<
-    typeof xtermHeadless.Terminal
-  >["buffer"]["active"] {
-    return this.#term.buffer.active;
-  }
-
-  /** Get cursor column. */
   get cursorCol(): number {
-    return this.#term.buffer.active.cursorX;
+    return this.#frame.cursor?.x ?? 0;
   }
-
-  /** Get cursor row. */
   get cursorRow(): number {
-    return this.#term.buffer.active.cursorY;
+    return this.#frame.cursor?.y ?? 0;
   }
-
-  /** Cursor visibility (DECTCEM). */
   get cursorVisible(): boolean {
-    return true;
+    return !this.#frame.cursor?.hidden;
   }
 
-  /**
-   * Compute dirty lines by diffing current screen against previous snapshot.
-   * Called lazily at render time.
-   */
+  get activeBuffer(): TerminalBuffer {
+    const lines = this.#lines;
+    const cols = this.cols;
+    return {
+      cursorX: this.cursorCol,
+      cursorY: this.cursorRow,
+      type: this.#frame.alternate ? "alternate" : "normal",
+      length: this.rows,
+      getLine: (row: number) => {
+        const line = lines[row];
+        return line === undefined ? undefined : bufferLine(line, cols);
+      },
+    };
+  }
+
   getDirtyLines(): ReadonlySet<number> {
-    if (this.#allDirty) {
-      const all = new Set<number>();
-      for (let r = 0; r < this.#rows; r++) all.add(r);
-      return all;
-    }
-
-    this.#dirty.clear();
-    const buf = this.#term.buffer.active;
-
-    for (let r = 0; r < this.#rows; r++) {
-      const line = buf.getLine(r);
-      const content = line?.translateToString(true) ?? "";
-      if (content !== this.#prevSnapshot[r]) {
-        this.#dirty.add(r);
-      }
-    }
-
-    // Cursor row is always dirty (cursor may have moved)
-    this.#dirty.add(this.cursorRow);
-
-    return this.#dirty;
+    const dirty = new Set(this.#dirty);
+    this.#lines.forEach((line, row) => {
+      if (this.#previous[row] !== JSON.stringify(line)) dirty.add(row);
+    });
+    dirty.add(this.cursorRow);
+    return dirty;
   }
-
-  /** Snapshot current screen for next dirty diff. */
   clearDirty(): void {
-    this.#allDirty = false;
-    const buf = this.#term.buffer.active;
-    for (let r = 0; r < this.#rows; r++) {
-      this.#prevSnapshot[r] = buf.getLine(r)?.translateToString(true) ?? "";
-    }
+    this.#previous = this.#lines.map((line) => JSON.stringify(line));
+    this.#dirty.clear();
   }
-
-  /** Mark all lines dirty. */
   markAllDirty(): void {
-    this.#allDirty = true;
+    this.#previous = [];
   }
-
-  /** Mark a specific line dirty. */
   markLineDirty(row: number): void {
     this.#dirty.add(row);
   }
-
-  /** This terminal; kept for callers written against the earlier screen API. */
   getScreen(): VTerminal {
     return this;
   }
-
-  /** The cursor position, 0-based, and whether it is visible. */
   getCursor(): { row: number; col: number; visible: boolean } {
     return {
       row: this.cursorRow,
       col: this.cursorCol,
       visible: this.cursorVisible,
     };
+  }
+  close(): void {
+    if (this.#closed) return;
+    this.#backend({ handle: this.#handle, close: true });
+    cleanup.unregister(this);
+    this.#closed = true;
+  }
+  [Symbol.dispose](): void {
+    this.close();
   }
 }

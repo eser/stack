@@ -85,6 +85,7 @@ func runInheritingStdio(ctx context.Context, e *env, name string, args []string,
 func builtinCommands(e *env) []*clifx.Command {
 	return []*clifx.Command{
 		versionCommand(e),
+		skillsCommand(e),
 		installCommand(e),
 		updateCommand(e),
 		uninstallCommand(e),

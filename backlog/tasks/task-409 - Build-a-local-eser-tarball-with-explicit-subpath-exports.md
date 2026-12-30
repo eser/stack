@@ -1,9 +1,10 @@
 ---
 id: TASK-409
 title: Build a local eser tarball with explicit subpath exports
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-30T19:08:27Z'
+updated_date: '2026-12-30T19:25:50Z'
 labels:
   - migration
   - eser
@@ -23,6 +24,12 @@ Stage a single candidate from current sources without changing the live publish 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Generate JavaScript and declaration entries from the map and reject collisions or missing files.
-- [ ] #2 A clean project imports eser and eser/core/fp without I/O or CLI startup. The tarball version matches VERSION.
+- [x] #1 Generate JavaScript and declaration entries from the map and reject collisions or missing files.
+- [x] #2 A clean project imports eser and eser/core/fp without I/O or CLI startup. The tarball version matches VERSION.
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Built the local tarball with separate root, subpath and bin. An external offline npm install loaded 56 fp exports and returned 5.1.0 from the bin.
+<!-- SECTION:FINAL_SUMMARY:END -->

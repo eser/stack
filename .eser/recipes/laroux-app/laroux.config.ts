@@ -1,4 +1,4 @@
-import type { UserConfig } from "@eserstack/laroux/config";
+import type { UserConfig } from "eser/laroux/config";
 
 const config: UserConfig = {
   // server: {

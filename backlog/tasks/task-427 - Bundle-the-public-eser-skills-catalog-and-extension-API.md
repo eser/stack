@@ -1,10 +1,10 @@
 ---
 id: TASK-427
 title: Bundle the public eser/skills catalog and extension API
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-30T19:13:01Z'
-updated_date: '2026-12-30T19:13:20Z'
+updated_date: '2026-12-30T19:46:48Z'
 labels:
   - skills
   - eser
@@ -26,6 +26,12 @@ Generate an offline versioned snapshot from public skill documents only. Expose 
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A clean npm consumer lists and reads bundled skills and substitutes its own source and renderer using public paths.
-- [ ] #2 The standalone CLI and package consume the same version and digests. Checks reject duplicate slugs, broken links, missing dependencies and private records.
+- [x] #1 A clean npm consumer lists and reads bundled skills and substitutes its own source and renderer using public paths.
+- [x] #2 The standalone CLI and package consume the same version and digests. Checks reject duplicate slugs, broken links, missing dependencies and private records.
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Go generates the versioned snapshot and digests. An offline npm consumer supplied a custom source and renderer and verified the installed content.
+<!-- SECTION:FINAL_SUMMARY:END -->

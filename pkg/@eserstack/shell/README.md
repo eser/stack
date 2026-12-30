@@ -479,13 +479,18 @@ await shell.tui.withRawMode(async () => {
 
 ### @eserstack/shell/vterm
 
-A virtual terminal backed by `@xterm/headless`, available as `shell.vterm`. Feed
-it raw PTY output and render the screen as ANSI for a TUI panel.
+A virtual terminal backed by Go's `muxfx/vt` via Ajan, available as `shell.vterm`. Feed
+it raw PTY output and render the screen as ANSI for a TUI panel. The default
+backend needs the native Ajan library. In the single-package distribution run
+`eser prefetch ajan` once. WASM omits the emulator to stay within its size
+budget. Pass a `TerminalBackend` as the third argument to use another backend.
+Each read of `activeBuffer` returns a snapshot of the current screen. Use
+`using` or call `close()` to release the handle.
 
 ```typescript
 import * as shell from "@eserstack/shell";
 
-const screen = new shell.vterm.VTerminal(24, 80);
+using screen = new shell.vterm.VTerminal(24, 80);
 await screen.writeAsync("\x1b[1mbuild\x1b[0m finished\r\n");
 
 const frame = shell.vterm.renderScreen(screen, {

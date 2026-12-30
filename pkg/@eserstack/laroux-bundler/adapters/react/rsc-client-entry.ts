@@ -14,7 +14,7 @@ import type { ClientComponent } from "./rsc-analyze.ts";
 const BOOTSTRAP_EXPORT = "@eserstack/laroux-react/client/bootstrap";
 
 /** What BOOTSTRAP_EXPORT resolves to, below the package root. */
-const BOOTSTRAP_EXPORT_SUFFIX = /\/client\/bootstrap(?:\/index\.ts)?$/;
+const BOOTSTRAP_EXPORT_SUFFIX = /\/client\/bootstrap(?:\/index\.[jt]s)?$/;
 
 /** Directory under distDir that holds the copied laroux-react files. */
 export const BOOTSTRAP_COPY_DIR = "_laroux-react";

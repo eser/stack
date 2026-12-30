@@ -1,0 +1,182 @@
+[
+  {
+    "topic": "Community",
+    "slug": "open-source",
+    "title": "Working in open source",
+    "summary": "Start with a change someone else can verify.",
+    "human": "A small reproduction, a correction to an example or a clear issue can help as much as a patch. If a setup command fails, record the environment, the command, the expected result and what actually happened. Ask before committing to a large redesign.",
+    "agent": "When helping with open source, read the target project's contribution rules. Reproduce the problem, agree on scope and explain how to verify the result.",
+    "source": "pkg/@eserstack/directives/03-contributing.md",
+    "dependencies": []
+  },
+  {
+    "topic": "Community",
+    "slug": "code-of-conduct",
+    "title": "Code of Conduct",
+    "summary": "Find the expectations for participation and the reporting process.",
+    "human": "Read the pledge and scope before applying the rules. If you need to report an incident, use the reporting section below. Its contacts and procedures belong to the eserstack community.",
+    "agent": "When reviewing a community interaction, preserve privacy and use the applicable community policy. Quote the reporting procedure accurately. Never contact anyone or adopt this policy on behalf of another project.",
+    "source": "pkg/@eserstack/directives/01-social.md",
+    "dependencies": []
+  },
+  {
+    "topic": "Community",
+    "slug": "contributing",
+    "title": "Contributing a change",
+    "summary": "Take a contribution from an issue through review.",
+    "human": "Pick a change with a clear outcome. For a documentation correction, show which step a reader could not follow and repeat it with the new wording. Check the project's contribution guide before opening a pull request.",
+    "agent": "For contributions, check local setup and contribution instructions, agree on scope and show how to verify the change. Keep contributor decisions with the contributor.",
+    "source": "pkg/@eserstack/directives/03-contributing.md",
+    "dependencies": ["code-of-conduct"]
+  },
+  {
+    "topic": "Design",
+    "slug": "technical-practices",
+    "title": "Technical decisions",
+    "summary": "Connect coding conventions to their reasons.",
+    "human": "Compare a bare function call with a namespaced one. Can you identify which module supplies the operation when two libraries use the same name? The examples below explain that choice and its trade-offs.",
+    "agent": "When choosing a convention, compare the technical directives to the target environment. Document the reason for each exception.",
+    "source": "pkg/@eserstack/directives/02-technical.md",
+    "dependencies": []
+  },
+  {
+    "topic": "Design",
+    "slug": "architecture-guidelines",
+    "title": "Architecture guidelines",
+    "summary": "Build a service that can use a different adapter.",
+    "human": "Suppose a compiler needs a file reader. Define the small interface beside the compiler. Supply the real reader in the application and a fake in tests. Verify that another project can make the same substitution.",
+    "agent": "When designing a module, put the service and its ports together in business. Inject explicit adapters. Test an external implementation using public imports.",
+    "source": ".agents/skills/architecture-guidelines/SKILL.md",
+    "dependencies": []
+  },
+  {
+    "topic": "Design",
+    "slug": "design-principles",
+    "title": "Design principles",
+    "summary": "Separate decisions from side effects.",
+    "human": "For an expiry check, read the clock once and pass the time into the comparison. A test can then exercise the exact deadline without sleeping.",
+    "agent": "When designing functions, pass explicit inputs, accept small interfaces and keep effects at the boundary. Verify edge cases with fixed inputs.",
+    "source": ".agents/skills/design-principles/SKILL.md",
+    "dependencies": []
+  },
+  {
+    "topic": "Development",
+    "slug": "coding-practices",
+    "title": "Coding practices",
+    "summary": "Make failures actionable.",
+    "human": "A message such as “could not open config.toml” tells the reader where to start. Preserve the underlying cause without logging credentials.",
+    "agent": "When reviewing code, check error propagation, explicit defaults, bounded work and cleanup. Log once at the handling boundary.",
+    "source": ".agents/skills/coding-practices/SKILL.md",
+    "dependencies": []
+  },
+  {
+    "topic": "Development",
+    "slug": "frontend-practices",
+    "title": "Frontend practices",
+    "summary": "Check interaction and accessibility together.",
+    "human": "Use the keyboard to open a dialog, reach each control, dismiss it and return to the original trigger. Repeat on a narrow screen.",
+    "agent": "When implementing an interface, use semantic controls, preserve focus and check keyboard access and responsive layouts.",
+    "source": ".agents/skills/frontend-practices/SKILL.md",
+    "dependencies": []
+  },
+  {
+    "topic": "Development",
+    "slug": "go-practices",
+    "title": "Go practices",
+    "summary": "Follow one operation through a Go service.",
+    "human": "Trace a request from the command to the adapter. Its cancellation should reach the final I/O operation. Verify that a cancelled call returns promptly.",
+    "agent": "When changing Go, propagate context, inject dependencies, wrap errors with context and run the relevant table tests and race checks.",
+    "source": ".agents/skills/go-practices/SKILL.md",
+    "dependencies": []
+  },
+  {
+    "topic": "Development",
+    "slug": "javascript-practices",
+    "title": "JavaScript and TypeScript practices",
+    "summary": "Keep module boundaries visible.",
+    "human": "Compare what a consumer imports with the declarations actually shipped. Test from an empty project to catch aliases that only resolve at home.",
+    "agent": "When changing JavaScript or TypeScript, inspect public imports, explicit types and async error paths. Verify emitted code from a consumer.",
+    "source": ".agents/skills/javascript-practices/SKILL.md",
+    "dependencies": []
+  },
+  {
+    "topic": "Development",
+    "slug": "security-practices",
+    "title": "Security practices",
+    "summary": "Decide where to validate input.",
+    "human": "A file picker can pass a path outside the project. Check it at the filesystem boundary even if the UI already filtered the input.",
+    "agent": "When handling untrusted data, validate it at entry, restrict filesystem access and keep secrets out of logs. Test rejection paths.",
+    "source": ".agents/skills/security-practices/SKILL.md",
+    "dependencies": []
+  },
+  {
+    "topic": "Development",
+    "slug": "tooling-standards",
+    "title": "Tooling standards",
+    "summary": "Keep local and CI tools in agreement.",
+    "human": "Find the package manager and version the project pins. Compare those with the failing environment before changing the lockfile.",
+    "agent": "When changing tools, read the local manifest and lockfile, use the pinned toolchain and explain new dependencies before adding them.",
+    "source": ".agents/skills/tooling-standards/SKILL.md",
+    "dependencies": []
+  },
+  {
+    "topic": "Collaboration",
+    "slug": "workflow-practices",
+    "title": "Workflow practices",
+    "summary": "Decide what to change and what to leave alone.",
+    "human": "Before fixing a failing test, inspect the working tree. A nearby edit may belong to someone else. Reproduce the failure, limit the patch and compare the final diff with your starting point.",
+    "agent": "When starting a change, inspect current work, establish scope and preserve unrelated edits. Verify the outcome and report skipped checks. Obtain explicit permission for commits and external writes.",
+    "source": ".agents/skills/workflow-practices/SKILL.md",
+    "dependencies": []
+  },
+  {
+    "topic": "Collaboration",
+    "slug": "documentation-conventions",
+    "title": "Documentation conventions",
+    "summary": "Write an example a new reader can run.",
+    "human": "Try the first example from an empty folder. If an import fails, check the published exports and list the missing prerequisite where the reader first needs it.",
+    "agent": "When editing documentation, identify the reader, check claims against sources, run examples and verify relative links.",
+    "source": ".agents/skills/documentation-conventions/SKILL.md",
+    "dependencies": []
+  },
+  {
+    "topic": "Collaboration",
+    "slug": "enrichment",
+    "title": "Refining a plan",
+    "summary": "Identify decisions that change the work.",
+    "human": "A request to speed up a build needs a baseline and an agreed target. Measure first and ask about trade-offs that measurements cannot settle.",
+    "agent": "When refining a plan, resolve facts from the project first. Group open decisions, explain options and record accepted constraints.",
+    "source": ".agents/skills/enrichment/SKILL.md",
+    "dependencies": []
+  },
+  {
+    "topic": "Collaboration",
+    "slug": "handoff",
+    "title": "Handing work over",
+    "summary": "Make the next step reproducible.",
+    "human": "Record the last passing command and the smallest failing example. A colleague can resume without replaying your whole session.",
+    "agent": "When handing work over, record scope, changed files, checks, unresolved decisions and the next executable step. Exclude credentials.",
+    "source": ".agents/skills/handoff/SKILL.md",
+    "dependencies": []
+  },
+  {
+    "topic": "Collaboration",
+    "slug": "eser-rules-manager",
+    "title": "Maintaining skills",
+    "summary": "Keep one owner for each rule.",
+    "human": "When two guides disagree about directory names, update the owning rule and point the other guide to it. Compare a sample answer before and after the edit.",
+    "agent": "When revising skills, locate the owning reference, update cross-links and test the intended behavior against the previous version.",
+    "source": ".agents/skills/eser-rules-manager/SKILL.md",
+    "dependencies": []
+  },
+  {
+    "topic": "Collaboration",
+    "slug": "release-and-ci",
+    "title": "Releases and CI",
+    "summary": "Follow the artifact from build to installation.",
+    "human": "After a partial release, check which version and digest are already available. Reuse the tested archive when resuming the operation.",
+    "agent": "When preparing a release, compare artifact digests, run consumer tests and verify the recovery procedure. Publishing requires explicit approval.",
+    "source": ".agents/skills/release-and-ci/SKILL.md",
+    "dependencies": []
+  }
+]

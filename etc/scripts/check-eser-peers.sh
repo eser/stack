@@ -1,0 +1,203 @@
+#!/bin/sh
+# Copyright 2023-present Eser Ozvataf and other contributors. All rights reserved. Apache-2.0 license.
+set -eu
+root=$PWD
+scratch=$(mktemp -d)
+trap 'rm -rf "$scratch"' EXIT
+go run ./cmd/eser kit add laroux-app --registry "$root/.eser/recipes.json" --cwd "$scratch" --no-install --var project_name=laroux-smoke
+node --input-type=module - "$scratch" <<\EOF
+import * as fs from "node:fs";
+const dir = process.argv[2];
+const m = JSON.parse(fs.readFileSync("etc/temp/eser-candidate/package.json"));
+const deps = {
+  ...m.peerDependencies,
+  eser: "file:" + process.cwd() + "/etc/temp/eser-" + m.version + ".tgz",
+  "@types/node": "^26.6.6",
+  "@types/react": "^19.3.0",
+  "@types/react-dom": "^19.3.0",
+  "@types/semver": "^7.8.0",
+};
+const p = JSON.parse(fs.readFileSync(dir + "/package.json"));
+p.packageManager = JSON.parse(fs.readFileSync("package.json")).packageManager;
+p.dependencies = { ...p.dependencies, ...deps };
+fs.writeFileSync(dir + "/package.json", JSON.stringify(p));
+EOF
+node etc/scripts/eser-inventory.ts > "$scratch/map.json"
+go build -o "$scratch/tool" ./cmd/eser
+find "$scratch/src" "$scratch/laroux.config.ts" -type f \( -name '*.ts' -o -name '*.tsx' \) -print | while IFS= read -r file; do
+  "$scratch/tool" codebase dist migrate-eser --map "$scratch/map.json" --file "$file" > "$file.new"
+  mv "$file.new" "$file"
+done
+cd "$scratch"
+pnpm install --ignore-scripts --prefer-offline
+unset ESER_AJAN_LIB_PATH ESER_AJAN_WASM_PATH
+export ESER_OFFLINE=1 ESER_CACHE_DIR="$PWD/cache"
+cat > extensions.ts <<'EOF'
+import * as ai from "eser/ai";
+import * as adapters from "eser/ai/adapters";
+import * as assert from "eser/core/test-kit/assert";
+import * as bundler from "eser/bundler";
+import * as laroux from "eser/laroux/bundler";
+import * as workflows from "eser/workflows/registry";
+const plugin: bundler.BundlerPlugin = {
+  name: "external",
+  setup(build) {
+    build.onResolve({ filter: /^fixture$/ }, () => ({
+      path: "fixture",
+      external: true,
+    }));
+  },
+};
+assert.assertEquals(plugin.name, "external");
+const framework: laroux.FrameworkPlugin = {
+  ...laroux.noopPlugin,
+  name: "external",
+};
+const context = laroux.createBuildContext(
+  {
+    projectRoot: process.cwd(),
+    srcDir: "src",
+    distDir: "dist",
+  } as laroux.BuildConfig,
+  { framework },
+);
+assert.assertEquals(context.plugin, framework);
+const tools = workflows.createRegistry();
+tools.register({
+  name: "fixture",
+  description: "External step",
+  run: async () => ({
+    name: "fixture",
+    passed: true,
+    issues: [],
+    mutations: [],
+    stats: {},
+  }),
+});
+assert.assert(tools.has("fixture"));
+const local: ai.ProviderFactory = {
+  provider: "local",
+  createModel: async (config) => ({
+    provider: "local",
+    modelId: config.model,
+    capabilities: [],
+    generateText: async () => {
+      throw new Error("offline");
+    },
+    async *streamText() {},
+    close: async () => {},
+    getRawClient: () => "custom",
+  }),
+};
+const registry = new ai.Registry({
+  factories: [
+    local,
+    adapters.openaiFactory,
+    adapters.anthropicFactory,
+    adapters.geminiFactory,
+    adapters.vertexaiFactory,
+    adapters.ollamaFactory,
+    adapters.claudeCodeFactory,
+    adapters.kiroFactory,
+    adapters.openCodeFactory,
+  ],
+});
+for (const factory of [
+  local,
+  adapters.openaiFactory,
+  adapters.anthropicFactory,
+  adapters.geminiFactory,
+  adapters.vertexaiFactory,
+  adapters.ollamaFactory,
+  adapters.claudeCodeFactory,
+  adapters.kiroFactory,
+  adapters.openCodeFactory,
+]) {
+  const provider = factory.provider;
+  const model = await registry.addModel(provider, {
+    provider,
+    model: "fixture",
+    apiKey: "offline",
+    properties: { binPath: process.execPath },
+  });
+  assert.assertEquals(model.modelId, "fixture");
+  await model.close();
+}
+EOF
+node extensions.ts
+node --input-type=module <<\EOF
+import * as fs from "node:fs";
+const keys = Object.keys(
+  JSON.parse(fs.readFileSync("node_modules/eser/package.json")).exports,
+).map((k) => "eser" + k.slice(1));
+fs.writeFileSync(
+  "check.ts",
+  keys
+    .map((k, i) => "import * as m" + i + " from " + JSON.stringify(k) + ";")
+    .join("\n"),
+);
+for (let key of keys) {
+  if (/\.worker$|bootstrap\/entry$|\/rsc\/flight-(edge|node)$/.test(key))
+    continue;
+  try {
+    await import(key);
+  } catch (error) {
+    console.log(key, error.message.slice(0, 130));
+    process.exitCode = 1;
+  }
+}
+EOF
+node --conditions=react-server --input-type=module -e "import \"eser/laroux/rsc/flight-edge\";import \"eser/laroux/rsc/flight-node\""
+"$root/node_modules/.bin/tsc" --ignoreConfig --module nodenext --target esnext --noEmit --types node,react,react-dom --strict check.ts extensions.ts
+node --input-type=module - "$root" <<\EOF
+import * as a from "eser/cli/assets";
+import * as fs from "node:fs/promises";
+const m = a.packaged();
+for (let component of ["ajan", "wasm", "eser", "noskills"])
+  await a.acquire(m, component, {
+    download: (asset) =>
+      fs.readFile(process.argv[2] + "/etc/temp/eser-assets/" + asset.name),
+  });
+EOF
+node --run build
+test -d dist/client
+if find dist/client -name '*.js' -exec grep -El 'node:child_process|dist/eser-bin/|laroux-server/cli' {} + | grep -q .; then exit 1; fi
+node --input-type=module <<\EOF
+import * as child from "node:child_process";
+import * as fs from "node:fs";
+import * as net from "node:net";
+import * as timers from "node:timers/promises";
+for (const mode of ["serve", "dev"]) {
+  const srv = net.createServer();
+  await new Promise((resolve) => srv.listen(0, "127.0.0.1", resolve));
+  const port = srv.address().port;
+  await new Promise((resolve) => srv.close(resolve));
+  const proc = child.spawn(
+    "node_modules/.bin/eser",
+    ["laroux", mode, "--port", String(port)],
+    {
+      detached: true,
+      stdio: ["ignore", fs.openSync(mode + ".log", "w"), "inherit"],
+    },
+  );
+  try {
+    let ready = false;
+    for (let i = 0; i < 70; i++) {
+      await timers.setTimeout(250);
+      if (proc.exitCode !== null) throw Error("early exit " + mode);
+      let res = await fetch("http://127.0.0.1:" + port + "/", {
+        signal: AbortSignal.timeout(3000),
+      }).catch(() => null);
+      if (!res) continue;
+      let text = await res.text();
+      console.log(mode, res.status, text.slice(0, 100));
+      if (!res.ok || !text.includes("html")) throw Error(text.slice(0, 600));
+      ready = true;
+      break;
+    }
+    if (!ready) throw Error("Timed out " + mode);
+  } finally {
+    if (proc.exitCode === null) process.kill(-proc.pid, "SIGKILL");
+  }
+}
+EOF

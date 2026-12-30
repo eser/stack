@@ -6,7 +6,7 @@
  * @module
  */
 
-import * as primitives from "@eserstack/primitives";
+import * as primitives from "eser/core/primitives";
 
 /**
  * Builds a greeting for `name`. An empty name is an expected failure, so it

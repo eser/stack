@@ -34,7 +34,7 @@
         { "source": "recipes/fp-pipe/pipe.ts", "target": "lib/fp/pipe.ts" }
       ],
       "dependencies": {
-        "npm": ["@eserstack/fp"]
+        "npm": ["eser"]
       }
     },
     {
@@ -102,8 +102,7 @@
         }
       ],
       "dependencies": {
-        "npm": ["@eserstack/laroux", "@eserstack/laroux-react"],
-        "npmDev": ["laroux"]
+        "npm": ["eser"]
       }
     },
     {

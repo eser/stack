@@ -1,9 +1,10 @@
 ---
 id: TASK-414
 title: Expose ajan bridge and WASM adapters under eser/ajan
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-30T19:08:29Z'
+updated_date: '2026-12-30T19:46:48Z'
 labels:
   - migration
   - eser
@@ -24,6 +25,12 @@ Wire the public bridge to verified assets. Preserve the Go and TypeScript bounda
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Exercise native and WASM adapters with shared fixtures and assert UNSUPPORTED_IN_WASM for unsupported calls.
-- [ ] #2 A consumer supplies a fake using the public contract. Loading the contract alone never initializes FFI.
+- [x] #1 Exercise native and WASM adapters with shared fixtures and assert UNSUPPORTED_IN_WASM for unsupported calls.
+- [x] #2 A consumer supplies a fake using the public contract. Loading the contract alone never initializes FFI.
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The external fixture loads a public fake, compares formatList on native and WASM and checks UNSUPPORTED_IN_WASM for terminal.
+<!-- SECTION:FINAL_SUMMARY:END -->

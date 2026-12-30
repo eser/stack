@@ -393,6 +393,9 @@ const packedPackages = async (packsDir: string): Promise<PackedPackage[]> => {
   return packages.filter((pkg) => pkg !== null);
 };
 
+export const needsReactServer = (specifier: string): boolean =>
+  /^(?:@eserstack|eser)\/laroux\/rsc\/flight-(?:node|edge)$/.test(specifier);
+
 const main = async (): Promise<void> => {
   const options = parseOptions(runtime.process.args);
   const packages = await packedPackages(options.packsDir);
@@ -472,7 +475,11 @@ const main = async (): Promise<void> => {
   await Promise.all([
     runtime.fs.writeTextFile(
       runtime.path.join(consumerDir, "check.mjs"),
-      runtimeCheckSource(importable),
+      runtimeCheckSource(importable.filter((name) => !needsReactServer(name))),
+    ),
+    runtime.fs.writeTextFile(
+      runtime.path.join(consumerDir, "check-server.mjs"),
+      runtimeCheckSource(importable.filter(needsReactServer)),
     ),
     runtime.fs.writeTextFile(
       runtime.path.join(consumerDir, "check.ts"),
@@ -496,6 +503,17 @@ const main = async (): Promise<void> => {
       await run(
         runtime.process.execPath(),
         ["--no-strip-types", "check.mjs"],
+        consumerDir,
+        RUN_TIMEOUT_MS,
+      )
+    ).trimEnd(),
+  );
+
+  console.log(
+    (
+      await run(
+        runtime.process.execPath(),
+        ["--no-strip-types", "--conditions=react-server", "check-server.mjs"],
         consumerDir,
         RUN_TIMEOUT_MS,
       )

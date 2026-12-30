@@ -1,9 +1,10 @@
 ---
 id: TASK-430
 title: Implement interactive and scripted eser skills install
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-30T19:13:02Z'
+updated_date: '2026-12-30T19:46:49Z'
 labels:
   - skills
   - eser
@@ -23,6 +24,12 @@ Use the public installer from the CLI. Offer searchable multi-selection and prev
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 TTY tests cover multiple choices, confirmation, cancel and repeat install. A dry run writes nothing.
-- [ ] #2 Without a terminal require explicit slugs and --dry-run or --yes. JSON stays parseable and --yes never overwrites local edits.
+- [x] #1 TTY tests cover multiple choices, confirmation, cancel and repeat install. A dry run writes nothing.
+- [x] #2 Without a terminal require explicit slugs and --dry-run or --yes. JSON stays parseable and --yes never overwrites local edits.
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+The external PTY selected multiple skills, declined and confirmed the plan, cancelled and repeated the installation. Noninteractive writes require explicit confirmation.
+<!-- SECTION:FINAL_SUMMARY:END -->

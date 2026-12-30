@@ -1,15 +1,14 @@
 // Copyright 2023-present Eser Ozvataf and other contributors. All rights reserved. Apache-2.0 license.
 
 /**
- * Renderer — converts xterm-headless buffer to ANSI escape sequences for TUI panels.
+ * Renderer — converts the terminal buffer to ANSI escape sequences for TUI panels.
  *
- * Reads cell data from xterm's IBufferCell API. Only emits foreground SGR codes;
+ * Reads cell data from the BufferCell API. Only emits foreground SGR codes;
  * background is intentionally omitted so the terminal's native background shows through.
  *
  * @module
  */
 
-import type * as xtermHeadless from "@xterm/headless";
 import * as terminal from "./terminal.ts";
 
 /** Where on the screen to draw the terminal, and how much of it. */
@@ -28,10 +27,10 @@ export type RenderState = {
 };
 
 /**
- * Build SGR codes for an xterm IBufferCell — foreground + attributes only.
+ * Build SGR codes for a terminal cell — foreground + attributes only.
  * Background is intentionally omitted for terminal transparency.
  */
-const cellToSGR = (cell: xtermHeadless.IBufferCell): string => {
+const cellToSGR = (cell: terminal.BufferCell): string => {
   const codes: number[] = [];
 
   if (cell.isBold() !== 0) codes.push(1);
@@ -62,7 +61,7 @@ const cellToSGR = (cell: xtermHeadless.IBufferCell): string => {
 };
 
 /** Check if a cell has default styling (no SGR needed). */
-const isDefaultCell = (cell: xtermHeadless.IBufferCell): boolean =>
+const isDefaultCell = (cell: terminal.BufferCell): boolean =>
   cell.getFgColorMode() === terminal.COLOR_MODE_DEFAULT &&
   cell.isBold() === 0 &&
   cell.isDim() === 0 &&
@@ -111,6 +110,7 @@ export const renderScreen = (
 
     for (let col = 0; col < renderCols; col++) {
       const cell = line?.getCell(col);
+      if (cell?.getWidth() === 0) continue;
       // An empty cell has no characters; draw it as a space.
       const chars = cell?.getChars() ?? "";
       const ch = chars === "" ? " " : chars;

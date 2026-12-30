@@ -1,9 +1,10 @@
 ---
 id: TASK-424
 title: Define the skills catalog and audience views
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-30T19:13:00Z'
+updated_date: '2026-12-30T19:25:51Z'
 labels:
   - skills
   - eser
@@ -23,6 +24,12 @@ Specify the slug, section audience, source, attribution, dependency and view met
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Show one worked human guide and agent checklist sharing a normative reference. Define fallback and JSON behavior.
-- [ ] #2 The inventory preserves links and distinguishes public material from project-local facts and private content.
+- [x] #1 Show one worked human guide and agent checklist sharing a normative reference. Define fallback and JSON behavior.
+- [x] #2 The inventory preserves links and distinguishes public material from project-local facts and private content.
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+ADR 0013 accepted. docs/agents/skills-catalog.md maps 18 topics and defines audience views, provenance and fallback.
+<!-- SECTION:FINAL_SUMMARY:END -->

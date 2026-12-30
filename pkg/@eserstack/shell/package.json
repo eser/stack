@@ -21,6 +21,7 @@
     "./exec": "./exec/mod.ts",
     "./env": "./env/mod.ts",
     "./tui": "./tui/mod.ts",
+    "./tui/prompts": "./tui/prompts.ts",
     "./tui/types": "./tui/types.ts",
     "./tui/colors": "./tui/colors.ts",
     "./vterm": "./vterm/mod.ts",
@@ -61,6 +62,10 @@
         "types": "./dist/tui/mod.d.ts",
         "import": "./dist/tui/mod.js"
       },
+      "./tui/prompts": {
+        "types": "./dist/tui/prompts.d.ts",
+        "import": "./dist/tui/prompts.js"
+      },
       "./tui/types": {
         "types": "./dist/tui/types.d.ts",
         "import": "./dist/tui/types.js"
@@ -91,8 +96,7 @@
     "@eserstack/functions": "workspace:*",
     "@eserstack/primitives": "workspace:*",
     "@eserstack/standards": "workspace:*",
-    "@eserstack/streams": "workspace:*",
-    "@xterm/headless": "^6.0.0"
+    "@eserstack/streams": "workspace:*"
   },
   "devDependencies": {
     "@eserstack/test-kit": "workspace:*"

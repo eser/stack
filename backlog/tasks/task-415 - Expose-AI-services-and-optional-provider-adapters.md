@@ -1,9 +1,10 @@
 ---
 id: TASK-415
 title: Expose AI services and optional provider adapters
-status: To Do
+status: Done
 assignee: []
 created_date: '2026-12-30T19:08:30Z'
+updated_date: '2026-12-30T20:00:23Z'
 labels:
   - migration
   - eser
@@ -23,6 +24,12 @@ Map AI and agents into eser/ai. Put consumed ports beside services under busines
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 A consumer replaces a completion provider without any installed SDK using only published types.
-- [ ] #2 Each supported provider passes an offline fixture with its declared dependencies. Missing peers affect only that adapter.
+- [x] #1 A consumer replaces a completion provider without any installed SDK using only published types.
+- [x] #2 Each supported provider passes an offline fixture with its declared dependencies. Missing peers affect only that adapter.
 <!-- AC:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Verified a custom registry factory, missing SDK isolation and offline model creation with all eight TypeScript adapter factories from the packed consumer.
+<!-- SECTION:FINAL_SUMMARY:END -->

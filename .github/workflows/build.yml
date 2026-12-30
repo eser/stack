@@ -574,6 +574,9 @@ jobs:
     permissions:
       contents: write
 
+    outputs:
+      reuse: ${{ steps.recover.outputs.reuse }}
+
     steps:
       # Only CHANGELOG.md, VERSION and the dependency-free notes extractor are
       # read from the checkout. No token is written to .git/config: nothing in
@@ -657,6 +660,38 @@ jobs:
           fi
         env:
           GH_TOKEN: ${{ github.token }}
+
+      # Only this job can see draft assets. Keep the build and consumers read-only.
+      - name: Recover the original candidate when resuming
+        id: recover
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESUME: ${{ needs.release-gate.outputs.resume }}
+        run: |
+          set -euo pipefail
+          version=$(cat VERSION)
+          name="eser-$version.tgz"
+          names=$(gh release view "v$version" --json assets --jq '.assets[].name')
+          if grep -Fxq "$name" <<< "$names"; then
+            mkdir -p etc/temp/eser-assets
+            gh release download "v$version" -p "$name" -p "$name.sha512" -D etc/temp
+            test "$(sha512sum "etc/temp/$name" | cut -d' ' -f1)" = "$(cat "etc/temp/$name.sha512")"
+            gh release download "v$version" -p "*-v$version-*" -D etc/temp/eser-assets
+            find etc/temp/eser-assets -type f \( -name '*.zip' -o -name '*.tar.gz' -o -name '*.bundle' \) -delete
+            echo 'reuse=true' >> "$GITHUB_OUTPUT"
+          elif [ "$RESUME" = true ]; then
+            echo "::error::No tested tarball on this release. Resume the original workflow run."
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v7
+        if: steps.recover.outputs.reuse == 'true'
+        with:
+          name: recovered-eser
+          if-no-files-found: error
+          path: |
+            etc/temp/eser-*.tgz
+            etc/temp/eser-*.tgz.sha512
+            etc/temp/eser-assets/
 
   # ── Release: build ajan native libs (macOS) ───────────────────
   build-ajan-darwin:
@@ -847,30 +882,21 @@ jobs:
           name: native-payloads
           path: pkg/@eserstack/
       - run: pnpm install --frozen-lockfile
-      - name: Recover the original candidate when resuming
-        id: recover
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RESUME: ${{ needs.release-gate.outputs.resume }}
+      - uses: actions/download-artifact@v8
+        if: needs.release-notes.outputs.reuse == 'true'
+        with:
+          name: recovered-eser
+          path: etc/temp/
+      - name: Verify the recovered archive before running consumers
+        if: needs.release-notes.outputs.reuse == 'true'
         run: |
           set -euo pipefail
-          version=$(cat VERSION)
-          name="eser-$version.tgz"
-          names=$(gh release view "v$version" --json assets --jq '.assets[].name')
-          if grep -Fxq "$name" <<< "$names"; then
-            mkdir -p etc/temp/eser-candidate etc/temp/eser-assets
-            gh release download "v$version" -p "$name" -p "$name.sha512" -D etc/temp
-            test "$(sha512sum "etc/temp/$name" | cut -d' ' -f1)" = "$(cat "etc/temp/$name.sha512")"
-            tar -xOf "etc/temp/$name" package/package.json > etc/temp/eser-candidate/package.json
-            gh release download "v$version" -p "*-v$version-*" -D etc/temp/eser-assets
-            find etc/temp/eser-assets -type f \( -name '*.zip' -o -name '*.tar.gz' -o -name '*.bundle' \) -delete
-            echo 'reuse=true' >> "$GITHUB_OUTPUT"
-          elif [ "$RESUME" = true ]; then
-            echo "::error::No tested tarball on this release. Resume the original workflow run."
-            exit 1
-          fi
+          archive="etc/temp/eser-$(cat VERSION).tgz"
+          test "$(sha512sum "$archive" | cut -d' ' -f1)" = "$(cat "$archive.sha512")"
+          mkdir -p etc/temp/eser-candidate
+          tar -xOf "$archive" package/package.json > etc/temp/eser-candidate/package.json
       - name: Pack the complete native matrix once
-        if: steps.recover.outputs.reuse != 'true'
+        if: needs.release-notes.outputs.reuse != 'true'
         run: |
           pnpm -r build
           node etc/scripts/eser-candidate.ts --release-assets

@@ -93,7 +93,7 @@
     "lightningcss": "^1.33.0",
     "tailwindcss": "^4.3.5",
     "@tailwindcss/oxide": "^4.3.5",
-    "sharp": "^0.35.5"
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@eserstack/test-kit": "workspace:*"

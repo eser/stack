@@ -10,6 +10,12 @@ and this project adheres to
 
 ### Migration
 
+- Install `eser` and switch library imports to its public paths. For example,
+  change `@eserstack/streams` to `eser/core/streams`. Use `npx eser laroux`,
+  `npx eser noskills` and `npx eser posts` for the CLI tools. See the
+  [migration guide](docs/agents/eser-migration.md) for the import converter
+  and optional peer dependencies. The old packages remain available at
+  their previous versions.
 - Workflow step expressions (`if`, `loop.over` and `${{ }}`) run on a smaller
   evaluator instead of the Expr library, which kept about 2.5 MB of unused
   methods in the native library. It takes literals, member and index access,

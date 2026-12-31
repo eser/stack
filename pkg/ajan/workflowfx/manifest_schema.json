@@ -208,6 +208,11 @@
       "type": ["object", "null"],
       "description": "The tool's options, plus the engine directives below, which the engine keeps and the tool never sees.",
       "properties": {
+        "group": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_.-]*$",
+          "description": "Execution group selected by workflows run --group."
+        },
         "continueOnError": {
           "type": "boolean",
           "description": "Report a failing tool as a failed step instead of stopping the workflow."

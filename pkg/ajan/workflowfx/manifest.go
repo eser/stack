@@ -337,7 +337,7 @@ func childNode(node *yaml.Node, token string) *yaml.Node {
 
 // stepDirectives are the step option keys the engine consumes; the tool never
 // sees them.
-var stepDirectives = []string{"continueOnError", "timeout", "if", "bypass", "loop", "inputSchema"} //nolint:gochecknoglobals
+var stepDirectives = []string{"group", "continueOnError", "timeout", "if", "bypass", "loop", "inputSchema"} //nolint:gochecknoglobals
 
 func buildManifest(file string, root *yaml.Node, raw any) (*WorkflowsConfig, error) {
 	top, _ := raw.(map[string]any)
@@ -441,6 +441,8 @@ func buildStep(step any) (StepConfig, error) {
 		}
 
 		switch key {
+		case "group":
+			cfg.Group, _ = value.(string)
 		case "continueOnError":
 			cfg.ContinueOnError, _ = value.(bool)
 		case "bypass":

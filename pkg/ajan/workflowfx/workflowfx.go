@@ -42,7 +42,7 @@
 // schema, docs/schema/manifest.json (embedded as manifest_schema.json), and
 // return the workflows as definitions and the scripts as ScriptConfig values.
 // A step is a tool name or a one-key map from the tool name to its options;
-// the keys continueOnError, timeout (seconds), if, bypass, loop and
+// the keys group, continueOnError, timeout (seconds), if, bypass, loop and
 // inputSchema are engine directives and are taken out of the options. Every
 // problem is a *ManifestError naming the file, the YAML path and the line:
 //

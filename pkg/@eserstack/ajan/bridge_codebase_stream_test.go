@@ -6,6 +6,8 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
+	"os"
 	"testing"
 )
 
@@ -34,20 +36,40 @@ func parseHandle(t *testing.T, raw string) string {
 	return resp.Handle
 }
 
+// Keep the walk larger than the stream buffer and independent of local build
+// outputs. Both validators see files with and without a trailing newline.
+func streamFixture(t *testing.T) {
+	t.Helper()
+	t.Chdir(t.TempDir())
+
+	for i := range 20 {
+		content := "package fixture\n"
+		if i%2 == 0 {
+			content = "\ufeffpackage fixture"
+		}
+		if err := os.WriteFile(fmt.Sprintf("file%d.go", i), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 // TestCodebaseWalkStreamDrainNoLeak verifies that fully draining 1000 walk
 // streams leaves zero handles in the map.
 func TestCodebaseWalkStreamDrainNoLeak(t *testing.T) {
 	const iterations = 1000
 
+	streamFixture(t)
+
 	for range iterations {
 		raw := bridgeCodebaseWalkFilesStreamCreate(`{"dir":".", "gitAware":false}`)
 		handle := parseHandle(t, raw)
 
-		for {
-			item := bridgeCodebaseWalkFilesStreamRead(handle)
-			if item == "null" {
-				break
-			}
+		count := 0
+		for bridgeCodebaseWalkFilesStreamRead(handle) != "null" {
+			count++
+		}
+		if count != 20 {
+			t.Fatalf("unexpected stream length %d", count)
 		}
 	}
 
@@ -64,6 +86,8 @@ func TestCodebaseWalkStreamDrainNoLeak(t *testing.T) {
 // streams leaves zero handles in the map.
 func TestCodebaseWalkStreamCloseNoLeak(t *testing.T) {
 	const iterations = 1000
+
+	streamFixture(t)
 
 	for range iterations {
 		raw := bridgeCodebaseWalkFilesStreamCreate(`{"dir":".", "gitAware":false}`)
@@ -82,10 +106,10 @@ func TestCodebaseWalkStreamCloseNoLeak(t *testing.T) {
 
 // TestCodebaseValidateStreamDrainNoLeak verifies that fully draining 1000
 // validate streams leaves zero handles in the map.
-// Scoped to "eof" and "bom" validators to avoid expensive regex validators
-// (e.g. secrets) that can stack-overflow on large files in this package.
 func TestCodebaseValidateStreamDrainNoLeak(t *testing.T) {
 	const iterations = 1000
+
+	streamFixture(t)
 
 	for range iterations {
 		raw := bridgeCodebaseValidateFilesStreamCreate(
@@ -93,11 +117,12 @@ func TestCodebaseValidateStreamDrainNoLeak(t *testing.T) {
 		)
 		handle := parseHandle(t, raw)
 
-		for {
-			item := bridgeCodebaseValidateFilesStreamRead(handle)
-			if item == "null" {
-				break
-			}
+		count := 0
+		for bridgeCodebaseValidateFilesStreamRead(handle) != "null" {
+			count++
+		}
+		if count != 2 {
+			t.Fatalf("unexpected stream length %d", count)
 		}
 	}
 
@@ -112,10 +137,10 @@ func TestCodebaseValidateStreamDrainNoLeak(t *testing.T) {
 
 // TestCodebaseValidateStreamCloseNoLeak verifies that force-closing 1000
 // validate streams leaves zero handles in the map.
-// Scoped to "eof" and "bom" validators to avoid expensive regex validators
-// (e.g. secrets) that can stack-overflow on large files in this package.
 func TestCodebaseValidateStreamCloseNoLeak(t *testing.T) {
 	const iterations = 1000
+
+	streamFixture(t)
 
 	for range iterations {
 		raw := bridgeCodebaseValidateFilesStreamCreate(

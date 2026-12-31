@@ -95,6 +95,7 @@ func workflowsRunCommand(e *env) *clifx.Command {
 			fs.StringVar(workflow, "w", "", "same as --workflow")
 			fs.Bool("fix", false, "apply fixes: fixCommand for shell steps, file fixes for validators")
 			fs.Bool("dry-run", false, "never run a fixCommand and write no file")
+			fs.String("group", "", "run steps in this execution group (intersects --only)")
 			fs.String("only", "", "run only the steps with this tool or step name")
 			fs.String("config", ".", "the directory that holds .eser/manifest.yml")
 			verbose := fs.Bool("verbose", false, "print the issues of passing steps too")
@@ -124,6 +125,7 @@ func runWorkflows(c *clifx.Context, e *env) error {
 		Root:        root,
 		Fix:         c.Bool("fix"),
 		DryRun:      c.Bool("dry-run"),
+		Group:       c.String("group"),
 		Only:        c.String("only"),
 		Args:        append([]string{}, c.Args...),
 		Event:       c.String("event"),

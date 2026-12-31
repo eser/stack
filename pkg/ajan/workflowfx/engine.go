@@ -75,6 +75,14 @@ func RunWorkflow(
 	registry *Registry,
 	opts *RunOptions,
 ) (*WorkflowResult, error) {
+	if err := checkSelection([]*WorkflowDefinition{workflow}, opts); err != nil {
+		return nil, err
+	}
+
+	return runSteps(ctx, workflow, registry, opts)
+}
+
+func runSteps(ctx context.Context, workflow *WorkflowDefinition, registry *Registry, opts *RunOptions) (*WorkflowResult, error) {
 	start := time.Now()
 	steps := make([]StepResult, 0, len(workflow.Steps))
 	passed := true
@@ -93,7 +101,7 @@ func RunWorkflow(
 		step := queue[0]
 		queue = queue[1:]
 
-		if opts != nil && opts.Only != "" && !stepMatches(&step, opts.Only) {
+		if !opts.Selects(&step) {
 			continue
 		}
 
@@ -309,23 +317,24 @@ func RunWorkflow(
 	}, nil
 }
 
-// stepMatches reports whether a step answers to name: its tool name, or its
-// name option, which is the display name of a shell step.
-func stepMatches(step *StepConfig, name string) bool {
-	if step.Name == name {
+// Selects reports whether both the group and the tool or display name match.
+func (opts *RunOptions) Selects(step *StepConfig) bool {
+	if opts == nil {
 		return true
 	}
 
-	display, ok := step.Options["name"].(string)
+	if opts.Group != "" && step.Group != opts.Group {
+		return false
+	}
 
-	return ok && display == name
+	display, _ := step.Options["name"].(string)
+
+	return opts.Only == "" || opts.Only == step.Name || opts.Only == display
 }
 
-// checkOnly returns ErrNoStepSelected when opts.Only is set and no step of
-// the workflows matches it. Steps a tool adds at run time (NextSteps) are not
-// known here, so only the declared steps count.
-func checkOnly(workflows []*WorkflowDefinition, opts *RunOptions) error {
-	if opts == nil || opts.Only == "" {
+// Check all resolved workflows together. A group may span several workflows.
+func checkSelection(workflows []*WorkflowDefinition, opts *RunOptions) error {
+	if opts == nil || (opts.Only == "" && opts.Group == "") {
 		return nil
 	}
 
@@ -333,7 +342,7 @@ func checkOnly(workflows []*WorkflowDefinition, opts *RunOptions) error {
 
 	for _, w := range workflows {
 		for i := range w.Steps {
-			if stepMatches(&w.Steps[i], opts.Only) {
+			if opts.Selects(&w.Steps[i]) {
 				return nil
 			}
 
@@ -346,7 +355,7 @@ func checkOnly(workflows []*WorkflowDefinition, opts *RunOptions) error {
 		}
 	}
 
-	return fmt.Errorf("%w %q; the steps are: %s", ErrNoStepSelected, opts.Only, strings.Join(names, ", "))
+	return fmt.Errorf("%w (--group %q, --only %q); the steps are: %s", ErrNoStepSelected, opts.Group, opts.Only, strings.Join(names, ", "))
 }
 
 // buildStepOptions merges step-level options with run-level options.
@@ -430,14 +439,14 @@ func RunByEvent(
 		resolvedAll = append(resolvedAll, resolved)
 	}
 
-	if err := checkOnly(resolvedAll, opts); err != nil {
+	if err := checkSelection(resolvedAll, opts); err != nil {
 		return nil, err
 	}
 
 	results := make([]*WorkflowResult, 0, len(resolvedAll))
 
 	for _, resolved := range resolvedAll {
-		result, err := RunWorkflow(ctx, resolved, registry, opts)
+		result, err := runSteps(ctx, resolved, registry, opts)
 		if err != nil {
 			return nil, err
 		}
@@ -477,9 +486,9 @@ func RunWorkflowWithConfig(
 		return nil, err
 	}
 
-	if err := checkOnly([]*WorkflowDefinition{resolved}, opts); err != nil {
+	if err := checkSelection([]*WorkflowDefinition{resolved}, opts); err != nil {
 		return nil, err
 	}
 
-	return RunWorkflow(ctx, resolved, registry, opts)
+	return runSteps(ctx, resolved, registry, opts)
 }

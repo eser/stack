@@ -10,27 +10,40 @@ workflows:
       # third-party/ holds in-tree forks that keep upstream's bytes as they are
       # (third-party/jsonschema/FORK.md).
       - validate-eof:
+          group: conventions
           exclude: ["third-party/"]
       - validate-trailing-whitespace:
+          group: conventions
           exclude: ["third-party/"]
       - validate-bom:
+          group: conventions
           exclude: ["third-party/"]
       - validate-line-endings:
+          group: conventions
           exclude: ["third-party/"]
       - validate-large-files:
+          group: conventions
           maxKb: 1024
-      - validate-case-conflict
-      - validate-merge-conflict
+      - validate-case-conflict:
+          group: conventions
+      - validate-merge-conflict:
+          group: conventions
       - validate-json:
+          group: conventions
           exclude:
             - ".eser/recipes/"
             - "tsconfig.json"
-      - validate-toml
+      - validate-toml:
+          group: conventions
       - validate-yaml:
+          group: conventions
           allowMultipleDocuments: true
-      - validate-symlinks
-      - validate-shebangs
+      - validate-symlinks:
+          group: conventions
+      - validate-shebangs:
+          group: conventions
       - validate-secrets:
+          group: conventions
           allowMissingCredentials: true
           exclude:
             # Agent skill definitions whose security rules teach by
@@ -40,6 +53,7 @@ workflows:
             - ".claude/skills/"
             - ".agents/skills/"
       - validate-filenames:
+          group: conventions
           rules:
             - directory: "cmd/"
               convention: "snake_case"
@@ -90,13 +104,16 @@ workflows:
                 # In-tree fork that keeps upstream's file names
                 # (third-party/jsonschema/FORK.md).
                 - "third-party/"
-      - validate-submodules
+      - validate-submodules:
+          group: conventions
       - validate-licenses:
+          group: conventions
           exclude:
             - ".eser/recipes/"
             # Upstream's own Apache-2.0 headers stay as they are.
             - "third-party/"
       - validate-runtime-js-apis:
+          group: conventions
           exclude:
             - "pkg/@eserstack/standards/cross-runtime/"
             # Release tooling: runs from a fresh checkout after publish and must
@@ -140,6 +157,7 @@ workflows:
             - "pkg/@eserstack/ajan/ffi/resolve.test.ts"
             - "pkg/@eserstack/ajan/wasm/resolve.test.ts"
       - validate-self-imports:
+          group: conventions
           exclude:
             # Tests are not part of the published module graph.
             - ".test.ts"
@@ -148,18 +166,22 @@ workflows:
       # violations are listed in .eser/baselines/code-conventions.json; only
       # new ones fail. Shrink the baseline after migrating files with
       # `go run ./cmd/eser codebase validate-code-conventions --write-baseline`.
-      - validate-code-conventions
+      - validate-code-conventions:
+          group: conventions
       # camelCase declared names and TODO(TASK-<number>) comments, which oxlint
       # does not check (decision-21, decision-34).
       - validate-naming-and-todos:
+          group: conventions
           exclude:
             - ".eser/recipes/"
             # Generated from the descriptions of the Go functions, one of which
             # is about TODO comments; the Go source is where a name is checked.
             - "@eserstack/codebase/native-functions.ts"
       - validate-server-loc:
+          group: conventions
           directory: "pkg/ajan/noskillsserverfx"
       - validate-error-coverage:
+          group: conventions
           file: "pkg/ajan/noskillsserverfx/errors.go"
           errorObjects:
             - NSError
@@ -175,6 +197,7 @@ workflows:
       # GOWORK=off: the artifact must resolve from pkg/@eserstack/ajan/go.mod
       # alone, not the repo-root workspace (see go.work).
       - shell:
+          group: typescript
           name: build-native-lib
           # The WASM profile too: the WASM loader tests load it, and the check
           # fails a profile over its size limits or with a forbidden package.
@@ -185,19 +208,23 @@ workflows:
       # `workspaces` and fail when it lists none, so they run after the native
       # library they call is rebuilt.
       # No dependency cycles between packages:
-      - validate-circular-deps
+      - validate-circular-deps:
+          group: typescript
       # Export sub-paths are kebab-case:
-      - validate-export-names
+      - validate-export-names:
+          group: typescript
       # The import rules of the laroux packages (decision-46, decision-53). The
       # importers of the deprecated packages are listed in
       # .eser/baselines/laroux-deprecated-importers.json, which only shrinks: a
       # stale entry fails. The workerd-graph check needs the bundle graph and
       # runs at build time in laroux-server (TASK-312, TASK-318).
-      - validate-laroux-boundaries
+      - validate-laroux-boundaries:
+          group: typescript
       # Every library's build script, files list, publishConfig.exports and
       # tsconfig.build.json match its exports (TASK-232). The fix command
       # writes them.
       - shell:
+          group: typescript
           name: library-manifests
           command: node ./etc/scripts/gen-library-manifests.ts --check
           fixCommand: node ./etc/scripts/gen-library-manifests.ts
@@ -207,6 +234,7 @@ workflows:
       # change to a Go function that leaves them behind fails here. The fix
       # command writes them.
       - shell:
+          group: typescript
           name: native-function-types
           command: go run ./cmd/eser codebase native-types --check
           fixCommand: go run ./cmd/eser codebase native-types
@@ -214,11 +242,13 @@ workflows:
 
       # TypeScript checks, on the tools pinned in the root package.json.
       - shell:
+          group: typescript
           name: formatter
           command: pnpm exec oxfmt --check
           fixCommand: pnpm exec oxfmt
           timeout: 120
       - shell:
+          group: typescript
           name: linter
           command: pnpm exec oxlint
           fixCommand: pnpm exec oxlint --fix
@@ -226,6 +256,7 @@ workflows:
       # tsconfig.json sets noEmit; the flag keeps the step a check even if
       # that changes.
       - shell:
+          group: typescript
           name: type-check
           command: pnpm exec tsc --noEmit
           timeout: 300
@@ -235,6 +266,7 @@ workflows:
       # test (a leaked timer or socket) hangs until the step timeout stops the
       # run. Never add --test-force-exit: it hides exactly those leaks.
       - shell:
+          group: typescript
           name: tests
           command: node --test --experimental-test-coverage
             --test-timeout=120000
@@ -259,6 +291,7 @@ workflows:
       # forced GOWORK=off on release builds so shipped artifacts still resolved
       # from the bridge's own go.mod. Two `cd`s are cheaper than that.
       - shell:
+          group: go-lint
           name: go-check
           command: "go vet ./... && go build ./... &&
             cd pkg/@eserstack/ajan && go vet ./... && go build ./..."
@@ -267,6 +300,7 @@ workflows:
       # `go tool golangci-lint` cannot resolve it from inside the bridge
       # module. Build it once from root, then run that binary in both.
       - shell:
+          group: go-lint
           name: go-lint
           command: "go build -o etc/temp/golangci-lint
             github.com/golangci/golangci-lint/v2/cmd/golangci-lint &&
@@ -279,6 +313,7 @@ workflows:
             ./..."
           timeout: 300
       - shell:
+          group: go-tests
           name: go-tests
           command: "go test -race ./... &&
             cd pkg/@eserstack/ajan && go test -race ./..."
@@ -287,6 +322,7 @@ workflows:
       # hash of `go mod vendor` and changes with go.sum (TASK-261). The fix
       # command writes the new value.
       - shell:
+          group: go-lint
           name: nix-vendor-hash
           command: go run ./cmd/eser codebase dist nix-vendor-hash --check
           fixCommand: go run ./cmd/eser codebase dist nix-vendor-hash

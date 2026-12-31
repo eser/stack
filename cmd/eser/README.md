@@ -61,6 +61,10 @@ a step fails.
   `validate-line-endings` and `validate-licenses`; a validator whose fixes
   remove every issue passes. `--dry-run` runs no `fixCommand` and writes no
   file.
+- `--group typescript` selects steps with `group: typescript` in their tool
+  options, in manifest order. Combine it with `--only` to require both matches.
+  An empty selection fails. Omit both flags to run all steps, including those
+  without a group.
 - `--only <name>` runs only the steps whose tool name or `name` is `<name>`, so
   it selects a validator or a shell step; a filter that selects no step fails
   and lists the steps.

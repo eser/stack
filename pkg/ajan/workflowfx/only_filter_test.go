@@ -88,3 +88,34 @@ func TestOnlyThatSelectsNothingFails(t *testing.T) {
 		t.Errorf("RunWorkflowWithConfig with an unmatched --only: got %v, want ErrNoStepSelected", err)
 	}
 }
+
+func TestExecutionGroup(t *testing.T) {
+	t.Parallel()
+	wf := workflowfx.Create("ci").On("push").
+		Step("a", workflowfx.StepOpts{"group": "fast"}).
+		Step("b", workflowfx.StepOpts{"group": "slow"}).
+		Step("c", workflowfx.StepOpts{"group": "fast"}).Step("d").MustBuild()
+	if _, ok := wf.Steps[0].Options["group"]; ok {
+		t.Fatal("builder leaked group to tool")
+	}
+	for _, tc := range []struct{ group, only, want string }{
+		{"", "", "abcd"}, {"fast", "", "ac"}, {"fast", "c", "c"}, {"fast", "b", ""}, {"missing", "", ""},
+	} {
+		t.Run(tc.group+"/"+tc.only, func(t *testing.T) {
+			t.Parallel()
+			var ran strings.Builder
+			r := reg(&passingTool{name: "a"}, &passingTool{name: "b"}, &passingTool{name: "c"}, &passingTool{name: "d"})
+			opts := &workflowfx.RunOptions{Group: tc.group, Only: tc.only, OnStepStart: func(name string) { ran.WriteString(name) }} //nolint:exhaustruct
+			_, err := workflowfx.RunWorkflow(t.Context(), wf, r, opts)
+			if tc.want == "" && !errors.Is(err, workflowfx.ErrNoStepSelected) {
+				t.Fatalf("expected selection error, got %v", err)
+			}
+			if tc.want != "" && err != nil {
+				t.Fatal(err)
+			}
+			if ran.String() != tc.want {
+				t.Fatalf("ran %q, want %q", ran.String(), tc.want)
+			}
+		})
+	}
+}

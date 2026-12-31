@@ -227,3 +227,16 @@ func TestEveryManifestToolResolves(t *testing.T) {
 		}
 	}
 }
+
+func TestWorkflowsRunGroup(t *testing.T) {
+	t.Parallel()
+	manifest := strings.Replace(gateManifest, "name: formatter", "name: formatter\n          group: style", 1)
+	e := workflowEnv(t, manifest, map[string]string{"formatted.txt": ""})
+	args := []string{"workflows", "run", "-e", "precommit", "--group", "style", "--only", "validate-eof"}
+	if code := run(t.Context(), e, args[:6]); code != 0 || strings.Contains(output(e), "validate-eof") || !strings.Contains(output(e), "formatter....") {
+		t.Fatalf("group filter: %d %s", code, output(e))
+	}
+	if code := run(t.Context(), e, args); code != 1 {
+		t.Fatalf("empty intersection: exit %d", code)
+	}
+}

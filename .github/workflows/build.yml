@@ -42,6 +42,7 @@ on:
           - full
 
 permissions:
+  actions: read
   contents: write
   id-token: write
 
@@ -54,17 +55,45 @@ concurrency:
   cancel-in-progress: ${{ inputs.tag == '' && !startsWith(github.ref, 'refs/tags/') && github.ref != 'refs/heads/main' }}
 
 jobs:
-  # ── Always runs ─────────────────────────────────────────────────
-  # Deliberately runs on tag pushes too. `release` pushes the commit and the tag
-  # back to back, so the branch run and the tag run start almost together and the
-  # tag run never waits on the branch one -- re-running validate here is what
-  # makes the release verified by the same run that publishes it, rather than by
-  # a separate run that may still be in flight (or already red).
+  validation-plan:
+    name: Select validation source
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 2
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      reuse: ${{ steps.source.outputs.reuse }}
+    steps:
+      - uses: actions/checkout@v7
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Check for a completed main push
+        id: source
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if run=$(timeout 30 bash .github/scripts/trusted-main.sh); then
+            echo "reuse=true" >> "$GITHUB_OUTPUT"
+            echo "Reusing [verified main checks]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run)." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Running all checks on the tag." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   validate:
-    name: Validate
+    name: Validate (${{ matrix.group }})
+    needs: validation-plan
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [conventions, typescript, go-lint, go-tests]
     # Skipped when resuming a tag's post-publish stages: that tree was already
     # validated by the run that published it.
     if: >-
+      needs.validation-plan.outputs.reuse != 'true' &&
       !(github.event_name == 'workflow_dispatch' && inputs.tag != '' &&
         inputs.stage == 'post-publish')
     # ubicloud: the longest job of every run; cheaper ARM minutes, and it only
@@ -105,20 +134,29 @@ jobs:
           cache: true
           cache-dependency-path: go.sum
 
-      # The precommit workflow of .eser/manifest.yml, run by the Go eser
-      # (`go run ./cmd/eser ok`); its tests step writes the LCOV report to
-      # etc/coverage.lcov, which the upload below reads.
+      # Old tags have no group support. For full recovery run their original
+      # gate once, including coverage, instead of passing an unknown flag.
       - name: Run validation
-        run: pnpm ok
+        env:
+          GROUP: ${{ matrix.group }}
+          RESUME_TAG: ${{ inputs.tag }}
+        run: |
+          if [ -n "$RESUME_TAG" ] && ! grep -q 'group: go-tests' .eser/manifest.yml; then
+            if [ "$GROUP" = typescript ]; then pnpm ok; fi
+            exit 0
+          fi
+          if [ "$GROUP" = go-tests ]; then export GORACE=atexit_sleep_ms=0; fi
+          go run ./cmd/eser workflows run -e precommit --group "$GROUP"
 
       # Fails on vulnerabilities the code can reach, in the standard library
       # and dependencies of both Go modules. Not part of `pnpm ok`
       # because it needs the vulnerability database over the network.
       - name: Check Go vulnerabilities
+        if: matrix.group == 'go-lint'
         run: make vuln
 
       - name: Upload coverage
-        if: hashFiles('etc/coverage.lcov') != ''
+        if: matrix.group == 'typescript' && hashFiles('etc/coverage.lcov') != ''
         uses: codecov/codecov-action@v7
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
@@ -132,7 +170,9 @@ jobs:
   # test drives a mux session through the daemon over WebTransport.
   mux-no-js-runtime:
     name: Mux Sessions (no JS runtime)
+    needs: validation-plan
     if: >-
+      needs.validation-plan.outputs.reuse != 'true' &&
       !(github.event_name == 'workflow_dispatch' && inputs.tag != '' &&
         inputs.stage == 'post-publish')
     # GitHub-hosted: the stock image puts Node in /usr/local/bin, apart from the
@@ -197,14 +237,12 @@ jobs:
   # network, and main is the branch tags are cut from.
   preflight:
     name: Release Preflight
-    needs: validate
+    needs: validation-plan
     if: >-
-      !cancelled() && needs.validate.result == 'success' &&
-      (
-        github.ref == 'refs/heads/main' ||
-        startsWith(github.ref, 'refs/tags/v') ||
-        (github.event_name == 'workflow_dispatch' && inputs.tag != '' && inputs.stage == 'full')
-      )
+      needs.validation-plan.outputs.reuse != 'true' &&
+      ((inputs.tag == '' &&
+        (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))) ||
+      (github.event_name == 'workflow_dispatch' && inputs.tag != '' && inputs.stage == 'full'))
     # GitHub-hosted: talks to the npm registry and needs Go for the wasm builds.
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
@@ -239,6 +277,10 @@ jobs:
           cache: true
           cache-dependency-path: go.sum
 
+      - name: Test timing reports and upload retries offline
+        if: hashFiles('.github/scripts/test-pipeline.sh') != ''
+        run: bash .github/scripts/test-pipeline.sh
+
       # The preflight workflow of .eser/manifest.yml, run by the Go eser.
       - name: Run release preflight
         run: pnpm preflight
@@ -253,22 +295,29 @@ jobs:
   # this gate has just proven equals the tag.
   release-gate:
     name: Release Gate
-    needs: [validate, preflight]
-    # Two ways in: a human pushed a v* tag, or a human dispatched the workflow
-    # naming an existing tag to resume. A plain dispatch with no tag never
-    # reaches the release chain. Validate AND preflight must have passed on this
-    # tree; in post-publish resume both are skipped by design, and only then is
-    # `skipped` accepted.
+    needs:
+      - validation-plan
+      - validate
+      - mux-no-js-runtime
+      - preflight
+      - build-ajan-darwin
+      - compile-binaries
+    # Both native builds must succeed even when reusing verified checks.
     if: >-
       !cancelled() &&
+      needs.validation-plan.result == 'success' &&
+      needs.build-ajan-darwin.result == 'success' && needs.compile-binaries.result == 'success' &&
       (
-        (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-          && needs.validate.result == 'success' && needs.preflight.result == 'success')
+        (needs.validate.result == 'success' && needs.mux-no-js-runtime.result == 'success' &&
+          needs.preflight.result == 'success' &&
+          ((github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
+           (github.event_name == 'workflow_dispatch' && inputs.tag != '' && inputs.stage == 'full')))
         ||
-        (github.event_name == 'workflow_dispatch' && inputs.tag != '' &&
-          ((needs.validate.result == 'success' && needs.preflight.result == 'success') ||
-           (needs.validate.result == 'skipped' && needs.preflight.result == 'skipped'
-            && inputs.stage == 'post-publish')))
+        (((github.event_name == 'workflow_dispatch' && inputs.tag != '' && inputs.stage == 'post-publish') ||
+          (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') &&
+            needs.validation-plan.outputs.reuse == 'true')) &&
+          needs.validate.result == 'skipped' && needs.preflight.result == 'skipped' &&
+          needs.mux-no-js-runtime.result == 'skipped')
       )
     outputs:
       tag: ${{ steps.mode.outputs.tag }}
@@ -349,7 +398,6 @@ jobs:
   # ── Cross-runtime testing ──────────────────────────────────
   cross-runtime-test:
     name: Cross-Runtime Test (node on ${{ matrix.os }})
-    needs: validate
     # Skipped on tags: nothing in the release chain depends on this matrix, and
     # two more runners per tag is real cost. Note this is a cost trade, not a
     # guarantee -- the branch run covering this commit may still be running (or
@@ -428,7 +476,6 @@ jobs:
   # on Linux before release-gate.
   laroux-smoke:
     name: laroux Smoke Test
-    needs: validate
     if: "!startsWith(github.ref, 'refs/tags/') && inputs.tag == ''"
     permissions:
       contents: read
@@ -696,12 +743,9 @@ jobs:
   # ── Release: build ajan native libs (macOS) ───────────────────
   build-ajan-darwin:
     name: Build ajan (darwin)
-    needs: release-gate
-    # Explicit, with !cancelled(): a job without its own condition is skipped
-    # whenever ANY job upstream in the chain was skipped, and validate + preflight
-    # are skipped by design on a post-publish resume. Only the direct needs
-    # decide here.
-    if: "!cancelled() && needs.release-gate.result == 'success'"
+    if: >-
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
+      (github.event_name == 'workflow_dispatch' && inputs.tag != '')
     # macOS is the only place the darwin shared libraries can be built.
     runs-on: macos-latest
     timeout-minutes: 10
@@ -743,14 +787,9 @@ jobs:
   # ── Release: compile standalone binaries ──────────────────────
   compile-binaries:
     name: Compile Binaries
-    needs: [release-gate, build-ajan-darwin]
-    # Explicit, with !cancelled(): a job without its own condition is skipped
-    # whenever ANY job upstream in the chain was skipped, and validate + preflight
-    # are skipped by design on a post-publish resume. Only the direct needs
-    # decide here.
     if: >-
-      !cancelled() && needs.release-gate.result == 'success' &&
-      needs.build-ajan-darwin.result == 'success'
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) ||
+      (github.event_name == 'workflow_dispatch' && inputs.tag != '')
     # GitHub-hosted: cross-compilers from apt and the Go toolchain on a known
     # image; the artifacts it produces are what gets signed and shipped.
     runs-on: ubuntu-24.04-arm
@@ -786,12 +825,6 @@ jobs:
           sudo apt-get install -y -qq \
             gcc-x86-64-linux-gnu \
             gcc-mingw-w64-x86-64
-
-      - name: Download darwin dist
-        uses: actions/download-artifact@v8
-        with:
-          name: ajan-dist-darwin
-          path: pkg/@eserstack/ajan/dist/
 
       - name: Build Go shared libraries (linux + windows)
         run: |
@@ -881,6 +914,14 @@ jobs:
         with:
           name: native-payloads
           path: pkg/@eserstack/
+      - name: Download darwin dist
+        uses: actions/download-artifact@v8
+        with:
+          name: ajan-dist-darwin
+          path: pkg/@eserstack/ajan/dist/
+
+      - name: Stage the macOS libraries alongside Linux and Windows
+        run: make ajan-packages
       - run: pnpm install --frozen-lockfile
       - uses: actions/download-artifact@v8
         if: needs.release-notes.outputs.reuse == 'true'
@@ -1023,30 +1064,35 @@ jobs:
           done
 
       - name: Upload to GitHub Release
-        # One gh invocation per asset with a hard per-attempt timeout and
-        # retries: a single stalled multi-file upload hung for nine minutes
-        # with no output and took the whole job down.
+        # A stalled multi-file gh upload once blocked the job for nine minutes.
+        # Keep retries isolated per file and wait for all workers before publishing.
         run: |
-          VERSION=$(cat VERSION)
-          TAG="v$VERSION"
-          status=0
-          for asset in binaries/*.tar.gz binaries/*.zip binaries/*.bundle binaries/SHA256SUMS.txt; do
-            [ -e "$asset" ] || continue
-            ok=0
+          set -euo pipefail
+          TAG="v$(cat VERSION)"
+          export TAG
+          shopt -s nullglob
+          archives=(binaries/*.tar.gz binaries/*.zip)
+          (( ${#archives[@]} > 0 ))
+          assets=(binaries/SHA256SUMS.txt)
+          for archive in "${archives[@]}"; do
+            test -s "$archive.bundle"
+            assets+=("$archive" "$archive.bundle")
+          done
+          test -s binaries/SHA256SUMS.txt
+          upload_asset() {
+            local asset=$1 attempt
             for attempt in 1 2 3; do
               if timeout 180 gh release upload "$TAG" --clobber "$asset"; then
-                ok=1
-                break
+                return 0
               fi
               echo "::warning::upload of $asset failed (attempt $attempt)"
-              sleep $((attempt * 10))
+              if (( attempt < 3 )); then sleep $((attempt * 10)); fi
             done
-            if [ "$ok" -ne 1 ]; then
-              echo "::error::giving up on $asset"
-              status=1
-            fi
-          done
-          exit "$status"
+            echo "::error::giving up on $asset"
+            return 1
+          }
+          export -f upload_asset
+          printf '%s\0' "${assets[@]}" | xargs -0 -n 1 -P 4 bash -c 'upload_asset "$1"' _
         env:
           GH_TOKEN: ${{ github.token }}
 
@@ -1224,3 +1270,47 @@ jobs:
             git pull --rebase origin main
             git push origin HEAD:main
           }
+
+  timings:
+    name: Pipeline timings
+    needs:
+      - validation-plan
+      - validate
+      - mux-no-js-runtime
+      - preflight
+      - cross-runtime-test
+      - laroux-smoke
+      - windows-smoke
+      - build-ajan-darwin
+      - compile-binaries
+      - release-gate
+      - release-notes
+      - package-eser
+      - upload-assets
+      - publish
+      - update-homebrew
+      - update-nix-hashes
+    if: "!cancelled()"
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 3
+    continue-on-error: true
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - name: Summarize this attempt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          attempt="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT"
+          gh api "$attempt" > "$RUNNER_TEMP/timings.json"
+          gh api --paginate "$attempt/jobs?per_page=100" >> "$RUNNER_TEMP/timings.json"
+          jq -rsf .github/scripts/pipeline-timings.jq "$RUNNER_TEMP/timings.json" > "$GITHUB_STEP_SUMMARY"
+          if grep -Fq '> [!WARNING]' "$GITHUB_STEP_SUMMARY"; then
+            echo "::warning::Pipeline exceeded the elapsed target or the v6.0.1 runner usage baseline"
+          fi

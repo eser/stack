@@ -73,3 +73,41 @@ integrity. It cannot create an npm version. Never retag a published version.
   level; read-only jobs declare `contents: read`.
 - The Codecov upload in `validate` is non-failing when its secret is empty, so
   fork pull requests pass.
+
+## Timing and validation groups
+
+Use `pnpm ok` for the full local gate. To reproduce a single CI job, run
+`go run ./cmd/eser workflows run -e precommit --group typescript`. The other
+groups are `conventions`, `go-lint` and `go-tests`. Each step belongs to one
+group. Keep native builds in the TypeScript group before consumers and coverage.
+The Go test job sets `GORACE=atexit_sleep_ms=0` to avoid a delay per process.
+Both modules still run with `-race`.
+
+Tag pushes check for a completed, successful push of the same commit to main in
+the same repository and workflow. The latest attempt must contain all four
+validation groups, the mux check and preflight. An incomplete run, a missing
+check or an API error runs those checks on the tag. Manual recovery never uses
+this shortcut. Both native builds start independently. The release gate waits
+for them and the required checks before allowing writes. A failed validation
+can therefore consume extra build minutes. The upload job retries each file
+independently with up to four workers and keeps the draft private on failure.
+
+Read **Pipeline timings** in the Actions summary. The first attempt of a main
+push has a target under five minutes. A new tag has a target under ten minutes.
+The report warns when elapsed time reaches the target or runner time exceeds
+the corresponding v6.0.1 baseline. Retries, manual recovery and incomplete runs
+do not count toward these comparisons.
+
+| Baseline                                                          | Elapsed | First runner | Total runner time |
+| ----------------------------------------------------------------- | ------: | -----------: | ----------------: |
+| [Main](https://github.com/eser/stack/actions/runs/52890052661)    |   724 s |          3 s |           1,348 s |
+| [Release](https://github.com/eser/stack/actions/runs/52890233841) | 1,291 s |          4 s |           1,326 s |
+
+Elapsed time ends when the last workload finishes. Total runner time sums
+overlapping jobs and excludes the report itself. Compare like runner types
+before estimating cost. Different platforms have different rates. Check the
+validation source summary before comparing a tag that reused checks with one
+that ran them all.
+
+Run `bash .github/scripts/test-pipeline.sh` for offline checks of the summary,
+upload retries and trusted main selection.

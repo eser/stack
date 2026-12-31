@@ -41,11 +41,28 @@ func TestParseManifest_RepoManifest(t *testing.T) {
 		t.Errorf("default workflow: on %v, %d steps", def.On, len(def.Steps))
 	}
 
+	groups := map[string]int{"conventions": 0, "typescript": 0, "go-lint": 0, "go-tests": 0}
+
 	var build *workflowfx.StepConfig
 
 	for i := range def.Steps {
+		step := &def.Steps[i]
+		if _, ok := groups[step.Group]; !ok {
+			t.Fatalf("step %q has no matching CI group %q", step.Name, step.Group)
+		}
+		if _, leaked := step.Options["group"]; leaked {
+			t.Fatal("group directive reached tool")
+		}
+		groups[step.Group]++
+
 		if def.Steps[i].Name == "shell" && def.Steps[i].Options["name"] == "build-native-lib" {
 			build = &def.Steps[i]
+		}
+	}
+
+	for group, count := range groups {
+		if count == 0 {
+			t.Errorf("empty validation group %q", group)
 		}
 	}
 

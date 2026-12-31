@@ -56,6 +56,7 @@ func (b *Builder) Vars(vars map[string]any) *Builder {
 }
 
 // Step appends a step. The optional opts map may include engine directives:
+//   - "group" (string) — select related steps together
 //   - "continueOnError" (bool) — catch errors, mark step failed, continue
 //   - "timeout" (time.Duration or int seconds) — per-step timeout
 //   - "if" (string) — expression predicate; step is skipped when it evaluates to false
@@ -66,6 +67,8 @@ func (b *Builder) Step(name string, opts ...StepOpts) *Builder {
 	if len(opts) > 0 {
 		for k, v := range opts[0] {
 			switch k {
+			case "group":
+				cfg.Group, _ = v.(string)
 			case "continueOnError":
 				if bv, ok := v.(bool); ok {
 					cfg.ContinueOnError = bv

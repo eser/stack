@@ -20,9 +20,9 @@ var (
 	ErrCircularIncludes = errors.New("circular workflow includes detected")
 	ErrWorkflowNotFound = errors.New("workflow not found")
 	ErrNoMatchingEvent  = errors.New("no workflows match the given event")
-	// ErrNoStepSelected is returned when RunOptions.Only names no step of the
+	// ErrNoStepSelected is returned when a selection matches no step of the
 	// workflows that would run, so an empty run never reads as a pass.
-	ErrNoStepSelected = errors.New("no step matches the --only filter")
+	ErrNoStepSelected = errors.New("no step matches the workflow filters")
 )
 
 // WorkflowError wraps a workflow execution failure.
@@ -49,9 +49,10 @@ type LoopConfig struct {
 
 // StepConfig is a resolved step: a tool name, its options, and engine directives.
 //
-// Engine directives (ContinueOnError, Timeout, If, Loop, Bypass, InputSchema) are
+// Engine directives (Group, ContinueOnError, Timeout, If, Loop, Bypass, InputSchema) are
 // consumed by the engine and never passed to the tool's Run method.
 type StepConfig struct {
+	Group           string
 	Name            string
 	Options         map[string]any
 	ContinueOnError bool
@@ -132,6 +133,8 @@ type RunOptions struct {
 	// step; a filter that matches no step makes RunByEvent and
 	// RunWorkflowWithConfig return ErrNoStepSelected.
 	Only string
+	// Group restricts execution to this group, intersecting Only. Empty selects all groups.
+	Group string
 	// Args are extra CLI arguments passed as options["_args"].
 	Args []string
 	// ChangedFiles limits tool scope to the listed paths (incremental mode).

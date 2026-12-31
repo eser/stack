@@ -208,7 +208,7 @@ func kitAddCommand(e *env) *clifx.Command {
 	return &clifx.Command{ //nolint:exhaustruct
 		Name:  "add",
 		Short: "Add a recipe to your project",
-		Args:  "<recipe>",
+		Args:  "[recipe]",
 		Flags: func(fs *flag.FlagSet) {
 			fs.String("registry", "", "path or URL of the registry manifest")
 			defineVarsFlag(fs)
@@ -432,7 +432,7 @@ func kitNewCommand(e *env) *clifx.Command {
 		Name:    "new",
 		Aliases: []string{"create"},
 		Short:   "Create a new project from a template",
-		Args:    "<template>",
+		Args:    "[template]",
 		Flags: func(fs *flag.FlagSet) {
 			fs.String("name", "", "the project name and directory (default: the template name)")
 			fs.String("registry", "", "path or URL of the registry manifest")
@@ -546,7 +546,7 @@ func kitUpdateCommand(e *env) *clifx.Command {
 	return &clifx.Command{ //nolint:exhaustruct
 		Name:  "update",
 		Short: "Re-fetch and update an applied recipe",
-		Args:  "<recipe>",
+		Args:  "[recipe]",
 		Flags: func(fs *flag.FlagSet) {
 			fs.String("registry", "", "path or URL of the registry manifest")
 			fs.Bool("dry-run", false, "print what would be written and write nothing")
@@ -614,7 +614,7 @@ func kitCloneCommand(e *env) *clifx.Command {
 	return &clifx.Command{ //nolint:exhaustruct
 		Name:  "clone",
 		Short: "Clone a recipe from any GitHub repo",
-		Args:  "<specifier> [target-dir]",
+		Args:  "[specifier] [target-dir]",
 		Flags: func(fs *flag.FlagSet) {
 			fs.String("recipe", "", "path of the recipe file in the repository (default: recipe.json)")
 			name := fs.String("name", "", "project name and target directory")

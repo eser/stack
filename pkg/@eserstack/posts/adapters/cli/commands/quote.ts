@@ -26,6 +26,11 @@ export const main = async (
     } else if (arg.startsWith("--text=")) {
       text = arg.slice("--text=".length);
     } else if (!arg.startsWith("--")) {
+      if (postIdArg !== undefined)
+        return results.fail({
+          message: "posts quote: unexpected argument " + JSON.stringify(arg),
+          exitCode: 2,
+        });
       postIdArg = arg;
     }
   }

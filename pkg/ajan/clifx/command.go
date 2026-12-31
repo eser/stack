@@ -54,7 +54,8 @@ type Command struct {
 	Short string
 	// Long is the description shown in the command's own help.
 	Long string
-	// Args names the positional arguments in the usage line, such as "<file>...".
+	// Args declares the positional arguments for help and validation.
+	// See ValidateArgs. RawArgs commands handle their own arguments.
 	Args string
 	// Flags defines the command's flags on a fresh FlagSet for every run.
 	Flags func(fs *flag.FlagSet)
@@ -70,7 +71,8 @@ type Command struct {
 	RawArgs bool
 }
 
-func (c *Command) find(word string) *Command {
+// Lookup returns a direct subcommand by name or alias, or nil if it is absent.
+func (c *Command) Lookup(word string) *Command {
 	for _, sub := range c.Subcommands {
 		if sub.Name == word || slices.Contains(sub.Aliases, word) {
 			return sub
@@ -164,7 +166,7 @@ func (a *App) Run(ctx context.Context, args []string) int {
 	path := []string{a.Name}
 
 	// Built-in words at the root.
-	if len(args) > 0 && cmd.find(args[0]) == nil {
+	if len(args) > 0 && cmd.Lookup(args[0]) == nil {
 		switch args[0] {
 		case "help":
 			return a.helpFor(args[1:])
@@ -178,7 +180,7 @@ func (a *App) Run(ctx context.Context, args []string) int {
 	}
 
 	for len(args) > 0 && !strings.HasPrefix(args[0], "-") && !cmd.RawArgs {
-		sub := cmd.find(args[0])
+		sub := cmd.Lookup(args[0])
 		if sub == nil {
 			break
 		}
@@ -223,6 +225,10 @@ func (a *App) Run(ctx context.Context, args []string) int {
 		a.writeHelp(a.Stdout, cmd, path)
 
 		return ExitOK
+	}
+
+	if err = a.checkArgs(cmd, path, positional); err != nil {
+		return a.exitCode(cmd, path, err)
 	}
 
 	err = cmd.Run(&Context{Context: ctx, App: a, Command: cmd, Path: path, Args: positional, Flags: fs, JSON: jsonOut})
@@ -301,7 +307,7 @@ func (a *App) helpFor(words []string) int {
 	path := []string{a.Name}
 
 	for _, word := range words {
-		sub := cmd.find(word)
+		sub := cmd.Lookup(word)
 		if sub == nil {
 			a.writeUsageError(cmd, path, fmt.Errorf("%w %q", ErrUnknownCommand, word))
 

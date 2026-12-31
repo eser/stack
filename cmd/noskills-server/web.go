@@ -4,11 +4,13 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/signal"
 	"syscall"
 
+	"github.com/eser/stack/pkg/ajan/clifx"
 	"github.com/eser/stack/pkg/ajan/logfx"
 	"github.com/eser/stack/pkg/ajan/noskillsfx"
 	"github.com/eser/stack/pkg/ajan/noskillsserverfx"
@@ -21,6 +23,9 @@ func runWeb(args []string) int {
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 
+		if errors.Is(err, clifx.ErrUsage) {
+			return clifx.ExitUsage
+		}
 		return 1
 	}
 

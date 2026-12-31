@@ -380,3 +380,13 @@ func TestStopAndPostToolUse(t *testing.T) {
 		}
 	}
 }
+
+func TestUnexpectedArguments(t *testing.T) {
+	t.Parallel()
+	for _, args := range [][]string{{"version", "oops"}, {"status", "oops"}, {"spec", "example", "done", "oops"}, {"spec", "example", "section", "list", "oops"}, {"spec", "example", "split", "--into", "a", "description", "oops"}, {"web", "--port", "4680", "oops"}, {"config", "clear-user", "oops"}, {"manager", "--dry-run", "oops"}, {"run", "oops"}, {"pack", "uninstall", "a", "oops"}} {
+		e := newTestEnv(t, t.TempDir())
+		if code := run(t.Context(), e.env, args); code != 2 || !strings.Contains(e.stderr.String(), "unexpected argument \"oops\"") || e.stdout.Len() != 0 {
+			t.Errorf("%v: exit %d, stdout %q stderr %q", args, code, e.stdout, e.stderr)
+		}
+	}
+}

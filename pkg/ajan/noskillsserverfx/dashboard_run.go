@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"strconv"
 
+	"github.com/eser/stack/pkg/ajan/clifx"
 	"github.com/eser/stack/pkg/ajan/logfx"
 )
 
@@ -52,6 +53,10 @@ func ParseDashboardFlags(name string, args []string, output io.Writer) (Dashboar
 
 	if err := fs.Parse(args); err != nil {
 		return DashboardFlags{}, fmt.Errorf("parse the %s flags: %w", name, err)
+	}
+
+	if err := clifx.ValidateArgs("", fs.Args()); err != nil {
+		return DashboardFlags{}, fmt.Errorf("%s: %w", name, err)
 	}
 
 	if *port < 1 || *port > 65535 {

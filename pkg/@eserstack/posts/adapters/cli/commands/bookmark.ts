@@ -23,6 +23,11 @@ export const main = async (
     if (arg.startsWith("--platform=")) {
       platform = arg.slice("--platform=".length) as Platform;
     } else if (!arg.startsWith("--")) {
+      if (postIdArg !== undefined)
+        return results.fail({
+          message: "posts bookmark: unexpected argument " + JSON.stringify(arg),
+          exitCode: 2,
+        });
       postIdArg = arg;
     }
   }

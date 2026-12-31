@@ -157,7 +157,14 @@ export const main = async (
   args?: readonly string[],
   deps: DevCommandDeps = {},
 ): Promise<CliResult> => {
-  const { flags } = shellArgs.parseFlags(args ?? [], FLAGS);
+  const { positional, flags } = shellArgs.parseFlags(args ?? [], FLAGS);
+  if (flags["help"] !== true && positional.length > 0) {
+    return results.fail({
+      message:
+        "laroux dev: unexpected argument " + JSON.stringify(positional[0]),
+      exitCode: 2,
+    });
+  }
 
   const out = streams.output({
     renderer: streams.renderers.ansi(),

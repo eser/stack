@@ -270,7 +270,7 @@ func aiAskCommand(e *env) *clifx.Command {
 		Long: "Without -p, uses the first available provider: claude on PATH, ollama on localhost:11434, " +
 			"opencode on PATH, then ANTHROPIC_API_KEY / ANTHROPIC_AUTH_TOKEN or OPENAI_API_KEY. " +
 			"--json waits for the whole answer and prints the result object. Ctrl-C stops the request.",
-		Args: `"your prompt"`,
+		Args: "<prompt>...",
 		Flags: func(fs *flag.FlagSet) {
 			for _, names := range [][3]string{
 				{"provider", "p", "provider name or alias (cc, ol, oc, kr, ant, oai, gem, vtx)"},

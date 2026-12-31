@@ -73,9 +73,6 @@ func newApp(record *ran) (*clifx.App, *bytes.Buffer, *bytes.Buffer) {
 						Args:    "<file>...",
 						Run: func(c *clifx.Context) error {
 							save(c)
-							if len(c.Args) == 0 {
-								return clifx.Usagef("give at least one file")
-							}
 
 							return nil
 						},
@@ -113,8 +110,10 @@ func TestRunParsing(t *testing.T) {
 		{name: "nested alias and arguments", args: []string{"codebase", "v", "a.ts", "b.ts"}, path: "tool codebase validate", rest: []string{"a.ts", "b.ts"}},
 		{name: "arguments after --", args: []string{"codebase", "validate", "--", "--odd"}, path: "tool codebase validate", rest: []string{"--odd"}},
 		{name: "flags after arguments", args: []string{"codebase", "validate", "a.ts", "--json", "b.ts"}, path: "tool codebase validate", rest: []string{"a.ts", "b.ts"}, json: true},
-		{name: "a flag after an argument on a command with flags", args: []string{"greet", "extra", "--name", "ada"}, path: "tool greet", flagName: "ada", stdout: "hello ada\n"},
-		{name: "a usage error from Run", args: []string{"codebase", "validate"}, code: clifx.ExitUsage, path: "tool codebase validate", stderr: "give at least one file"},
+		{name: "a flag after an argument on a command with flags", args: []string{"greet", "extra", "--name", "ada"}, code: clifx.ExitUsage, stderr: `unexpected argument "extra"`},
+		{name: "a missing required argument", args: []string{"codebase", "validate"}, code: clifx.ExitUsage, stderr: "missing argument <file>"},
+		{name: "alias rejects a positional after the terminator", args: []string{"g", "--", "--loud"}, code: clifx.ExitUsage, stderr: `unexpected argument "--loud"`},
+		{name: "help skips minimum argument validation", args: []string{"codebase", "validate", "--help"}, code: clifx.ExitOK},
 		{name: "an unknown flag", args: []string{"greet", "--nope"}, code: clifx.ExitUsage, stderr: "flag provided but not defined: -nope"},
 		{name: "an unknown subcommand", args: []string{"codebase", "nope"}, code: clifx.ExitUsage, stderr: `unknown command "nope"`},
 		{name: "a failing command", args: []string{"fail"}, code: clifx.ExitFailure, stderr: "tool fail: it broke"},
@@ -137,6 +136,10 @@ func TestRunParsing(t *testing.T) {
 
 			if code := app.Run(context.Background(), tc.args); code != tc.code {
 				t.Fatalf("exit code %d, want %d; stderr: %s", code, tc.code, stderr)
+			}
+
+			if tc.code == clifx.ExitUsage && len(record.path) != 0 {
+				t.Errorf("ran command on usage error: %v", record.path)
 			}
 
 			if tc.path != "" && strings.Join(record.path, " ") != tc.path {
@@ -339,5 +342,25 @@ func TestCompletionScriptIsTheCompletionCommandsScript(t *testing.T) {
 
 	if _, ok := clifx.CompletionScript("eser", "tcsh"); ok {
 		t.Error("tcsh has no completion script")
+	}
+}
+
+func TestValidateArgs(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		usage string
+		count int
+		valid bool
+	}{
+		{"", 0, true}, {"", 1, false},
+		{"<input> [output]", 0, false}, {"<input> [output]", 1, true}, {"<input> [output]", 2, true}, {"<input> [output]", 3, false},
+		{"<file>...", 0, false}, {"<file>...", 3, true},
+		{"[slug...]", 0, true}, {"[slug...]", 3, true},
+		{"<event> [arguments...]", 0, false}, {"<event> [arguments...]", 1, true}, {"<event> [arguments...]", 4, true},
+	} {
+		err := clifx.ValidateArgs(tc.usage, make([]string, tc.count))
+		if (err == nil) != tc.valid || err != nil && !errors.Is(err, clifx.ErrUsage) {
+			t.Errorf("ValidateArgs(%q, %d words): %v", tc.usage, tc.count, err)
+		}
 	}
 }

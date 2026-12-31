@@ -29,6 +29,11 @@ export const main = async (
       const n = parseInt(arg.slice("--max=".length), 10);
       if (!isNaN(n) && n > 0) maxResults = n;
     } else if (!arg.startsWith("--")) {
+      if (query !== undefined)
+        return results.fail({
+          message: "posts search: unexpected argument " + JSON.stringify(arg),
+          exitCode: 2,
+        });
       query = arg;
     }
   }

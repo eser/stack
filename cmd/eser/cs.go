@@ -52,10 +52,6 @@ func parseResource(arg, namespace string) (csfx.ResourceReference, error) {
 }
 
 func csResourceArg(c *clifx.Context) (csfx.ResourceReference, string, error) {
-	if len(c.Args) != 1 {
-		return csfx.ResourceReference{}, "", clifx.Usagef("give one resource, such as cm/default or secret/default") //nolint:exhaustruct
-	}
-
 	format := c.String("output")
 	if format != "" && format != "yaml" && format != "json" {
 		return csfx.ResourceReference{}, "", clifx.Usagef("the output format must be yaml or json, not %q", format) //nolint:exhaustruct

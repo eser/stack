@@ -25,6 +25,11 @@ export const main = async (
     } else if (arg.startsWith("--max=")) {
       const n = parseInt(arg.slice("--max=".length), 10);
       if (!isNaN(n) && n > 0) maxResults = n;
+    } else {
+      return results.fail({
+        message: "posts bookmarks: unexpected argument " + JSON.stringify(arg),
+        exitCode: 2,
+      });
     }
   }
 

@@ -74,3 +74,12 @@ func TestSplitList(t *testing.T) {
 		})
 	}
 }
+
+func TestServerRejectsPositionals(t *testing.T) {
+	t.Parallel()
+	for _, command := range []func([]string) int{runStart, runPin, runDoctor, runInstallService, runWeb} {
+		if code := command([]string{"--", "extra"}); code != 2 {
+			t.Errorf("exit %d, want 2", code)
+		}
+	}
+}

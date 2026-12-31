@@ -32,6 +32,11 @@ export const main = async (
       if (!isNaN(parsed) && parsed > 0) maxResults = parsed;
     } else if (arg === "--unified") {
       unified = true;
+    } else {
+      return results.fail({
+        message: "posts timeline: unexpected argument " + JSON.stringify(arg),
+        exitCode: 2,
+      });
     }
   }
 

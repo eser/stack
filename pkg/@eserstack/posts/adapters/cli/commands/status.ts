@@ -73,8 +73,14 @@ const stateLabel = (status: PlatformStatus): span.Span => {
 };
 
 export const main = async (
-  _args?: readonly string[],
+  args?: readonly string[],
 ): Promise<shellArgs.CliResult<void>> => {
+  const arg = args?.[0];
+  if (arg !== undefined)
+    return results.fail({
+      message: "posts status: unexpected argument " + JSON.stringify(arg),
+      exitCode: 2,
+    });
   const { auths, tokenStore } = await wiring.createAppContext();
   const statuses = await readPlatformStatuses(auths, tokenStore);
 

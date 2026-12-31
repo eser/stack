@@ -124,10 +124,6 @@ func releaseCommand(e *env) *clifx.Command {
 			fs.Bool("yes", false, "do not ask, and release with unpushed commits")
 		},
 		Run: func(c *clifx.Context) error {
-			if len(c.Args) != 1 {
-				return clifx.Usagef("give one release type: patch, minor, major or same")
-			}
-
 			env := e.releaseEnv()
 
 			plan, err := codebasefx.PlanRelease(c, env, c.Args[0], c.Bool("yes"))

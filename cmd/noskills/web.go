@@ -25,6 +25,9 @@ func runWeb(ctx context.Context, e *env, args []string) int {
 	if err != nil {
 		_, _ = fmt.Fprintf(e.stderr, "error: %v\n", err) // the exit code reports the failure too
 
+		if errors.Is(err, clifx.ErrUsage) {
+			return clifx.ExitUsage
+		}
 		return clifx.ExitFailure
 	}
 

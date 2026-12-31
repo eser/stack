@@ -85,7 +85,7 @@ func (a *App) complete(words []string) {
 	}
 
 	for _, word := range words {
-		if sub := cmd.find(word); sub != nil {
+		if sub := cmd.Lookup(word); sub != nil {
 			cmd = sub
 			path = append(path, sub.Name)
 		}
@@ -118,7 +118,7 @@ func (a *App) complete(words []string) {
 
 	if cmd == a.Root {
 		for _, builtin := range []string{"completion", "help"} {
-			if strings.HasPrefix(builtin, current) && cmd.find(builtin) == nil {
+			if strings.HasPrefix(builtin, current) && cmd.Lookup(builtin) == nil {
 				_, _ = fmt.Fprintln(a.Stdout, builtin)
 			}
 		}

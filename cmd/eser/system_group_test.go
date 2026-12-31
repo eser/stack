@@ -120,3 +120,25 @@ func TestAjanVersion(t *testing.T) {
 		t.Errorf("eser ajan version: exit %d %q %s", code, out, stderr)
 	}
 }
+
+func TestUpdateRejectsExtraWordsBeforeLookingUpTheBinary(t *testing.T) {
+	t.Parallel()
+
+	for _, args := range [][]string{{"update", "doctor"}, {"update", "info"}, {"system", "update", "--json", "info"}, {"update", "--", "doctor"}} {
+		e := testEnv(t)
+		e.executable = func() (string, error) { t.Fatal("unexpected self-update"); return "", nil }
+		out, stderr, code := runCLI(t, e, args...)
+		word := args[len(args)-1]
+		if code != 2 || out != "" || !strings.Contains(stderr, "unexpected argument \""+word+"\"") || !strings.Contains(stderr, "eser system "+word) || !strings.Contains(stderr, "Usage: eser") {
+			t.Errorf("%v: exit %d, stdout %q, stderr %q", args, code, out, stderr)
+		}
+	}
+}
+
+func TestUpdateDoesNotSuggestUnrelatedKitCommands(t *testing.T) {
+	t.Parallel()
+	_, stderr, code := runCLI(t, testEnv(t), "update", "list")
+	if code != 2 || strings.Contains(stderr, "eser kit list") {
+		t.Errorf("exit %d, stderr %q", code, stderr)
+	}
+}

@@ -84,14 +84,30 @@ them. A command with `Subcommands` and no `Run` prints its help. A command with
 no flags are parsed, so `--help` and `--json` reach `Run` too. Use it for a
 command that hands its arguments to another program.
 
+Declare positional arguments in `Command.Args`. The same declaration drives
+help and validation. Before calling `Run`, clifx rejects missing or extra words
+with exit code 2. A raw handler can call `clifx.ValidateArgs` on its parsed
+positionals to enforce the same rules.
+
+| Args                | Accepted words |
+| ------------------- | -------------- |
+| Empty               | None           |
+| `<source> [target]` | One or two     |
+| `[slug]`            | Zero or one    |
+| `<file>...`         | One or more    |
+| `[args...]`         | Any number     |
+
+Use one word per argument. Put optional words last and repeat only the last
+word. Validate the values themselves in the handler.
+
 `App.Run` returns the exit code:
 
-| Code              | When                                                        |
-| ----------------- | ----------------------------------------------------------- |
-| `ExitOK` (0)      | the command succeeded, or help or `--version` was printed   |
-| `ExitFailure` (1) | `Run` returned an error                                     |
-| `ExitUsage` (2)   | an unknown command or flag, or `Run` returned `Usagef(...)` |
-| any               | `Run` returned `&clifx.ExitError{Code: n}`                  |
+| Code              | When                                                             |
+| ----------------- | ---------------------------------------------------------------- |
+| `ExitOK` (0)      | the command succeeded, or help or `--version` was printed        |
+| `ExitFailure` (1) | `Run` returned an error                                          |
+| `ExitUsage` (2)   | unknown command, bad flag, wrong argument count or `Usagef(...)` |
+| any               | `Run` returned `&clifx.ExitError{Code: n}`                       |
 
 `Context.Output(v, human)` writes `v` as indented JSON under `--json` and calls
 `human` with stdout otherwise.

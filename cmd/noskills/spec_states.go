@@ -352,11 +352,13 @@ func (l *lifecycleRun) planExport(args []string) (int, error) {
 
 // splitInto is parseIntoFlags: --into <name>, with the next argument as
 // its description unless that is a flag.
-func splitInto(args []string) []noskillsfx.SplitInto {
+func splitInto(args []string) ([]noskillsfx.SplitInto, []string) {
 	var entries []noskillsfx.SplitInto
+	var rest []string
 
 	for i := 0; i < len(args); {
 		if args[i] != "--into" || i+1 >= len(args) {
+			rest = append(rest, args[i])
 			i++
 
 			continue
@@ -374,7 +376,7 @@ func splitInto(args []string) []noskillsfx.SplitInto {
 		entries = append(entries, entry)
 	}
 
-	return entries
+	return entries, rest
 }
 
 func (l *lifecycleRun) notInitialized(prefix string) bool {
@@ -397,7 +399,8 @@ func (l *lifecycleRun) split(args []string) (int, error) {
 
 	spec, _ := specFlag(args)
 
-	names, err := noskillsfx.SplitCommand(l.lifecycleEnv(root), spec, splitInto(args))
+	entries, _ := splitInto(args)
+	names, err := noskillsfx.SplitCommand(l.lifecycleEnv(root), spec, entries)
 	if err != nil {
 		var refused *noskillsfx.SplitRefusedError
 

@@ -25,6 +25,11 @@ export const main = async (
   for (const arg of args ?? []) {
     if (arg.startsWith("--platform=")) {
       platform = arg.slice("--platform=".length) as Platform;
+    } else {
+      return results.fail({
+        message: "posts usage: unexpected argument " + JSON.stringify(arg),
+        exitCode: 2,
+      });
     }
   }
 

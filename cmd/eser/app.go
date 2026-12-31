@@ -83,19 +83,22 @@ func runInheritingStdio(ctx context.Context, e *env, name string, args []string,
 
 // builtinCommands are the commands the Go CLI implements itself.
 func builtinCommands(e *env) []*clifx.Command {
+	// Share the actual commands so clifx can identify root shortcuts.
+	system := systemCommand(e)
+
 	return []*clifx.Command{
-		versionCommand(e),
+		system.Lookup("version"),
 		skillsCommand(e),
-		installCommand(e),
-		updateCommand(e),
-		uninstallCommand(e),
-		doctorCommand(e),
+		system.Lookup("install"),
+		system.Lookup("update"),
+		system.Lookup("uninstall"),
+		system.Lookup("doctor"),
 		codebaseCommand(e),
 		workflowsCommand(e),
 		kitCommand(e),
 		csCommand(e),
 		aiCommand(e),
-		systemCommand(e),
+		system,
 		ajanCommand(e),
 	}
 }

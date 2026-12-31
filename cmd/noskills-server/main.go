@@ -19,6 +19,7 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/eser/stack/pkg/ajan/clifx"
 	"github.com/eser/stack/pkg/ajan/logfx"
 	"github.com/eser/stack/pkg/ajan/noskillsserverfx"
 	"github.com/eser/stack/pkg/ajan/processfx"
@@ -28,11 +29,31 @@ func main() {
 	os.Exit(run())
 }
 
+func rejectArguments(name string, args []string) bool {
+	if err := clifx.ValidateArgs("", args); err != nil {
+		fmt.Fprintf(os.Stderr, "noskills-server %s: %v\n", name, err)
+		return true
+	}
+	return false
+}
+
 func run() int {
 	if len(os.Args) < 2 {
 		printUsage()
 
 		return 1
+	}
+
+	switch os.Args[1] {
+	case "quickstart", "feedback", "version", "-v", "--version":
+		if rejectArguments(os.Args[1], os.Args[2:]) {
+			return clifx.ExitUsage
+		}
+	case "help", "-h", "--help":
+		if len(os.Args) > 2 && (os.Args[2] != "quickstart" || len(os.Args) > 3) {
+			fmt.Fprintln(os.Stderr, "Usage: noskills-server help [quickstart]")
+			return clifx.ExitUsage
+		}
 	}
 
 	switch os.Args[1] {
@@ -95,6 +116,9 @@ func runStart(args []string) int {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 
 		return 1
+	}
+	if rejectArguments(fs.Name(), fs.Args()) {
+		return clifx.ExitUsage
 	}
 
 	certPEM, keyPEM, err := loadCertFiles(*certFile, *keyFile)
@@ -290,6 +314,9 @@ func runDoctor(args []string) int {
 
 		return 1
 	}
+	if rejectArguments(fs.Name(), fs.Args()) {
+		return clifx.ExitUsage
+	}
 
 	cfg := &noskillsserverfx.ServerConfig{
 		H3Addr:  *listen,
@@ -319,6 +346,9 @@ func runPin(args []string) int {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 
 		return 1
+	}
+	if rejectArguments(fs.Name(), fs.Args()) {
+		return clifx.ExitUsage
 	}
 
 	am, err := noskillsserverfx.NewAuthManager(*dataDir)
@@ -355,6 +385,9 @@ func runInstallService(args []string) int {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
 
 		return 1
+	}
+	if rejectArguments(fs.Name(), fs.Args()) {
+		return clifx.ExitUsage
 	}
 
 	if *binPath == "" {

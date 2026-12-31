@@ -128,7 +128,14 @@ export const main = async (
   args?: readonly string[],
   deps: BuildCommandDeps = {},
 ): Promise<CliResult> => {
-  const { flags } = shellArgs.parseFlags(args ?? [], FLAGS);
+  const { positional, flags } = shellArgs.parseFlags(args ?? [], FLAGS);
+  if (flags["help"] !== true && positional.length > 0) {
+    return results.fail({
+      message:
+        "laroux build: unexpected argument " + JSON.stringify(positional[0]),
+      exitCode: 2,
+    });
+  }
 
   if (flags["help"] === true) {
     const out = streams.output({

@@ -24,7 +24,7 @@ func skillsCommand(e *env) *clifx.Command {
 		Name: "skills", Short: "Read or install the bundled skills", Subcommands: []*clifx.Command{
 			{Name: "list", Short: "List available skills", Run: e.runSkills},
 			{Name: "read", Short: "Read a guide or agent instructions", Args: "[slug]", Flags: func(f *flag.FlagSet) { f.String("view", "human", "human, agent or all") }, Run: e.runSkills},
-			{Name: "install", Short: "Install skills under .agents/skills", Args: "[slug ...]", Flags: func(f *flag.FlagSet) {
+			{Name: "install", Short: "Install skills under .agents/skills", Args: "[slug...]", Flags: func(f *flag.FlagSet) {
 				f.Bool("yes", false, "confirm named skills")
 				f.Bool("dry-run", false, "preview without writing")
 			}, Run: e.runSkills},
@@ -49,9 +49,6 @@ func (e *env) runSkills(c *clifx.Context) error {
 	interactive := !c.JSON && e.stdinIsTerminal() && ok && term.IsTerminal(int(out.Fd())) //nolint:gosec // G115: a file descriptor fits an int
 	slugs := c.Args
 	if c.Command.Name == "list" {
-		if len(slugs) != 0 {
-			return errSkillsUsage
-		}
 		return e.listSkills(c, catalog)
 	}
 	if len(slugs) == 0 {

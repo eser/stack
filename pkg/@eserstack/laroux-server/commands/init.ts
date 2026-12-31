@@ -263,6 +263,13 @@ const runInit = async (
  */
 export const main = async (args?: readonly string[]): Promise<CliResult> => {
   const { positional, flags } = shellArgs.parseFlags(args ?? [], FLAGS);
+  if (flags["help"] !== true && positional.length > 1) {
+    return results.fail({
+      message:
+        "laroux init: unexpected argument " + JSON.stringify(positional[1]),
+      exitCode: 2,
+    });
+  }
 
   const renderer = streams.renderers.ansi();
   const out = streams.output({

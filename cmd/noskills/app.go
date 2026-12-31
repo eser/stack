@@ -132,7 +132,7 @@ func newApp(e *env) *clifx.App {
 			Name:    "invoke-hook",
 			Short:   "Internal hook handlers (called by agents)",
 			Long:    "Runs one agent hook: pre-tool-use, stop, post-file-write, post-bash, session-start, post-ask-user-question, or git-exec <git arguments>. The hooks read the tool's JSON on stdin.",
-			Args:    "<event> [arguments]",
+			Args:    "<event> [arguments...]",
 			RawArgs: true,
 			Run:     func(c *clifx.Context) error { return invokeHook(c, e) },
 		},
@@ -156,9 +156,11 @@ func newApp(e *env) *clifx.App {
 			Short:   listed.short,
 			RawArgs: true,
 			Run: func(c *clifx.Context) error {
-				code, _ := dispatch(c.Context, e, append([]string{name}, c.Args...))
+				if err := checkArguments(name, c.Args); err != nil {
+					return err
+				}
 
-				return exitWith(code)
+				return exitWith(dispatch(c.Context, e, append([]string{name}, c.Args...)))
 			},
 		})
 	}
@@ -189,36 +191,29 @@ func exitWith(code int) error {
 // --version, the native commands and any unknown word through clifx, which
 // prints help or the error.
 func run(ctx context.Context, e *env, args []string) int {
-	if len(args) > 0 {
-		if code, ok := dispatch(ctx, e, args); ok {
-			return code
-		}
-	}
-
 	return newApp(e).Run(ctx, args)
 }
 
-// dispatch runs the command args[0] names and returns its exit code, or
-// reports false when args[0] is not one of them.
-func dispatch(ctx context.Context, e *env, args []string) (int, bool) {
+// dispatch runs a registered command after argument validation.
+func dispatch(ctx context.Context, e *env, args []string) int {
 	name, rest := args[0], args[1:]
 
 	switch {
 	case slices.Contains(lifecycleCommands(), name):
-		return runLifecycle(ctx, e, args), true
+		return runLifecycle(ctx, e, args)
 	case slices.Contains(stateCommands(), name):
-		return runStateCommand(ctx, e, args), true
+		return runStateCommand(ctx, e, args)
 	case slices.Contains(sessionCommands(), name):
-		return runSessionCommand(ctx, e, args), true
+		return runSessionCommand(ctx, e, args)
 	case name == "run":
-		return runAgentLoop(ctx, e, rest), true
+		return runAgentLoop(ctx, e, rest)
 	case name == "web":
-		return runWeb(ctx, e, rest), true
+		return runWeb(ctx, e, rest)
 	case name == "watch":
-		return runWatch(ctx, e, rest), true
+		return runWatch(ctx, e, rest)
 	case name == "manager" || name == "mgr":
-		return runManager(ctx, e, rest), true
+		return runManager(ctx, e, rest)
 	default:
-		return clifx.ExitOK, false
+		return clifx.ExitUsage
 	}
 }

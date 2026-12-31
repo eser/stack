@@ -53,6 +53,12 @@ func invokeHook(c *clifx.Context, e *env) error {
 	h := &hookRun{e: e, mu: sync.Mutex{}, warned: map[string]bool{}}
 	rest := c.Args[1:]
 
+	if c.Args[0] != "git-exec" {
+		if err := checkArguments("invoke-hook", rest); err != nil {
+			return err
+		}
+	}
+
 	switch c.Args[0] {
 	case "pre-tool-use":
 		return h.preToolUse()

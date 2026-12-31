@@ -946,7 +946,8 @@ jobs:
           RESUME: ${{ needs.release-gate.outputs.resume }}
         run: |
           set -euo pipefail
-          archive="tested/eser-$(cat VERSION).tgz"
+          # A bare owner/name path is a GitHub shorthand to npm.
+          archive="./tested/eser-$(cat VERSION).tgz"
           action=$(sh etc/scripts/check-publication.sh "$archive" "$DIGEST" remote)
           case "$action" in
             skip) echo "Registry already has the tested tarball" ;;

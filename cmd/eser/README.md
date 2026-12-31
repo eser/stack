@@ -9,10 +9,15 @@ install, update and diagnosis, plugin forwarding, `eser codebase dist`, and
 
 ```sh
 make build            # bin/eser, with the version from VERSION
-bin/eser --help       # built-in commands and the manifest's scripts
+bin/eser --help       # built-ins, known plugins, manifest scripts and shortcuts
 ```
 
 ## Commands
+
+Run `eser` or `npx eser` to see the available commands. **Subcommands**
+includes `laroux`, `noskills` (alias `nos`) and `posts`. **Shortcuts** lists
+the commands you can call without the `system` prefix. For example,
+`eser doctor` and `eser system doctor` run the same command.
 
 - `eser <script> [args]` runs a script of `.eser/manifest.yml`, after its
   `depends`, in its `workingDirectory`. The arguments follow the command as

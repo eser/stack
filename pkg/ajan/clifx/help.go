@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"charm.land/lipgloss/v2"
@@ -61,23 +62,7 @@ func (a *App) writeHelp(w io.Writer, cmd *Command, path []string) {
 		b.WriteString("\n" + headingStyle.Render("Aliases:") + " " + strings.Join(cmd.Aliases, ", ") + "\n")
 	}
 
-	if visibleSubcommands(cmd) > 0 {
-		b.WriteString("\n" + headingStyle.Render("Commands:") + "\n")
-
-		width := 0
-
-		for _, sub := range cmd.Subcommands {
-			if !sub.Hidden {
-				width = max(width, len(commandLabel(sub)))
-			}
-		}
-
-		for _, sub := range cmd.Subcommands {
-			if !sub.Hidden {
-				fmt.Fprintf(&b, "  %-*s  %s\n", width, commandLabel(sub), sub.Short)
-			}
-		}
-	}
+	flagWidth := writeCommandList(&b, cmd)
 
 	fs := newFlagSet(cmd, path)
 	fs.Bool("json", false, "write the output as JSON")
@@ -85,7 +70,7 @@ func (a *App) writeHelp(w io.Writer, cmd *Command, path []string) {
 
 	b.WriteString("\n" + headingStyle.Render("Flags:") + "\n")
 	fs.VisitAll(func(f *flag.Flag) {
-		b.WriteString(flagLine(f))
+		b.WriteString(flagLine(f, flagWidth))
 	})
 
 	if visibleSubcommands(cmd) > 0 {
@@ -103,7 +88,7 @@ func commandLabel(cmd *Command) string {
 	return cmd.Name + " (" + strings.Join(cmd.Aliases, ", ") + ")"
 }
 
-func flagLine(f *flag.Flag) string {
+func flagLine(f *flag.Flag, width int) string {
 	name, usage := flag.UnquoteUsage(f)
 
 	label := "--" + f.Name
@@ -111,11 +96,59 @@ func flagLine(f *flag.Flag) string {
 		label += " " + name
 	}
 
-	line := fmt.Sprintf("  %-22s %s", label, usage)
+	line := fmt.Sprintf("  %-*s  %s", width, label, usage)
 
 	if f.DefValue != "" && f.DefValue != "false" && f.DefValue != "0" {
 		line += fmt.Sprintf(" (default %q)", f.DefValue)
 	}
 
 	return line + "\n"
+}
+
+// A command mounted directly and under a visible group is a shortcut.
+// Compare pointers so unrelated commands with the same name remain distinct.
+func writeCommandList(b *strings.Builder, cmd *Command) int {
+	const defaultFlagWidth = 21
+	nested := make(map[*Command]bool)
+	for _, group := range cmd.Subcommands {
+		if !group.Hidden {
+			for _, child := range group.Subcommands {
+				nested[child] = true
+			}
+		}
+	}
+
+	var commands, shortcuts []*Command
+	width := 0
+	for _, sub := range cmd.Subcommands {
+		if sub.Hidden {
+			continue
+		}
+		width = max(width, len(commandLabel(sub)))
+		if nested[sub] {
+			shortcuts = append(shortcuts, sub)
+		} else {
+			commands = append(commands, sub)
+		}
+	}
+
+	write := func(title string, list []*Command) {
+		if len(list) == 0 {
+			return
+		}
+		b.WriteString("\n" + headingStyle.Render(title) + "\n")
+		for _, sub := range list {
+			fmt.Fprintf(b, "  %-*s  %s\n", width, commandLabel(sub), sub.Short)
+		}
+	}
+	if len(shortcuts) == 0 {
+		write("Commands:", commands)
+		return defaultFlagWidth
+	}
+	byName := func(a, b *Command) int { return strings.Compare(a.Name, b.Name) }
+	slices.SortFunc(commands, byName)
+	slices.SortFunc(shortcuts, byName)
+	write("Subcommands:", commands)
+	write("Shortcuts:", shortcuts)
+	return width
 }

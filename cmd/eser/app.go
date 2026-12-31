@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"os"
 	"os/exec"
@@ -104,18 +105,19 @@ func builtinCommands(e *env) []*clifx.Command {
 }
 
 // newApp builds the clifx application: the built-in commands, and the
-// manifest scripts so help and completions list them.
+// manifest scripts and known plugins so help and completions list them.
 func newApp(e *env, scripts map[string]workflowfx.ScriptConfig) *clifx.App {
-	commands := builtinCommands(e)
-
-	names := make([]string, 0, len(scripts))
-	for name := range scripts {
-		names = append(names, name)
+	root := &clifx.Command{ //nolint:exhaustruct
+		Long: "eser runs the manifest scripts of .eser/manifest.yml, manages its own install, and " +
+			"forwards other commands to plugins (eser-<name> on PATH, laroux, noskills, eser-posts).",
+		Subcommands: builtinCommands(e),
 	}
 
-	slices.Sort(names)
-
-	for _, name := range names {
+	// Match run's precedence without resolving or executing plugins.
+	for _, name := range slices.Sorted(maps.Keys(scripts)) {
+		if root.Lookup(name) != nil || reservedName(name) {
+			continue
+		}
 		short := scripts[name].Description
 		if short == "" {
 			short = "Runs: " + scripts[name].Command
@@ -126,7 +128,21 @@ func newApp(e *env, scripts map[string]workflowfx.ScriptConfig) *clifx.App {
 
 		// Listed for help and completions only; run() dispatches scripts
 		// before clifx, so their arguments reach the script untouched.
-		commands = append(commands, &clifx.Command{Name: name, Short: short}) //nolint:exhaustruct
+		root.Subcommands = append(root.Subcommands, &clifx.Command{Name: name, Short: short}) //nolint:exhaustruct
+	}
+
+	for _, name := range slices.Sorted(maps.Keys(knownPlugins)) {
+		if root.Lookup(name) != nil {
+			continue
+		}
+		sub := &clifx.Command{Name: name, Short: knownPlugins[name].short} //nolint:exhaustruct
+		for alias, canonical := range pluginAliases {
+			if canonical == name && root.Lookup(alias) == nil {
+				sub.Aliases = append(sub.Aliases, alias)
+			}
+		}
+		slices.Sort(sub.Aliases)
+		root.Subcommands = append(root.Subcommands, sub)
 	}
 
 	return &clifx.App{
@@ -135,11 +151,7 @@ func newApp(e *env, scripts map[string]workflowfx.ScriptConfig) *clifx.App {
 		Stdin:   e.stdin,
 		Stdout:  e.stdout,
 		Stderr:  e.stderr,
-		Root: &clifx.Command{ //nolint:exhaustruct
-			Long: "eser runs the manifest scripts of .eser/manifest.yml, manages its own install, and " +
-				"forwards other commands to plugins (eser-<name> on PATH, laroux, noskills, eser-posts).",
-			Subcommands: commands,
-		},
+		Root:    root,
 	}
 }
 
@@ -169,8 +181,12 @@ func run(ctx context.Context, e *env, args []string) int {
 	return forward(ctx, e, name, rest)
 }
 
+func reservedName(name string) bool {
+	return name == "help" || name == "completion" || name == "__complete"
+}
+
 func isBuiltin(e *env, name string) bool {
-	if name == "help" || name == "completion" || name == "__complete" {
+	if reservedName(name) {
 		return true
 	}
 

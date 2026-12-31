@@ -84,6 +84,12 @@ them. A command with `Subcommands` and no `Run` prints its help. A command with
 no flags are parsed, so `--help` and `--json` reach `Run` too. Use it for a
 command that hands its arguments to another program.
 
+To expose a shortcut, add the same `*Command` to a group and its parent.
+For example, register `system.Lookup("doctor")` at the root alongside
+`system`. The root help sorts **Subcommands** and **Shortcuts** separately.
+The group still lists `doctor` as a regular command. Aliases stay beside
+their command, and commands that only share a name remain independent.
+
 Declare positional arguments in `Command.Args`. The same declaration drives
 help and validation. Before calling `Run`, clifx rejects missing or extra words
 with exit code 2. A raw handler can call `clifx.ValidateArgs` on its parsed

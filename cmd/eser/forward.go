@@ -18,15 +18,16 @@ const pluginPrefix = "eser-"
 
 // knownPlugin is a command shipped as its own program.
 type knownPlugin struct {
+	short      string // description for root help
 	bin        string // the executable name
 	npmPackage string // the npm package that provides it
 }
 
 // knownPlugins is the fixed table of the second resolution step (decision-10).
 var knownPlugins = map[string]knownPlugin{ //nolint:gochecknoglobals
-	"laroux":   {bin: "laroux", npmPackage: "laroux"},
-	"noskills": {bin: "noskills", npmPackage: "noskills"},
-	"posts":    {bin: "eser-posts", npmPackage: "@eserstack/posts"},
+	"laroux":   {short: "Create, develop, build and serve laroux.js projects", bin: "laroux", npmPackage: "laroux"},
+	"noskills": {short: "Manage specs and run AI agent workflows", bin: "noskills", npmPackage: "noskills"},
+	"posts":    {short: "Compose and manage social media posts", bin: "eser-posts", npmPackage: "@eserstack/posts"},
 }
 
 // pluginAliases are the short names of the known plugins, which the

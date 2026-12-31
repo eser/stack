@@ -424,3 +424,50 @@ func TestCommandAliases(t *testing.T) {
 		})
 	}
 }
+
+func TestRootHelpGroups(t *testing.T) {
+	t.Parallel()
+	for _, args := range [][]string{nil, {"help"}, {"--help"}, {"-h"}} {
+		out, stderr, code := runCLI(t, testEnv(t), args...)
+		if code != 0 || stderr != "" {
+			t.Fatalf("%v: exit %d: %s", args, code, stderr)
+		}
+		_, commands, ok := strings.Cut(out, "\nSubcommands:\n")
+		if !ok {
+			t.Fatalf("%v: missing subcommands:\n%s", args, out)
+		}
+		commands, shortcuts, _ := strings.Cut(commands, "\nShortcuts:\n")
+		shortcuts, flags, _ := strings.Cut(shortcuts, "\nFlags:\n")
+		for section, want := range map[string]string{
+			commands:  "ai ajan codebase cs kit laroux noskills posts skills system workflows",
+			shortcuts: "doctor install uninstall update version",
+		} {
+			var names []string
+			for line := range strings.SplitSeq(strings.TrimSpace(section), "\n") {
+				if fields := strings.Fields(line); len(fields) > 0 {
+					names = append(names, fields[0])
+				}
+			}
+			if strings.Join(names, " ") != want {
+				t.Errorf("%v: got %v, want %s", args, names, want)
+			}
+		}
+		if !strings.Contains(commands, "codebase (cb, .)") || !strings.Contains(commands, "noskills (nos)") || !strings.Contains(flags, "--help            show this help") {
+			t.Errorf("help:\n%s", out)
+		}
+	}
+}
+
+func TestKnownPluginDiscovery(t *testing.T) {
+	t.Parallel()
+	e := testEnv(t)
+	writeManifest(t, e.cwd, "scripts:\n  laroux: echo local\n  update: echo shadowed\n")
+	out, _, code := runCLI(t, e, "--help")
+	if code != 0 || strings.Count(out, "\n  laroux ") != 1 || !strings.Contains(out, "Runs: echo local") || strings.Contains(out, "echo shadowed") {
+		t.Fatalf("help:\n%s", out)
+	}
+	out, _, code = runCLI(t, testEnv(t), "__complete", "nos")
+	if code != 0 || out != "noskills\nnos\n" {
+		t.Errorf("completion: %q", out)
+	}
+}

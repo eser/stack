@@ -1,6 +1,6 @@
 {
   "name": "@eserstack/noskills-darwin-x64",
-  "version": "6.0.0",
+  "version": "6.0.1",
   "description": "noskills binary for macOS x64 (Intel)",
   "license": "Apache-2.0",
   "repository": {

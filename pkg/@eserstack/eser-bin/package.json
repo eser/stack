@@ -1,6 +1,6 @@
 {
   "name": "eser",
-  "version": "6.0.0",
+  "version": "6.0.1",
   "description": "The eser command: Eser's swiss-army-knife tooling for your terminal",
   "license": "Apache-2.0",
   "type": "module",

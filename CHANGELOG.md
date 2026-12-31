@@ -8,6 +8,24 @@ and this project adheres to
 
 ## Unreleased
 
+## 6.0.1 - 2026-12-31
+
+### Added
+
+- **cli**: open eser.dev in the default browser with eser web (d40e045)
+- **cli**: list known plugins and group shortcuts in eser help (e06fa1f)
+
+### Fixed
+
+- **clifx**: reject unexpected arguments before running CLI commands (f43f55c)
+- **ci**: pass an explicit local tarball path to npm publish (671af64)
+- **ci**: recover draft assets in the release notes job (7729b6a)
+
+### Changed
+
+- **backlog**: close TASK-422 with verified eser 6 release results (46e3ada)
+- **nix**: update binary hashes for v6.0.0 (7390cec)
+
 ## 6.0.0 - 2026-12-30
 
 ### Added

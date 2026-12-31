@@ -19,6 +19,7 @@ includes `laroux`, `noskills` (alias `nos`) and `posts`. **Shortcuts** lists
 the commands you can call without the `system` prefix. For example,
 `eser doctor` and `eser system doctor` run the same command.
 
+- `eser web` opens [eser.dev](https://eser.dev) in your default browser.
 - `eser <script> [args]` runs a script of `.eser/manifest.yml`, after its
   `depends`, in its `workingDirectory`. The arguments follow the command as
   separate words, and a command that starts with `eser` runs this binary.

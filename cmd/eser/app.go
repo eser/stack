@@ -95,6 +95,7 @@ func builtinCommands(e *env) []*clifx.Command {
 		system.Lookup("uninstall"),
 		system.Lookup("doctor"),
 		codebaseCommand(e),
+		webCommand(e),
 		workflowsCommand(e),
 		kitCommand(e),
 		csCommand(e),

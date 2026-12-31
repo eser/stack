@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -439,7 +440,7 @@ func TestRootHelpGroups(t *testing.T) {
 		commands, shortcuts, _ := strings.Cut(commands, "\nShortcuts:\n")
 		shortcuts, flags, _ := strings.Cut(shortcuts, "\nFlags:\n")
 		for section, want := range map[string]string{
-			commands:  "ai ajan codebase cs kit laroux noskills posts skills system workflows",
+			commands:  "ai ajan codebase cs kit laroux noskills posts skills system web workflows",
 			shortcuts: "doctor install uninstall update version",
 		} {
 			var names []string
@@ -469,5 +470,52 @@ func TestKnownPluginDiscovery(t *testing.T) {
 	out, _, code = runCLI(t, testEnv(t), "__complete", "nos")
 	if code != 0 || out != "noskills\nnos\n" {
 		t.Errorf("completion: %q", out)
+	}
+}
+
+func TestWebCommand(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		goos, program string
+		args          []string
+	}{
+		{"darwin", "open", []string{"https://eser.dev"}},
+		{"linux", "xdg-open", []string{"https://eser.dev"}},
+		{"windows", "cmd", []string{"/c", "start", "", "https://eser.dev"}},
+	} {
+		t.Run(tc.goos, func(t *testing.T) {
+			t.Parallel()
+			e := testEnv(t)
+			e.goos = tc.goos
+			calls := 0
+			e.runProcess = func(_ context.Context, _ *env, program string, args []string, _ string) (int, error) {
+				calls++
+				if program != tc.program || !slices.Equal(args, tc.args) {
+					t.Errorf("unexpected browser command %q %q", program, args)
+				}
+				return 0, nil
+			}
+			out, stderr, code := runCLI(t, e, "web")
+			if code != 0 || out != "" || stderr != "" || calls != 1 {
+				t.Fatalf("exit %d, calls %d, stdout %q stderr %q", code, calls, out, stderr)
+			}
+			if _, _, code = runCLI(t, e, "web", "--help"); code != 0 || calls != 1 {
+				t.Errorf("help: exit %d, calls %d", code, calls)
+			}
+			if _, _, code = runCLI(t, e, "web", "other"); code != 2 || calls != 1 {
+				t.Errorf("extra argument: exit %d, calls %d", code, calls)
+			}
+		})
+	}
+}
+
+func TestWebOpenerFailure(t *testing.T) {
+	t.Parallel()
+	e := testEnv(t)
+	e.runProcess = func(context.Context, *env, string, []string, string) (int, error) { return 1, nil }
+	_, stderr, code := runCLI(t, e, "web")
+	if code != 1 || !strings.Contains(stderr, "https://eser.dev") {
+		t.Errorf("exit %d, stderr %q", code, stderr)
 	}
 }

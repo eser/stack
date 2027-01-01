@@ -133,17 +133,22 @@ jobs:
           fetch-depth: 2
           ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
 
+      # Only Go tests with Node fixtures and TypeScript need the JS workspace.
+      # A resumed tag keeps its original environment.
       - name: Setup pnpm
+        if: inputs.tag != '' || startsWith(matrix.group, 'typescript-') || startsWith(matrix.group, 'go-tests-')
         # No version: pnpm/action-setup reads packageManager from package.json.
         uses: pnpm/action-setup@v6
 
       - name: Setup Node.js
+        if: inputs.tag != '' || startsWith(matrix.group, 'typescript-') || startsWith(matrix.group, 'go-tests-')
         uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
           cache: "pnpm"
 
       - name: Install dependencies
+        if: inputs.tag != '' || startsWith(matrix.group, 'typescript-') || startsWith(matrix.group, 'go-tests-')
         run: pnpm install --frozen-lockfile
 
       - name: Setup Go
@@ -154,7 +159,12 @@ jobs:
           # staticcheck on the standard library rather than on our code.
           go-version-file: go.mod
           cache: true
-          cache-dependency-path: go.sum
+          # Race, c-shared/WASM and lint use different compiled objects.
+          # Both shards of a suite share a cache including the bridge module.
+          cache-dependency-path: |
+            go.sum
+            pkg/@eserstack/ajan/go.sum
+            ${{ startsWith(matrix.group, 'go-tests-') && '.github/scripts/go-tests.sh' || startsWith(matrix.group, 'typescript-') && 'Makefile' || matrix.group == 'go-lint' && '.golangci.yaml' || 'go.mod' }}
 
       - name: Run validation
         env:
@@ -331,15 +341,23 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-          cache-dependency-path: go.sum
+          cache-dependency-path: |
+            go.sum
+            pkg/@eserstack/ajan/go.sum
+            .github/scripts/preflight.sh
 
       - name: Test timing reports and upload retries offline
         if: hashFiles('.github/scripts/test-pipeline.sh') != ''
         run: bash .github/scripts/test-pipeline.sh
 
-      # The preflight workflow of .eser/manifest.yml, run by the Go eser.
       - name: Run release preflight
-        run: pnpm preflight
+        run: |
+          if [ -f .github/scripts/preflight.sh ]; then
+            bash .github/scripts/preflight.sh
+          else
+            # Older tags have only the sequential manifest.
+            pnpm preflight
+          fi
 
   # ── Release: gate ───────────────────────────────────────────────
   # Preflight for everything downstream. It creates nothing (hence contents:
@@ -479,7 +497,9 @@ jobs:
           cache: true
           cache-dependency-path: go.sum
 
+      # On macOS ajan-lib-check already builds its ajan-lib prerequisite.
       - name: Build Go shared library (native)
+        if: runner.os != 'macOS'
         run: make ajan-lib
 
       # TASK-279: the darwin/arm64 library stays within its 14 MB budget and
@@ -513,6 +533,9 @@ jobs:
     permissions:
       contents: read
     uses: ./.github/workflows/laroux-smoke.yml
+    with:
+      # The Linux preflight already runs check-eser-peers.sh on this commit.
+      linux-in-preflight: ${{ github.ref == 'refs/heads/main' }}
 
   # ── Windows ─────────────────────────────────────────────────────
   # The only job that runs on Windows at all. Two things were unexercised

@@ -36,6 +36,26 @@ func TestParseManifest_RepoManifest(t *testing.T) {
 		t.Fatalf("workflow ids: %v", ids)
 	}
 
+	// CI runs the two producer groups independently and only then packages.
+	// An unassigned step would silently disappear from the CI gate.
+	preflight := map[string]string{
+		"ajan-native-build": "bridge", "ajan-wasm-build": "bridge", "library-build": "bridge",
+		"compile-current": "archives", "npm-binaries-current": "archives", "legacy-binary-update": "archives",
+		"homebrew-dry-run": "archives", "nix-dry-run": "archives",
+		"eser-candidate": "package", "eser-boundaries": "package", "eser-consumers": "package",
+	}
+	for i := range config.Workflows[1].Steps {
+		step := &config.Workflows[1].Steps[i]
+		name, _ := step.Options["name"].(string)
+		if step.Group == "" || preflight[name] != step.Group {
+			t.Fatalf("unexpected preflight group %q for %q", step.Group, name)
+		}
+		delete(preflight, name)
+	}
+	if len(preflight) != 0 {
+		t.Fatalf("missing preflight steps: %v", preflight)
+	}
+
 	def := config.Workflows[0]
 	if strings.Join(def.On, ",") != "precommit,prepush" || len(def.Steps) < 30 {
 		t.Errorf("default workflow: on %v, %d steps", def.On, len(def.Steps))

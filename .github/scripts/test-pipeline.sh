@@ -157,3 +157,38 @@ if grep -Fq '[!WARNING]' <<< "$release"; then exit 1; fi
 sed 's/"run_attempt":1/"run_attempt":2/' sample.json > retry.json
 mv retry.json sample.json
 grep -Fq 'No budget comparison' <<< "$(summary refs/heads/main)"
+
+# Simulate the compiled runner and check the preflight dependency order.
+cat > go <<'MOCK'
+#!/usr/bin/env bash
+set -eu
+if [[ "$1" == build ]]; then
+  cp "$0" "$3"
+  exit 0
+fi
+[[ "$1 $2 $3 $4 $5" == "workflows run -e preflight --group" ]]
+case "$6" in
+  bridge|archives) ;;
+  package) [[ -f bridge.done && -f archives.done ]] ;;
+  *) exit 1 ;;
+esac
+touch "$6.done"
+[[ "$FAIL_GROUP" != "$6" ]]
+MOCK
+chmod +x go
+for group in none bridge archives package; do
+  mkdir "$group"
+  (
+    cd "$group"
+    if FAIL_GROUP="$group" bash "$scripts/preflight.sh"; then
+      [[ "$group" == none ]]
+    else
+      [[ "$group" != none ]]
+    fi
+    [[ -f bridge.done && -f archives.done ]]
+    case "$group" in
+      none|package) test -f package.done ;;
+      *) test ! -e package.done ;;
+    esac
+  )
+done

@@ -4,7 +4,8 @@ set -eu
 root=$PWD
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
-go run ./cmd/eser kit add laroux-app --registry "$root/.eser/recipes.json" --cwd "$scratch" --no-install --var project_name=laroux-smoke
+go build -o "$scratch/tool" ./cmd/eser
+"$scratch/tool" kit add laroux-app --registry "$root/.eser/recipes.json" --cwd "$scratch" --no-install --var project_name=laroux-smoke
 node --input-type=module - "$scratch" <<\EOF
 import * as fs from "node:fs";
 const dir = process.argv[2];
@@ -22,8 +23,7 @@ p.packageManager = JSON.parse(fs.readFileSync("package.json")).packageManager;
 p.dependencies = { ...p.dependencies, ...deps };
 fs.writeFileSync(dir + "/package.json", JSON.stringify(p));
 EOF
-node etc/scripts/eser-inventory.ts > "$scratch/map.json"
-go build -o "$scratch/tool" ./cmd/eser
+"$scratch/tool" codebase dist inventory > "$scratch/map.json"
 find "$scratch/src" "$scratch/laroux.config.ts" -type f \( -name '*.ts' -o -name '*.tsx' \) -print | while IFS= read -r file; do
   "$scratch/tool" codebase dist migrate-eser --map "$scratch/map.json" --file "$file" > "$file.new"
   mv "$file.new" "$file"

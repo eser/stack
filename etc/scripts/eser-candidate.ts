@@ -209,7 +209,12 @@ const main = async (): Promise<void> => {
   );
   const release =
     crossRuntime.runtime.process.args.includes("--release-assets");
-  if (!release) {
+  // Preflight has already compiled and extracted the release CLI archives.
+  // A standalone smoke test still builds the host tools from this checkout.
+  const staged = crossRuntime.runtime.process.args.includes("--staged-host");
+  if (staged && release)
+    throw new Error("Choose either staged host or release assets");
+  if (!release && !staged) {
     await fs.mkdir(path.join(temp, "eser-host"), { recursive: true });
     await Promise.all(
       ["eser", "noskills"].map((command) =>
@@ -237,6 +242,7 @@ const main = async (): Promise<void> => {
     [
       "pkg/@eserstack/eser-bin/prepare-assets.ts",
       ...(release ? ["--release-assets"] : []),
+      ...(staged ? ["--staged-host"] : []),
     ],
     migration.root,
   );

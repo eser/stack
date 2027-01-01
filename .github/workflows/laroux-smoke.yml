@@ -4,6 +4,10 @@ name: laroux Smoke Test
 on:
   workflow_call:
     inputs:
+      linux-in-preflight:
+        description: "The caller runs the Linux consumer in Release Preflight."
+        type: boolean
+        default: false
       ref:
         description: "The ref to check out; empty is the ref of the calling run."
         required: false
@@ -26,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04-arm, macos-latest]
+        os: ${{ fromJSON(inputs.linux-in-preflight && '["macos-latest"]' || '["ubuntu-24.04-arm","macos-latest"]') }}
 
     permissions:
       contents: read
@@ -60,7 +64,7 @@ jobs:
 
       - name: Build the candidate and verify its public extensions
         run: |
-          make ajan-lib ajan-wasm
+          make -j2 ajan-lib ajan-wasm
           pnpm -r build
           node etc/scripts/eser-candidate.ts
           sh etc/scripts/check-eser-peers.sh

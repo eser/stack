@@ -13,6 +13,9 @@ const temp = path.join(root, "etc/temp");
 const version = fs.readFileSync(path.join(root, "VERSION"), "utf8").trim();
 const host = process.platform + "-" + process.arch;
 const release = process.argv.includes("--release-assets");
+const staged = process.argv.includes("--staged-host");
+if (release && staged)
+  throw new Error("Choose either staged host or release assets");
 const data: assets.Asset[] = [];
 const output = path.join(temp, "eser-assets");
 fs.mkdirSync(output, { recursive: true });
@@ -48,7 +51,9 @@ for (const directory of fs.readdirSync(packages).sort()) {
               .join("-"),
             file,
           )
-        : path.join(temp, "eser-host", file);
+        : staged
+          ? path.join(packages, directory, file)
+          : path.join(temp, "eser-host", file);
   const bytes = fs.readFileSync(
     release ? path.join(packages, directory, file) : local,
   );

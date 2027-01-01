@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Keep the manifest as the single list of preflight checks. Build the workflow
+# runner once and wait for both producers before signing the local candidate.
+set -euo pipefail
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+go build -o "$tmp/eser" ./cmd/eser
+run_group() {
+  "$tmp/eser" workflows run -e preflight --group "$1"
+}
+run_group bridge &
+bridge=$!
+run_group archives &
+archives=$!
+status=0
+wait "$bridge" || status=1
+wait "$archives" || status=1
+if [ "$status" -ne 0 ]; then exit "$status"; fi
+run_group package

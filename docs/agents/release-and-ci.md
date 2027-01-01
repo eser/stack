@@ -74,6 +74,19 @@ integrity. It cannot create an npm version. Never retag a published version.
 - The Codecov upload in `validate` is non-failing when its secret is empty, so
   fork pull requests pass.
 
+## Release preflight in CI
+
+Run `bash .github/scripts/preflight.sh` to reproduce the CI schedule. One
+runner builds the bridge, WASM and libraries alongside the CLI archives.
+Once both groups pass, packaging reuses the staged host binaries. Local
+`pnpm preflight` runs the same manifest steps sequentially. On main the
+consumer check covers Linux laroux smoke tests, so the separate smoke job
+runs only on macOS. Pull requests retain both platforms.
+
+The conventions and Go lint jobs skip Node and pnpm setup. Go tests still
+need the JavaScript workspace for fixtures. Go caches are keyed separately
+for race tests, TypeScript dependencies, lint, conventions and preflight.
+
 ## Timing and validation groups
 
 Use `pnpm ok` for the full local gate. To run the full TypeScript group, use

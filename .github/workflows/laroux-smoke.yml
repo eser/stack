@@ -86,6 +86,22 @@ jobs:
         if: env.CHECK_MACOS_FFI != 'true'
         run: pnpm install --frozen-lockfile
 
+      # Resolve floating peer ranges afresh each week, even if the
+      # workspace lockfile and the app recipe have not changed.
+      - name: Select consumer cache week
+        if: env.CHECK_MACOS_FFI == 'true'
+        run: echo "CONSUMER_WEEK=$(date -u +%G-%V)" >> "$GITHUB_ENV"
+
+      - name: Restore macOS consumer downloads
+        if: env.CHECK_MACOS_FFI == 'true'
+        id: consumers
+        uses: actions/cache@v5
+        with:
+          path: |
+            ${{ runner.temp }}/consumers.tar
+            ${{ runner.temp }}/consumers/npm/_cacache
+          key: laroux-consumers-v1-${{ runner.arch }}-${{ env.CONSUMER_WEEK }}-${{ hashFiles('.node-version', 'package.json', 'pnpm-lock.yaml', '.eser/recipes/laroux-app/package.json', 'etc/scripts/check-eser-peers.sh', 'pkg/@eserstack/*/package.json') }}
+
       - name: Build and pack the candidate
         run: |
           if [ -f .github/scripts/laroux-native.sh ]; then
@@ -107,6 +123,9 @@ jobs:
       - name: Verify packed laroux and native FFI consumers on macOS
         if: env.CHECK_MACOS_FFI == 'true'
         env:
+          ESER_PEER_CACHE: ${{ runner.temp }}/consumers
+          npm_config_cache: ${{ runner.temp }}/consumers/npm
+          npm_config_prefer_offline: "true"
           ESER_AJAN_LIB_PATH: ${{ github.workspace }}/pkg/@eserstack/ajan/dist/${{ runner.arch == 'ARM64' && 'aarch64' || 'x86_64' }}-darwin/libeser_ajan.dylib
         run: |
           status=0

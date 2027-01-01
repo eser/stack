@@ -92,6 +92,13 @@ checks emitted imports. Custom scripts and lifecycle hooks run through
 pnpm. Only ajan waits for the native and WASM files before emitting into
 its shared output directory. Linux retains its own FFI job.
 
+The macOS consumer job reuses pnpm registry metadata and content plus
+npm's download cache. Its key rotates weekly and follows the tool pins,
+manifests, recipe and consumer script. The pnpm archive is unpacked during
+compilation and created during app checks. Local tarball paths, generated
+projects, lockfiles and installed modules are never restored. Both consumers
+install the current tarballs in fresh directories with network fallback.
+
 Linux FFI and macOS laroux seed the Node distribution and pnpm cache
 before workspace installation. The key includes OS, architecture, Node pin,
 package manifest and lockfile. Consumers check both tool versions and
@@ -117,14 +124,15 @@ cache cannot serve another simultaneous first build. Go checks build
 inputs on reuse and the tests still run with `-count=1`. Resumed tags
 keep setup-go caching so older trees need no local action.
 
-Windows checks out the Go sources, embedded skills and installer scripts.
-It caches compiled objects and module downloads. A compact cache miss
-falls back to setup-go to seed the new entry. Go expands modules on demand
-on a hit. Windows starts the server build, DLL build and bridge tests
-together. Each branch logs its duration and exit code. Compare the bridge
-wall time to the package time printed by Go to spot build delays. The installer test binary compiles during server installation and runs
-from cmd/noskills. The two installations run in sequence because both write the user PATH. A fresh
-PowerShell process checks the persisted PATH after both tests finish.
+Windows checks out the Go sources and embedded assets used by the server,
+installer and bridge tests. It omits unrelated docs and root library tests.
+Actions transfers one tar file. Windows System32 tar expands the build
+objects and module downloads, leaving module sources to Go. A miss first
+tries the previous cache and then setup-go. The server, DLL and bridge
+tests start together. Each branch logs its duration and exit code.
+The installer test binary compiles during server installation and runs
+from cmd/noskills. The two installations run in sequence because both write
+the user PATH. A fresh PowerShell process checks the persisted PATH.
 
 ## Timing and validation groups
 

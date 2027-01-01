@@ -239,6 +239,28 @@ done
   jq -e '. == {"cold":{"b":[140,130]},"warm":{"b":[60,55]}}' record.json >/dev/null
 )
 
+# Round-trip the peer cache without local tarball records or project state.
+(
+  export RUNNER_TEMP="$PWD/consumer-cache" CHECK_MACOS_FFI=true
+  export ESER_PEER_CACHE="$RUNNER_TEMP/consumers"
+  mkdir -p "$ESER_PEER_CACHE"/{metadata/v11/metadata,store/v11/{files,projects,file+eser.tgz}}
+  touch "$ESER_PEER_CACHE"/{metadata/v11/metadata/peer,store/v11/{index.db,files/content,projects/lock,file+eser.tgz/tarball-integrity}}
+  pnpm() { test "$1" = install; }
+  sed -n '/^if .*ESER_PEER_CACHE/,/^fi$/p' "$scripts/../../etc/scripts/check-eser-peers.sh" > pack.sh
+  source pack.sh
+  wait "$pack"
+  mv "$ESER_PEER_CACHE" "$RUNNER_TEMP/source"
+  native=wait
+  sed -n '/^    if .*consumers.tar/,/^    fi$/p' "$scripts/laroux-smoke.sh" > restore.sh
+  source restore.sh
+  wait "$unpack"
+  test -f "$ESER_PEER_CACHE/metadata/v11/metadata/peer"
+  test -f "$ESER_PEER_CACHE/store/v11/files/content"
+  test -f "$ESER_PEER_CACHE/store/v11/index.db"
+  test ! -e "$ESER_PEER_CACHE/store/v11/projects"
+  test ! -e "$ESER_PEER_CACHE/store/v11/file+eser.tgz"
+)
+
 # The macOS batch leaves the native bridge alone and honors custom hooks.
 (
   mkdir -p batch/{bridge,custom,hooks,empty,plain}

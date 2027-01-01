@@ -762,23 +762,46 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
+          sparse-checkout-cone-mode: false
           sparse-checkout: |
-            .agents/skills
-            cmd
-            docs
-            etc/scripts
-            pkg/ajan
-            pkg/@eserstack/ajan
-            pkg/@eserstack/directives
-            third-party
+            /*.go
+            /go.mod
+            /go.sum
+            /VERSION
+            /.agents/skills/
+            /docs/skills.json
+            /etc/scripts/install.ps1
+            /cmd/eser/
+            /cmd/noskills/
+            /cmd/noskills-server/
+            /pkg/ajan/
+            !/pkg/ajan/**/*_test.go
+            !/pkg/ajan/**/testdata/
+            /pkg/@eserstack/ajan/
+            /pkg/@eserstack/directives/
+            /third-party/
           fetch-depth: 1
-          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
+          ref: ${{ github.sha }}
 
-      # Keep compiled objects and module archives, without restoring thousands
-      # of expanded module files. Go expands only the modules this job uses.
-      - name: Restore Windows build objects and module downloads
-        id: windows-go-cache
+      # Git's tar is slow at creating thousands of small files on Windows.
+      # Let Actions transfer one file and use the native tar for the tree.
+      - name: Restore Windows Go archive
+        id: windows-archive
         uses: actions/cache@v5
+        with:
+          path: ${{ runner.temp }}/windows-go.tar
+          key: windows-go-v1-${{ runner.arch }}-${{ hashFiles('go.mod', 'go.sum', 'pkg/@eserstack/ajan/go.mod', 'pkg/@eserstack/ajan/go.sum') }}
+
+      - name: Expand Windows Go archive
+        if: steps.windows-archive.outputs.cache-hit == 'true'
+        run: |
+          & "$env:SystemRoot/System32/tar.exe" -xf "$env:RUNNER_TEMP/windows-go.tar" -C "$env:USERPROFILE" AppData/Local/go-build go/pkg/mod/cache/download
+          if ($LASTEXITCODE -ne 0) { throw "Cannot restore Windows Go objects" }
+
+      - name: Seed the Windows archive from the previous cache
+        if: steps.windows-archive.outputs.cache-hit != 'true'
+        id: windows-go-cache
+        uses: actions/cache/restore@v5
         with:
           path: |
             ~/AppData/Local/go-build
@@ -789,8 +812,7 @@ jobs:
         uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-          # Seed the compact cache from the previous setup-go cache on a miss.
-          cache: ${{ steps.windows-go-cache.outputs.cache-hit != 'true' }}
+          cache: ${{ steps.windows-archive.outputs.cache-hit != 'true' && steps.windows-go-cache.outputs.cache-hit != 'true' }}
           cache-dependency-path: go.sum
 
       # The bridge suite can spend longer compiling than running tests.
@@ -835,6 +857,12 @@ jobs:
           wait "$dll" || status=1
           wait "$bridge" || status=1
           exit "$status"
+
+      - name: Pack Windows Go objects and module downloads
+        if: steps.windows-archive.outputs.cache-hit != 'true'
+        run: |
+          & "$env:SystemRoot/System32/tar.exe" -cf "$env:RUNNER_TEMP/windows-go.tar" -C "$env:USERPROFILE" AppData/Local/go-build go/pkg/mod/cache/download
+          if ($LASTEXITCODE -ne 0) { throw "Cannot pack Windows Go objects" }
 
       - name: Verify the pin symbol is actually in the DLL
         working-directory: pkg/@eserstack/ajan

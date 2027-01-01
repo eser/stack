@@ -3,7 +3,12 @@
 set -eu
 root=$PWD
 scratch=$(mktemp -d)
-trap 'rm -rf "$scratch"' EXIT
+pack=""
+cleanup() {
+  if [ -n "$pack" ]; then wait "$pack" || true; fi
+  rm -rf "$scratch"
+}
+trap cleanup EXIT
 tool=${1:-$scratch/tool}
 if [ "$#" -eq 0 ]; then go build -o "$tool" ./cmd/eser; fi
 "$tool" kit add laroux-app --registry "$root/.eser/recipes.json" --cwd "$scratch" --no-install --var project_name=laroux-smoke
@@ -30,7 +35,24 @@ find "$scratch/src" "$scratch/laroux.config.ts" -type f \( -name '*.ts' -o -name
   mv "$file.new" "$file"
 done
 cd "$scratch"
-pnpm install --ignore-scripts --prefer-offline
+# Keep the project, lockfile and installed modules fresh. Only the macOS
+# smoke job supplies persistent registry metadata and a content store.
+if [ -n "${ESER_PEER_CACHE:-}" ]; then
+  pnpm install --ignore-scripts --prefer-offline \
+    --store-dir "$ESER_PEER_CACHE/store" --cache-dir "$ESER_PEER_CACHE/metadata"
+  if [ ! -f "$ESER_PEER_CACHE.tar" ]; then
+    # Pack while the app is tested. Exclude per-project data and local
+    # tarball paths so replacing eser at the same version is always safe.
+    (
+      cd "$ESER_PEER_CACHE"
+      COPYFILE_DISABLE=1 tar -cf "$ESER_PEER_CACHE.tar" \
+        metadata/v*/metadata* store/v*/files store/v*/index.db*
+    ) &
+    pack=$!
+  fi
+else
+  pnpm install --ignore-scripts --prefer-offline
+fi
 unset ESER_AJAN_LIB_PATH ESER_AJAN_WASM_PATH
 export ESER_OFFLINE=1 ESER_CACHE_DIR="$PWD/cache"
 cat > extensions.ts <<'EOF'
@@ -219,3 +241,4 @@ for (const mode of ["serve", "dev"]) {
   }
 }
 EOF
+if [ -n "$pack" ]; then wait "$pack"; pack=""; fi

@@ -203,9 +203,10 @@ set `GO_TEST_PROFILE=cold` or `GO_TEST_PROFILE=warm` (the default) on both
 shards. Each runs `go test -race -count=1 -json` and verifies its package list.
 
 On main pushes preflight publishes an immutable `go-plan` snapshot. Other
-events use the plan job. A retry restores its own previous timing artifact
-only for recording. Assignment always uses the original snapshot so even
-a partial retry keeps the same packages. Each shard records its actual cache result, keeping
+events use the plan job. Full reruns may replace all artifacts. Each cold
+shard saves its timings alongside the Go objects under its run ID and
+shard number. A warm retry uses that file only for recording, never for
+package selection. Each shard records its actual cache result, keeping
 the opposite profile's timings for the same packages. The next run reads
 the two `go-times-v4-` artifacts from the latest successful main push.
 Each window holds up to three samples for one package and cache profile.

@@ -40,9 +40,12 @@ jq -e --argjson id "$1" --slurpfile times "$output" \
 
 # Retain up to three real observations per package and cache profile.
 if [ -n "${GO_CACHE_HIT:-}" ]; then
-  previous="${RUNNER_TEMP:-$scratch}/previous-times/go-times-$1.json"
-  if [ -s "$previous" ]; then
-    recent=$(jq -ce --argjson recent "$recent" '$recent * .' "$previous")
+  # A full rerun can replace every artifact. Recover the cold samples
+  # from this run's cache only after planning, even if shards changed.
+  history="${RUNNER_TEMP:-$scratch}/go-cold-times"
+  previous="$history/${GITHUB_RUN_ID:-local}-$1.json"
+  if [ "$GO_CACHE_HIT" = true ] && [ -s "$previous" ]; then
+    recent=$(jq -ce --argjson recent "$recent" '$recent * {cold:.cold}' "$previous")
   fi
   jq --argjson recent "$recent" --arg hit "$GO_CACHE_HIT" '
     . as $measured |
@@ -54,4 +57,8 @@ if [ -n "${GO_CACHE_HIT:-}" ]; then
     {cold:samples("cold"; $hit != "true"),warm:samples("warm"; $hit == "true")}' \
     "$output" > "$scratch/profiles"
   mv "$scratch/profiles" "$output"
+  if [ "$GO_CACHE_HIT" = false ]; then
+    mkdir -p "$history"
+    cp "$output" "$previous"
+  fi
 fi

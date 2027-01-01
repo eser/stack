@@ -4,7 +4,7 @@
     "github.com/eser/stack": 1,
     "github.com/eser/stack/cmd/eser": 1498,
     "github.com/eser/stack/cmd/legacy-forwarder": 11323,
-    "github.com/eser/stack/cmd/noskills": 11909,
+    "github.com/eser/stack/cmd/noskills": 16390,
     "github.com/eser/stack/cmd/noskills-server": 2922,
     "github.com/eser/stack/pkg/ajan": 1,
     "github.com/eser/stack/pkg/ajan/acpfx": 5284,

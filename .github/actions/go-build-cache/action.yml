@@ -24,6 +24,7 @@ runs:
         path: |
           ${{ steps.go.outputs.objects }}
           ${{ steps.go.outputs.modules }}
+          ${{ runner.temp }}/go-cold-times
         key: ${{ steps.go.outputs.key }}
         restore-keys: |
           ${{ steps.go.outputs.owner }}

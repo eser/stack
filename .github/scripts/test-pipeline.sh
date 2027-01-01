@@ -208,14 +208,16 @@ done
   export scratch="$PWD" output="$PWD/record.json"
   sed -n '/^if .*GO_CACHE_HIT/,$p' "$scripts/go-tests.sh" > record.sh
   echo '{"a":100}' > record.json
-  export RUNNER_TEMP="$scratch"
+  export RUNNER_TEMP="$scratch" GITHUB_RUN_ID=123
   GO_CACHE_HIT=true bash -e record.sh 1
   jq -e '. == {"cold":{"a":[120]},"warm":{"a":[80,90,100]}}' record.json >/dev/null
   echo '{"b":130}' > record.json
   GO_CACHE_HIT=false bash -e record.sh 1
   jq -e '. == {"cold":{"b":[140,130]},"warm":{"b":[60]}}' record.json >/dev/null
-  mkdir previous-times
-  cp record.json previous-times/go-times-1.json
+  cmp record.json go-cold-times/123-1.json
+  echo '{"b":55}' > record.json
+  GITHUB_RUN_ID=124 GO_CACHE_HIT=true bash -e record.sh 1
+  jq -e '.cold.b == [140]' record.json >/dev/null
   echo '{"b":55}' > record.json
   GO_CACHE_HIT=true bash -e record.sh 1
   jq -e '. == {"cold":{"b":[140,130]},"warm":{"b":[60,55]}}' record.json >/dev/null

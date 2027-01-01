@@ -21,26 +21,30 @@ for dir in "${modules[@]}"; do
   while IFS= read -r pkg; do packages+=("$pkg"); done < "$scratch/selected"
   if [ "${#packages[@]}" = 0 ]; then continue; fi
   # Preserve the test exit status even if the JSON stream ends abruptly.
-  if ! (cd "$dir" && go test -race -count=1 -json "${packages[@]}") > "$scratch/events"; then
+  if ! (cd "$dir" && go test -race -count=1 -debug-actiongraph="$scratch/build.json" -json "${packages[@]}") > "$scratch/events"; then
     jq -jr 'select(.Action == "output" or .Action == "build-output") | .Output' "$scratch/events" >&2
     exit 1
   fi
-  jq -c 'select(.Test == null and (.Action == "pass" or .Action == "skip")) |
-    {(.Package): (((.Elapsed // 0) * 1000 | round) | if . < 1 then 1 else . end)}' \
+  jq -nc --slurpfile graph "$scratch/build.json" -f "$scripts/go-cost.jq" \
     "$scratch/events" >> "$scratch/times"
 done
-jq -se 'add' "$scratch/times" > "$output"
+jq -se 'add' "$scratch/times" > "$scratch/costs"
+jq -r 'to_entries | sort_by(-(.value.build + .value.test))[:6][] |
+  "\(.key): build \(.value.build) ms, test \(.value.test) ms"' "$scratch/costs"
+jq 'map_values(.build + .test)' "$scratch/costs" > "$output"
 jq -e --argjson id "$1" --slurpfile times "$output" \
   '(.[$id-1].packages | map(.pkg) | sort) == ($times[0] | keys)' "$scratch/plan" > /dev/null
 
-# Keep each live package's other profile when its assignment changes.
-# Mixed runs use one plan, but each runner records its actual cache state.
+# Retain up to three real observations per package and cache profile.
 if [ -n "${GO_CACHE_HIT:-}" ]; then
   jq --argjson recent "$recent" --arg hit "$GO_CACHE_HIT" '
     . as $measured |
-    def previous($mode): ($recent[$mode] // {}) |
-      with_entries(select(.key as $key | $measured | has($key)));
-    if $hit == "true" then {warm:.,cold:previous("cold")}
-    else {cold:.,warm:previous("warm")} end' "$output" > "$scratch/profiles"
+    def samples($mode; $update):
+      reduce ($measured | keys[]) as $pkg ({};
+        (($recent[$mode][$pkg] // []) +
+          (if $update then [$measured[$pkg]] else [] end))[-3:] as $window |
+        if ($window|length) > 0 then .[$pkg] = $window else . end);
+    {cold:samples("cold"; $hit != "true"),warm:samples("warm"; $hit == "true")}' \
+    "$output" > "$scratch/profiles"
   mv "$scratch/profiles" "$output"
 fi

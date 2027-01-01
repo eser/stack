@@ -94,7 +94,10 @@ step waits for the build result after installing dependencies and loading
 the test plan. The two shards save separate Go caches.
 
 Windows checks out the Go sources, embedded skills and installer scripts.
-It builds the server and the ajan DLL in parallel. Bridge tests run alongside
+It caches compiled objects and module downloads. A compact cache miss
+falls back to setup-go to seed the new entry. Go expands modules on demand
+on a hit. Windows builds the server and the ajan DLL in parallel.
+Bridge tests run alongside
 archive creation, server installation and the installer dry run. The two
 installations run in sequence because both write the user PATH. A fresh
 PowerShell process checks the persisted PATH after both tests finish.
@@ -109,8 +112,10 @@ CI runs the full TypeScript suite on the same Ubuntu ARM image as preflight
 with four test workers, one
 native and WASM build and one LCOV upload. On main pushes the required
 preflight owns the WASM size and dependency checks. Local validation and PRs
-still check both. The laroux smoke job builds host CLIs, the bridge and the
-other libraries in parallel. It emits the ajan TypeScript package after
+still check both. The laroux smoke job starts host CLI and bridge builds
+before Node setup and waits for their result before packing. A separate
+step verifies the packed candidate outside the workspace. It emits the
+ajan TypeScript package after
 the bridge because both write to the same output directory. Its Go cache
 key tracks both modules and their checksums. The staged eser binary creates
 and migrates the consumer project.
@@ -142,7 +147,8 @@ detector so they share compiled packages. Mux Sessions replays the noskills
 golden scenarios with the normal PATH after its no-JavaScript checks.
 Its own Go cache holds the pure Go server and CLI builds and the race
 builds of both test suites. Both golden and bridge tests use `-race -count=1`.
-The Mux job also runs the full muxfx, vt and noskillsserverfx race suites.
+The Mux job also runs the full muxfx, vt, noskillsserverfx, cmd/noskills and
+cmd/noskills-server race suites to reuse the server dependencies.
 Conventions runs acpfx and aifx. The planner excludes only the exact import
 paths in `ESER_GO_MUX_PACKAGES` and `ESER_GO_CONVENTIONS_PACKAGES` and the
 bridge directory in `ESER_GO_CONVENTIONS_BRIDGE`. Local shards and resumed
@@ -156,15 +162,20 @@ plan for both. Partial retries reuse the original flags. Missing or
 ambiguous flags stop validation to prevent two different assignments.
 
 Both plans separate codebasefx and legacy-forwarder and assign the longest
-remaining packages to the next available slot. They also separate
-cmd/noskills from codebasefx because both build release binaries. Locally
+remaining packages to the next available slot. Local and resumed plans keep
+cmd/noskills apart from codebasefx because both build release binaries. Locally
 set `GO_TEST_PROFILE=cold` or `GO_TEST_PROFILE=warm` (the default) on both
 shards. Each runs `go test -race -count=1 -json` and verifies its package list.
 
 On main pushes preflight publishes an immutable `go-plan` snapshot. Other
 events use the plan job. Each shard records its actual cache result, keeping
 the opposite profile's timings for the same packages. The next run reads
-the two `go-times-v3-` artifacts from the latest successful main push.
+the two `go-times-v4-` artifacts from the latest successful main push.
+Each window holds up to three samples for one package and cache profile.
+The planner takes their median. A sample adds the package test time to
+its own build, vet and link times from Go's `-debug-actiongraph` output.
+Shared dependencies are excluded. The graph stays in the temporary
+directory and only numeric samples keyed by package are uploaded.
 They expire after 14 days. The fallback in `.github/scripts/go-times.json`
 uses cold measurements on macOS arm64 with four slots and warm measurements
 from [Ubuntu ARM](https://github.com/eser/stack/actions/runs/53153721211/attempts/2).

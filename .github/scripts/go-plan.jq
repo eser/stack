@@ -4,12 +4,18 @@ def builds_cli:
   .pkg == "github.com/eser/stack/pkg/ajan/codebasefx" or
   .pkg == "github.com/eser/stack/cmd/legacy-forwarder";
 
+# Checked-in seeds are numbers. History contains bounded sample windows.
+def median:
+  if type == "array" then
+    sort | length as $n | ((.[(($n-1)/2|floor)] + .[($n/2|floor)])/2 | round)
+  else . end;
+
 # Input is the complete set from go list. History can affect order, never membership.
 (env.GO_TEST_PROFILE // "warm") as $profile |
 if $profile != "cold" and $profile != "warm" then error("Unknown Go test profile") else . end |
 (($seed[0][$profile] // $seed[0]) + ($recent[$profile] // $recent)) as $weights |
 [inputs | split(" ") | {dir: .[0], pkg: .[1]} |
-  .ms = ($weights[.pkg] // 500 | if type == "number" then ([1, ., 420000] | sort | .[1]) else 500 end)]
+  .ms = ($weights[.pkg] // 500 | median | if type == "number" then ([1, ., 420000] | sort | .[1]) else 500 end)]
 # Fill the four slots on both runners with the longest root packages.
 # Charge the bridge once across runner 2's four slots when balancing work.
 # It still runs serially, so the wall estimate includes its full duration.

@@ -117,6 +117,14 @@ printf '. a\n. b\n. c\n. d\n. e\n. f\n. g\n. h\n. i\n. j\nother bridge\n' |
   plan '{"a":500,"b":500,"c":500,"bridge":500}' |
   jq -e 'map(.wall) == [1000,1000] and map(.packages | length) == [6,5]' >/dev/null
 
+# A slow outlier cannot move a package ahead of a larger median.
+GO_TEST_PROFILE=cold plan '{"cold":{"a":[5,5000,7],"b":[20,40],"c":[1]}}' < packages |
+  jq -e '([.[].packages[] | select(.pkg=="a" or .pkg=="b") | .ms] | sort) == [7,30]' >/dev/null
+echo '[{"Mode":"link","Package":"a.test","TimeStart":"2027-01-01T23:59:59.900Z","TimeDone":"2027-01-02T00:00:00.100Z"}]' > graph
+echo '{"Action":"pass","Package":"a","Elapsed":0.3}' |
+  jq -ne --slurpfile graph graph -f "$scripts/go-cost.jq" |
+  jq -e '.a == {build:200,test:300}' >/dev/null
+
 # Simulate the two timing artifacts from one successful push.
 cat > gh <<'MOCK'
 #!/usr/bin/env bash
@@ -124,18 +132,18 @@ set -eu
 if [ "$1" = api ]; then echo 42; exit 0; fi
 test "$1 $2 $3" = "run download 42"
 dir=${!#}
-mkdir -p "$dir/go-times-v3-1" "$dir/go-times-v3-2"
-echo '{"cold":{"a":120},"warm":{"a":90}}' > "$dir/go-times-v3-1/go-times-1.json"
+mkdir -p "$dir/go-times-v4-1" "$dir/go-times-v4-2"
+echo '{"cold":{"a":[120]},"warm":{"a":[90]}}' > "$dir/go-times-v4-1/go-times-1.json"
 if [ "$MODE" = missing ]; then exit 0; fi
 if [ "$MODE" = invalid ]; then
-  echo '{"cold":{"b":"invalid"},"warm":{}}' > "$dir/go-times-v3-2/go-times-2.json"
+  echo '{"cold":{"b":"invalid"},"warm":{}}' > "$dir/go-times-v4-2/go-times-2.json"
 else
-  echo '{"cold":{},"warm":{"b":320}}' > "$dir/go-times-v3-2/go-times-2.json"
+  echo '{"cold":{},"warm":{"b":[320]}}' > "$dir/go-times-v4-2/go-times-2.json"
 fi
 MOCK
 chmod +x gh
 export GITHUB_REPOSITORY=example/repo
-test "$(MODE=valid bash "$scripts/go-history.sh")" = '{"cold":{"a":120},"warm":{"a":90,"b":320}}'
+test "$(MODE=valid bash "$scripts/go-history.sh")" = '{"cold":{"a":[120]},"warm":{"a":[90],"b":[320]}}'
 for mode in missing invalid; do
   if MODE="$mode" bash "$scripts/go-history.sh"; then exit 1; fi
 done
@@ -163,15 +171,15 @@ done
 # Exercise the production recorder with a synthetic test result. Only
 # packages measured by this shard carry forward the opposite profile.
 (
-  export recent='{"cold":{"a":120,"b":140},"warm":{"a":80,"b":60}}'
+  export recent='{"cold":{"a":[120],"b":[140]},"warm":{"a":[70,80,90],"b":[60]}}'
   export scratch="$PWD" output="$PWD/record.json"
   sed -n '/^if .*GO_CACHE_HIT/,$p' "$scripts/go-tests.sh" > record.sh
   echo '{"a":100}' > record.json
   GO_CACHE_HIT=true bash -e record.sh
-  jq -e '. == {"cold":{"a":120},"warm":{"a":100}}' record.json >/dev/null
+  jq -e '. == {"cold":{"a":[120]},"warm":{"a":[80,90,100]}}' record.json >/dev/null
   echo '{"b":130}' > record.json
   GO_CACHE_HIT=false bash -e record.sh
-  jq -e '. == {"cold":{"b":130},"warm":{"b":60}}' record.json >/dev/null
+  jq -e '. == {"cold":{"b":[140,130]},"warm":{"b":[60]}}' record.json >/dev/null
 )
 
 # Exercise the workflow steps without a network or real credentials.
@@ -213,6 +221,35 @@ MOCK
         *) echo "Unexpected build result for $mode ($status)" >&2; exit 1 ;;
       esac
     done
+    # Neither native producer may fail silently during Node setup.
+    (
+      mkdir native
+      cd native
+      export PATH="$PWD:$PATH"
+      echo 1.0.0 > VERSION
+      cat > go <<'MOCK'
+#!/usr/bin/env bash
+case "$1 $2" in
+  "env GOOS") echo darwin ;;
+  "env GOARCH") echo arm64 ;;
+  build*) test "$FAIL_TASK" != cli ;;
+  *) exit 1 ;;
+esac
+MOCK
+      printf '#!/bin/sh\ntest "$FAIL_TASK" != bridge\n' > make
+      chmod +x go make
+      for mode in pass cli bridge; do
+        export RUNNER_TEMP="$PWD/$mode"
+        mkdir "$RUNNER_TEMP"
+        FAIL_TASK="$mode" bash "$scripts/laroux-native.sh" start
+        status=0
+        bash "$scripts/laroux-native.sh" wait || status=$?
+        case "$mode:$status" in
+          pass:0|cli:1|bridge:1) ;;
+          *) echo "Unexpected native result for $mode ($status)" >&2; exit 1 ;;
+        esac
+      done
+    )
     printf '#!/bin/sh\nexit 0\n' > sleep
     check_pair() {
       extract_step "$1" > pair.sh
@@ -258,13 +295,13 @@ MOCK
   printf '#!/bin/sh\necho "$WEIGHTS"\nexit "$STATUS"\n' > timeout
   printf '#!/bin/sh\necho "$RESPONSE"\n' > curl
   chmod +x curl gh timeout
-  GITHUB_RUN_ATTEMPT=1 WEIGHTS='{"a":120}' STATUS=0 bash -e freeze.sh
+  GITHUB_RUN_ATTEMPT=1 WEIGHTS='{"a":[120]}' STATUS=0 bash -e freeze.sh
   grep -Fxq 'upload=true' outputs
-  test "$(cat weights.json)" = '{"a":120}'
+  test "$(cat weights.json)" = '{"a":[120]}'
   : > outputs
   GITHUB_RUN_ATTEMPT=2 COUNT=1 bash -e freeze.sh
   test ! -s outputs
-  test "$(cat weights.json)" = '{"a":120}'
+  test "$(cat weights.json)" = '{"a":[120]}'
   GITHUB_RUN_ATTEMPT=2 COUNT=0 STATUS=1 bash -e freeze.sh
   test "$(cat weights.json)" = '{}'
   RESPONSE='{"artifacts":[{"name":"go-plan","expired":false}]}' bash -e wait.sh

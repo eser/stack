@@ -54,6 +54,10 @@ jobs:
             pkg/@eserstack/ajan/go.mod
             pkg/@eserstack/ajan/go.sum
 
+      - name: Start native CLI and bridge builds
+        if: hashFiles('.github/scripts/laroux-native.sh') != ''
+        run: bash .github/scripts/laroux-native.sh start
+
       - name: Setup pnpm
         # No version: pnpm/action-setup reads packageManager from package.json.
         uses: pnpm/action-setup@v6
@@ -67,9 +71,11 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build the candidate and verify its public extensions
+      - name: Build and pack the candidate
         run: |
-          if [ -f .github/scripts/laroux-smoke.sh ]; then
+          if [ -f .github/scripts/laroux-native.sh ]; then
+            bash .github/scripts/laroux-smoke.sh candidate
+          elif [ -f .github/scripts/laroux-smoke.sh ]; then
             bash .github/scripts/laroux-smoke.sh
           else
             # Standalone callers may select an older ref.
@@ -78,3 +84,7 @@ jobs:
             node etc/scripts/eser-candidate.ts
             sh etc/scripts/check-eser-peers.sh
           fi
+
+      - name: Verify public extensions in a fresh laroux app
+        if: hashFiles('.github/scripts/laroux-native.sh') != ''
+        run: bash .github/scripts/laroux-smoke.sh verify

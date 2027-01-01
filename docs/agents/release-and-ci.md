@@ -151,8 +151,11 @@ change globals, depend on fresh module state or install process hooks
 isolated. Compare LCOV and test counts against the fully isolated
 `pnpm cli test` before changing a group. Local `pnpm ok` stays isolated.
 
-Conventions runs the connection suite first, then the workflow CLI and
-bridge tests in parallel using the populated race cache. Mux Sessions replays the noskills
+Conventions builds the workflow CLI with the race detector first, then
+runs validators, the connection suite and bridge tests concurrently.
+All three must pass. Shared Go cache keys include the runner image OS
+so an image migration starts with a fresh set of compiled objects.
+Mux Sessions replays the noskills
 golden scenarios with the normal PATH after its no-JavaScript checks.
 The no-JavaScript step starts the race suite alongside the pure Go build
 and checks both exit codes.
@@ -206,13 +209,16 @@ for them and the required checks before allowing writes. A failed validation
 can therefore consume extra build minutes. The upload job retries each file
 independently with up to four workers and keeps the draft private on failure.
 
-On main pushes, preflight passes its checked-out jq formatter and attempt
-metadata to **Pipeline timings**. The final job fetches only the job pages.
-Missing inputs or metadata from an earlier attempt trigger a fresh fetch
-of the formatter at the run SHA, attempt metadata and jobs in parallel.
-Main targets are under 120 seconds elapsed and 840 total runner-seconds.
-The in-progress report excludes itself. Check final job durations and
-the attempt start and finish for the complete totals. Fresh tags retain their ten-minute target and
+**Pipeline timings** runs asynchronously after Integrity Pipeline completes.
+It reads the exact triggering attempt and runs only default-branch scripts.
+Elapsed time includes pipeline shutdown and excludes the reporting workflow.
+The summary splits workload and reporting seconds. Its combined total is
+a lower bound while the reporting job is still running. After it finishes,
+run `bash .github/scripts/pipeline-timings.sh REPORT_RUN_ID [REPORT_ATTEMPT]`
+with authenticated GitHub CLI access for the final total. Use the run ID of
+Pipeline timings, whose title identifies the source run and attempt.
+Main targets are under 120 seconds elapsed and 840 unweighted runner-seconds
+including reporting. Fresh tags retain their ten-minute target and
 v6.0.1 runner budget. Only successful first-attempt pushes trigger budget
 comparisons.
 

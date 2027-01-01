@@ -237,13 +237,9 @@ jobs:
           echo "GO_TEST_PROFILE=$profile" >> "$GITHUB_ENV"
           echo "Selected $profile Go test plan"
 
-      - name: Test the AI, ACP and connection packages with the race detector
-        if: matrix.group == 'conventions' && env.ESER_GO_CONVENTIONS_PACKAGES != ''
-        env:
-          GORACE: atexit_sleep_ms=0
-        run: |
-          read -ra packages <<< "$ESER_GO_CONVENTIONS_PACKAGES"
-          go test -race -count=1 "${packages[@]}"
+      - name: Build the conventions CLI and warm the race cache
+        if: matrix.group == 'conventions' && inputs.tag == ''
+        run: go build -race -ldflags="-s -w" -o "$RUNNER_TEMP/eser" ./cmd/eser
 
       - name: Run validation
         env:
@@ -266,14 +262,16 @@ jobs:
           fi
           case "$GROUP" in
             conventions)
-              # The connection suite has already populated the race cache.
-              # Bridge tests and validators now reuse it independently.
               if [ -z "$RESUME_TAG" ]; then
                 export GORACE=atexit_sleep_ms=0
+                read -ra packages <<< "${ESER_GO_CONVENTIONS_PACKAGES:?}"
+                go test -race -count=1 "${packages[@]}" &
+                suite=$!
                 go -C "${ESER_GO_CONVENTIONS_BRIDGE:?}" test -race -count=1 ./... &
                 bridge=$!
                 status=0
-                go run -race ./cmd/eser workflows run -e precommit --group conventions || status=1
+                "$RUNNER_TEMP/eser" workflows run -e precommit --group conventions || status=1
+                wait "$suite" || status=1
                 wait "$bridge" || status=1
                 exit "$status"
               fi
@@ -422,9 +420,6 @@ jobs:
   # network, and main is the branch tags are cut from.
   preflight:
     name: Release Preflight
-    outputs:
-      formatter: ${{ steps.report.outputs.formatter }}
-      metadata: ${{ steps.report.outputs.metadata }}
     needs: validation-plan
     if: >-
       !cancelled() && !failure() &&
@@ -446,19 +441,6 @@ jobs:
         with:
           fetch-depth: 1
           ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
-
-      - name: Prepare timing report inputs
-        id: report
-        if: needs.validation-plan.result == 'skipped'
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          metadata=$(timeout 4 gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT" \
-            --jq '{created_at,run_started_at,run_attempt,event}' | jq -ce .)
-          echo "metadata=$metadata" >> "$GITHUB_OUTPUT"
-          echo "formatter=$(base64 -w0 .github/scripts/pipeline-timings.jq)" >> "$GITHUB_OUTPUT"
 
       - name: Freeze the Go test plan for main
         id: snapshot
@@ -1504,61 +1486,3 @@ jobs:
             git pull --rebase origin main
             git push origin HEAD:main
           }
-
-  timings:
-    name: Pipeline timings
-    needs:
-      - validation-plan
-      - validate
-      - mux-no-js-runtime
-      - preflight
-      - cross-runtime-test
-      - laroux-smoke
-      - windows-smoke
-      - build-ajan-darwin
-      - compile-binaries
-      - release-gate
-      - release-notes
-      - package-eser
-      - upload-assets
-      - publish
-      - update-homebrew
-      - update-nix-hashes
-    if: "!cancelled()"
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 3
-    continue-on-error: true
-    permissions:
-      actions: read
-      contents: read
-    steps:
-      - name: Summarize this attempt
-        env:
-          GH_TOKEN: ${{ github.token }}
-          FORMATTER: ${{ needs.preflight.outputs.formatter }}
-          METADATA: ${{ needs.preflight.outputs.metadata }}
-        run: |
-          set -euo pipefail
-          attempt="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT"
-          cd "$RUNNER_TEMP"
-          # Partial retries can inherit metadata from another attempt.
-          if [ -n "${FORMATTER:-}" ] && [ -n "${METADATA:-}" ] && jq -e --argjson id "$GITHUB_RUN_ATTEMPT" \
-            'select(.run_attempt == $id)' <<< "${METADATA:-}" > attempt.json; then
-            printf '%s' "$FORMATTER" | base64 -d > report.jq
-            gh api --paginate "$attempt/jobs?per_page=100" > jobs.json
-          else
-            gh api -H 'Accept: application/vnd.github.raw+json' \
-              "repos/$GITHUB_REPOSITORY/contents/.github/scripts/pipeline-timings.jq?ref=$GITHUB_SHA" > report.jq &
-            formatter=$!
-            gh api "$attempt" > attempt.json &
-            metadata=$!
-            gh api --paginate "$attempt/jobs?per_page=100" > jobs.json &
-            jobs=$!
-            wait "$formatter"
-            wait "$metadata"
-            wait "$jobs"
-          fi
-          jq -rsf report.jq attempt.json jobs.json > "$GITHUB_STEP_SUMMARY"
-          if grep -Fq '> [!WARNING]' "$GITHUB_STEP_SUMMARY"; then
-            echo "::warning::Pipeline exceeded its elapsed or runner time budget"
-          fi

@@ -43,6 +43,8 @@ trap 'rm -rf "$scratch"' EXIT
   cmp conventions.keys new-conventions
   if cmp -s mux.keys new-mux; then exit 1; fi
   grep -Fq "$(sed -n 's/^owner=/key=/p' mux.keys)" new-mux
+  ImageOS=other cache_keys mux other-image
+  if grep -Fq "$(grep '^shared=' mux.keys)" other-image; then exit 1; fi
   RUNNER_ARCH=X64 cache_keys mux other-arch
   if grep -Fq "$(grep '^shared=' mux.keys)" other-arch; then exit 1; fi
 )
@@ -215,6 +217,31 @@ done
     sed -n "/^      - name: $1/,/^$/p" "$workflow" |
       sed '1,/^        run: |$/d; s/^          //'
   }
+  (
+    export GROUP=conventions RESUME_TAG="" RUNNER_TEMP="$PWD"
+    export ESER_GO_CONVENTIONS_PACKAGES="a b" ESER_GO_CONVENTIONS_BRIDGE=bridge
+    extract_step 'Run validation' > conventions.sh
+    cat > go <<'MOCK'
+#!/usr/bin/env bash
+case "$*" in
+  "test -race -count=1 a b") task=suite ;;
+  "-C bridge test -race -count=1 ./...") task=bridge ;;
+  "workflows run -e precommit --group conventions") task=validators ;;
+  *) exit 1 ;;
+esac
+echo "$task" >> completed
+test "$task" != "${FAIL_TASK:-}"
+MOCK
+    chmod +x go
+    cp go eser
+    for task in pass suite bridge validators; do
+      : > completed
+      result=pass
+      FAIL_TASK="$task" bash conventions.sh || result=fail
+      if [[ "$task" == pass ]]; then test "$result" = pass; else test "$result" = fail; fi
+      test "$(sort completed)" = "$(printf '%s\n' bridge suite validators)"
+    done
+  )
   # A failure on either side of a parallel pair must fail the step. Use
   # the real shell blocks, including the Windows job's Git Bash steps.
   (
@@ -293,37 +320,28 @@ MOCK
       fi
     done
   )
-  extract_step 'Summarize this attempt' > summarize.sh
   export GITHUB_RUN_ATTEMPT=1 GITHUB_RUN_ID=10 GITHUB_SHA=abc123
   export GITHUB_STEP_SUMMARY="$PWD/summary" RUNNER_TEMP="$PWD" scripts
   cat > gh <<'MOCK'
 #!/usr/bin/env bash
-echo "$*" >> report-calls
-case "${!#}" in
-  */contents/.github/scripts/pipeline-timings.jq?ref=abc123) cat "$scripts/pipeline-timings.jq" ;;
-  */runs/10/attempts/1) echo '{"created_at":"2026-01-01T00:00:00Z","run_attempt":1}' ;;
-  */runs/10/attempts/1/jobs?per_page=100)
+case "$*" in
+  *'/runs/20/attempts/1 --jq .display_title') echo 'Integrity 10 attempt 2' ;;
+  */runs/20/attempts/1/jobs?per_page=100)
+    echo '{"jobs":[{"started_at":"2026-01-01T00:00:20Z","completed_at":"2026-01-01T00:00:24Z"}]}' ;;
+  */runs/10/attempts/2)
+    echo '{"path":".github/workflows/build.yml","status":"completed","run_started_at":"2026-01-01T00:00:01Z","updated_at":"2026-01-01T00:00:14Z","run_attempt":2}' ;;
+  */runs/10/attempts/2/jobs?per_page=100)
     echo '{"jobs":[{"name":"Build","started_at":"2026-01-01T00:00:02Z","completed_at":"2026-01-01T00:00:12Z","conclusion":"success"}]}'
     exit "${JOBS_STATUS:-0}" ;;
   *) exit 1 ;;
 esac
 MOCK
   chmod +x gh
-  bash summarize.sh
-  grep -Fq 'Elapsed **12s**' summary
-  if JOBS_STATUS=1 bash summarize.sh; then exit 1; fi
-  (
-    export FORMATTER=$(base64 < "$scripts/pipeline-timings.jq" | tr -d '\n')
-    : > report-calls
-    METADATA='{"created_at":"2026-01-01T00:00:00Z","run_attempt":1}' bash summarize.sh
-    grep -Fq 'Elapsed **12s**' summary
-    test "$(wc -l < report-calls)" -eq 1
-    if JOBS_STATUS=1 METADATA='{"run_attempt":1}' bash summarize.sh; then exit 1; fi
-    : > report-calls
-    METADATA='{"run_attempt":2}' bash summarize.sh
-    test "$(wc -l < report-calls)" -eq 3
-    grep -Fq 'Elapsed **12s**' summary
-  )
+  bash "$scripts/pipeline-timings.sh" 20 > summary
+  grep -Fq 'Elapsed **13s**' summary
+  grep -Fq 'Workload **10s** · Reporting **4s**' summary
+  grep -Fq 'Total runner time **14s**' summary
+  if JOBS_STATUS=1 bash "$scripts/pipeline-timings.sh" 20; then exit 1; fi
   extract_step 'Freeze the Go test plan' > freeze.sh
   extract_step 'Wait for the shared snapshot' > wait.sh
   test -s freeze.sh && test -s wait.sh
@@ -390,11 +408,12 @@ cat > sample.json <<'JSON'
 {"jobs":[{"name":"Validate","started_at":"2026-01-01T00:00:02Z","completed_at":"2026-01-01T00:05:00Z","conclusion":"success"}]}
 JSON
 summary() {
-  GITHUB_REF="$1" jq -rsf "$scripts/pipeline-timings.jq" sample.json
+  jq -c --arg branch "${1##*/}" 'if .event then .head_branch = $branch else . end' sample.json |
+    jq -rsf "$scripts/pipeline-timings.jq"
 }
 grep -Fq '[!WARNING]' <<< "$(summary refs/heads/main)"
 sed 's/00:05:00/00:02:00/' sample.json > boundary.json
-GITHUB_REF=refs/heads/main jq -rsf "$scripts/pipeline-timings.jq" boundary.json > boundary.md
+jq -c '.head_branch="main"' boundary.json | jq -rsf "$scripts/pipeline-timings.jq" > boundary.md
 grep -Fq '[!WARNING]' boundary.md
 release=$(summary refs/tags/v1.0.0)
 grep -Fq 'under 600s' <<< "$release"

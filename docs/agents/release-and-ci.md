@@ -93,7 +93,8 @@ Use `pnpm ok` for the full local gate. To run the full TypeScript group, use
 `go run ./cmd/eser workflows run -e precommit --group typescript`. The other
 groups are `conventions`, `go-lint` and `go-tests`. Each step belongs to one
 group. Keep native builds in the TypeScript group before consumers and coverage.
-CI runs the full TypeScript suite on one runner with four test workers, one
+CI runs the full TypeScript suite on the same Ubuntu ARM image as preflight
+with four test workers, one
 native and WASM build and one LCOV upload. On main pushes the required
 preflight owns the WASM size and dependency checks. Local validation and PRs
 still check both. The laroux smoke job builds host CLIs alongside the bridge,
@@ -120,6 +121,11 @@ fails the job. Unlisted files run in separate processes. Keep tests that
 change globals, depend on fresh module state or install process hooks
 isolated. Compare LCOV and test counts against the fully isolated
 `pnpm cli test` before changing a group. Local `pnpm ok` stays isolated.
+
+The required conventions job also runs the noskills golden scenarios with
+the race detector. CI sets `ESER_GO_CONVENTIONS_PACKAGE` to that exact import
+path so the other jobs do not replay them. Local shards and manual recovery
+of an older tag keep the full two-shard plan.
 
 Both Go shards discover packages in the root and bridge modules with
 `go list -race`. The planner assigns the longest root packages first to

@@ -114,9 +114,12 @@ jobs:
       needs.validation-plan.outputs.reuse != 'true' &&
       !(github.event_name == 'workflow_dispatch' && inputs.tag != '' &&
         inputs.stage == 'post-publish')
-    # ubicloud: the longest job of every run; cheaper ARM minutes, and it only
-    # needs Node, Go and pnpm which we install ourselves.
-    runs-on: ubicloud-standard-4-arm
+    # Start the Node suite on the same ARM image as preflight. The Go
+    # groups stay on the existing four-core validation runners.
+    runs-on: ${{ matrix.group == 'typescript' && 'ubuntu-24.04-arm' || 'ubicloud-standard-4-arm' }}
+    env:
+      # Resumed tags retain their original two-shard assignment.
+      ESER_GO_CONVENTIONS_PACKAGE: ${{ inputs.tag == '' && 'github.com/eser/stack/pkg/ajan/noskillsfx/golden' || '' }}
     timeout-minutes: 20
 
     permissions:
@@ -157,11 +160,12 @@ jobs:
           go-version-file: go.mod
           cache: true
           # Race, c-shared/WASM and lint use different compiled objects.
-          # Both shards of a suite share a cache including the bridge module.
+          # Conventions now runs the golden suite. TypeScript and
+          # preflight build the same native and WASM artifacts.
           cache-dependency-path: |
             go.sum
             pkg/@eserstack/ajan/go.sum
-            ${{ startsWith(matrix.group, 'go-tests-') && '.github/scripts/go-tests.sh' || matrix.group == 'typescript' && 'Makefile' || matrix.group == 'go-lint' && '.golangci.yaml' || 'go.mod' }}
+            ${{ matrix.group == 'typescript' && '.github/scripts/preflight.sh' || matrix.group == 'go-lint' && '.golangci.yaml' || '.github/scripts/go-tests.sh' }}
 
       # The two shards must agree even on a partial rerun. Read the
       # immutable snapshot for this run after installing the toolchains.
@@ -227,6 +231,12 @@ jobs:
               ;;
           esac
           go run ./cmd/eser workflows run -e precommit --group "$GROUP"
+
+      - name: Replay noskills golden scenarios
+        if: matrix.group == 'conventions' && env.ESER_GO_CONVENTIONS_PACKAGE != ''
+        env:
+          GORACE: atexit_sleep_ms=0
+        run: go test -race -count=1 "$ESER_GO_CONVENTIONS_PACKAGE"
 
       - name: Save Go package timings
         if: github.ref == 'refs/heads/main' && github.event_name == 'push' && startsWith(matrix.group, 'go-tests-')

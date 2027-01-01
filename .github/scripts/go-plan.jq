@@ -5,6 +5,9 @@
 # Fill the four slots on both runners with the longest root packages.
 # Reserve time for the sequential bridge on runner 2 (opposite the longest
 # package). Once all slots are busy, count that delay on every slot there.
+# Only CI delegates a root package to the required conventions job.
+# Local shards and tag recovery still include every package.
+| map(select(.dir != "." or .pkg != env.ESER_GO_CONVENTIONS_PACKAGE))
 | sort_by(-.ms, .pkg) as $packages
 | ($packages | map(select(.dir != "."))) as $bridge
 | ($bridge | map(.ms) | add // 0) as $delay

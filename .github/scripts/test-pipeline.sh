@@ -73,6 +73,9 @@ echo '{"a":1000,"b":700,"c":200,"obsolete":9999}' > seed.json
 plan() {
   jq -Rn --slurpfile seed seed.json --argjson recent "$1" -f "$scripts/go-plan.jq"
 }
+unset ESER_GO_CONVENTIONS_PACKAGE
+ESER_GO_CONVENTIONS_PACKAGE=a plan '{}' < packages |
+  jq -e '([.[].packages[].pkg] | sort) == ["b","bridge","c"]' >/dev/null
 plan '{}' < packages > cold.json
 jq -e 'map(.wall) == [1000,1200] and map(.ms) == [1000,1400] and
   ([.[].packages[].pkg] | sort) == ["a","b","bridge","c"]' cold.json >/dev/null
@@ -172,7 +175,7 @@ echo '{"workflow_runs":[]}' > runs.json
 if bash "$scripts/trusted-main.sh"; then exit 1; fi
 cp trusted.json runs.json
 cp jobs.json complete.json
-for shard in go-tests-1 go-tests-2 typescript; do
+for shard in conventions go-tests-1 go-tests-2 typescript; do
   jq --arg name "Validate ($shard)" '.jobs |= map(select(.name != $name))' complete.json > jobs.json
   if bash "$scripts/trusted-main.sh"; then exit 1; fi
 done

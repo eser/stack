@@ -54,11 +54,6 @@ concurrency:
   group: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}-integrity
   cancel-in-progress: ${{ inputs.tag == '' && !startsWith(github.ref, 'refs/tags/') && github.ref != 'refs/heads/main' }}
 
-env:
-  # Share exact package lists between the planner and the required jobs.
-  ESER_GO_MUX_PACKAGES: ${{ inputs.tag == '' && 'github.com/eser/stack/pkg/ajan/noskillsfx/golden github.com/eser/stack/pkg/ajan/muxfx github.com/eser/stack/pkg/ajan/muxfx/vt github.com/eser/stack/pkg/ajan/noskillsserverfx github.com/eser/stack/cmd/noskills-server github.com/eser/stack/cmd/noskills' || '' }}
-  ESER_GO_CONVENTIONS_PACKAGES: ${{ inputs.tag == '' && 'github.com/eser/stack/pkg/ajan/acpfx github.com/eser/stack/pkg/ajan/aifx' || '' }}
-
 jobs:
   validation-plan:
     # Main always runs every check. Preflight supplies its timing snapshot
@@ -136,6 +131,16 @@ jobs:
           fetch-depth: 2
           ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
 
+      - name: Load shared package assignments
+        if: inputs.tag == '' && (matrix.group == 'conventions' || startsWith(matrix.group, 'go-tests-'))
+        run: |
+          set -euo pipefail
+          for group in mux conventions; do
+            packages=$(paste -sd ' ' ".github/scripts/go-$group.txt")
+            test -n "$packages"
+            echo "ESER_GO_${group^^}_PACKAGES=$packages" >> "$GITHUB_ENV"
+          done
+
       - name: Setup Go
         id: setup-go
         uses: actions/setup-go@v7
@@ -145,13 +150,15 @@ jobs:
           # staticcheck on the standard library rather than on our code.
           go-version-file: go.mod
           cache: true
-          # Conventions uses only the module manifests and checksums.
+          # Cache the packages assigned to each validation group.
           # Only the two test shards depend on the sharding scripts.
           cache-dependency-path: |
             go.sum
             pkg/@eserstack/ajan/go.sum
             ${{ (matrix.group == 'conventions' || startsWith(matrix.group, 'go-tests-')) && 'go.mod' || '' }}
             ${{ matrix.group == 'conventions' && 'pkg/@eserstack/ajan/go.mod' || '' }}
+            ${{ (matrix.group == 'conventions' || startsWith(matrix.group, 'go-tests-')) && '.github/scripts/go-conventions.txt' || '' }}
+            ${{ startsWith(matrix.group, 'go-tests-') && '.github/scripts/go-mux.txt' || '' }}
             ${{ matrix.group == 'typescript' && '.github/scripts/preflight.sh' || '' }}
             ${{ matrix.group == 'go-lint' && '.golangci.yaml' || '' }}
             ${{ startsWith(matrix.group, 'go-tests-') && '.github/scripts/go-test-runner.sh' || '' }}
@@ -283,7 +290,7 @@ jobs:
           esac
           go run ./cmd/eser workflows run -e precommit --group "$GROUP"
 
-      - name: Test the AI and ACP packages with the race detector
+      - name: Test the AI, ACP and connection packages with the race detector
         if: matrix.group == 'conventions' && env.ESER_GO_CONVENTIONS_PACKAGES != ''
         env:
           GORACE: atexit_sleep_ms=0
@@ -362,6 +369,7 @@ jobs:
           cache-dependency-path: |
             go.mod
             go.sum
+            .github/scripts/go-mux.txt
 
       - name: Run mux sessions and the dashboard terminal with no JavaScript runtime on PATH
         run: |
@@ -387,19 +395,20 @@ jobs:
 
           # CGO_ENABLED=0 is how `eser codebase dist compile` builds the release
           # binaries, so the pseudo-terminals are opened without libc here.
-          CGO_ENABLED=0 go build -o "$RUNNER_TEMP/noskills-server" ./cmd/noskills-server
-          CGO_ENABLED=0 go test -count=1 ./pkg/ajan/shellfx/pty/ ./pkg/ajan/muxfx/...
-          CGO_ENABLED=0 go test -count=1 -run 'TestMuxSession|TestMuxWorker|TestBrowserTerminal' -v ./pkg/ajan/noskillsserverfx/
+          CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$RUNNER_TEMP/noskills-server" ./cmd/noskills-server
+          CGO_ENABLED=0 go test -trimpath -count=1 ./pkg/ajan/shellfx/pty/ ./pkg/ajan/muxfx/...
+          CGO_ENABLED=0 go test -trimpath -count=1 -run 'TestMuxSession|TestMuxWorker|TestBrowserTerminal' -v ./pkg/ajan/noskillsserverfx/
           GORACE=atexit_sleep_ms=0 go test -race -count=1 -run 'TestMuxSession|TestMuxWorker|TestBrowserTerminal' ./pkg/ajan/noskillsserverfx/
 
       # A fresh step restores PATH after the no-JS checks. Both tests use
       # the race cache and both noskills commands use CGO_ENABLED=0.
       - name: Replay noskills golden scenarios and test mux and server packages
-        if: env.ESER_GO_MUX_PACKAGES != ''
+        if: inputs.tag == ''
         env:
           GORACE: atexit_sleep_ms=0
         run: |
-          read -ra packages <<< "$ESER_GO_MUX_PACKAGES"
+          mapfile -t packages < .github/scripts/go-mux.txt
+          test "${#packages[@]}" -gt 0
           go test -race -count=1 "${packages[@]}"
 
   # ── Release preflight ──────────────────────────────────────────
@@ -410,6 +419,9 @@ jobs:
   # network, and main is the branch tags are cut from.
   preflight:
     name: Release Preflight
+    outputs:
+      formatter: ${{ steps.report.outputs.formatter }}
+      metadata: ${{ steps.report.outputs.metadata }}
     needs: validation-plan
     if: >-
       !cancelled() && !failure() &&
@@ -431,6 +443,19 @@ jobs:
         with:
           fetch-depth: 1
           ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
+
+      - name: Prepare timing report inputs
+        id: report
+        if: needs.validation-plan.result == 'skipped'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          metadata=$(timeout 4 gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT" \
+            --jq '{created_at,run_started_at,run_attempt,event}' | jq -ce .)
+          echo "metadata=$metadata" >> "$GITHUB_OUTPUT"
+          echo "formatter=$(base64 -w0 .github/scripts/pipeline-timings.jq)" >> "$GITHUB_OUTPUT"
 
       - name: Freeze the Go test plan for main
         id: snapshot
@@ -740,17 +765,39 @@ jobs:
           cache: ${{ steps.windows-go-cache.outputs.cache-hit != 'true' }}
           cache-dependency-path: go.sum
 
-      - name: Build Windows server and ajan DLL
+      # The bridge suite can spend longer compiling than running tests.
+      # Start it alongside both binaries. Only the foreground writes user PATH.
+      - name: Build and test Windows binaries
         shell: bash
         run: |
           set -euo pipefail
           mkdir -p dist-windows
-          # cgo includes the pin_image_windows.go constructor in the DLL.
-          CGO_ENABLED=1 go -C pkg/@eserstack/ajan build -buildmode=c-shared -o eser_ajan.dll . &
+          timed() {
+            local label=$1 start=$SECONDS result=0
+            shift
+            "$@" || result=$?
+            echo "$label took $((SECONDS - start))s (exit $result)"
+            return "$result"
+          }
+          CGO_ENABLED=1 timed bridge-tests go -C pkg/@eserstack/ajan test -count=1 ./... &
+          bridge=$!
+          CGO_ENABLED=1 timed dll go -C pkg/@eserstack/ajan build -buildmode=c-shared -o eser_ajan.dll . &
           dll=$!
           status=0
-          go build -o dist-windows/ ./cmd/noskills-server || status=1
+          timed server go build -o dist-windows/ ./cmd/noskills-server || status=1
+          if [ "$status" = 0 ]; then
+            timed server-install pwsh -NoProfile -NonInteractive -Command '
+              $ErrorActionPreference = "Stop"
+              $archive = "noskills-server-v0.0.0-x86_64-pc-windows-msvc.zip"
+              Compress-Archive -Path dist-windows/* -DestinationPath $archive -Force
+              ./etc/scripts/install.ps1 -Product noskills-server -ArchivePath $archive -InstallDir (Join-Path $env:RUNNER_TEMP "eser-bin")
+            ' || status=1
+          fi
+          if [ "$status" = 0 ]; then
+            ESER_INSTALL_PS1_DRY_RUN=1 timed installer-tests go test -count=1 -run TestInstallPs1 -v ./cmd/noskills || status=1
+          fi
           wait "$dll" || status=1
+          wait "$bridge" || status=1
           exit "$status"
 
       - name: Verify the pin symbol is actually in the DLL
@@ -763,27 +810,6 @@ jobs:
           $found = & go tool nm eser_ajan.dll 2>$null | Select-String 'eserAjanPinImage'
           if (-not $found) { throw "eserAjanPinImage not present in eser_ajan.dll" }
           Write-Host "pin constructor present: $found"
-
-      # Start the bridge tests before packaging. Only the installer branch
-      # writes the user PATH, first the server and then the dry run.
-      - name: Test ajan and install the Windows binaries
-        shell: bash
-        run: |
-          set -euo pipefail
-          CGO_ENABLED=1 go -C pkg/@eserstack/ajan test ./... &
-          bridge=$!
-          status=0
-          pwsh -NoProfile -NonInteractive -Command '
-            $ErrorActionPreference = "Stop"
-            $archive = "noskills-server-v0.0.0-x86_64-pc-windows-msvc.zip"
-            Compress-Archive -Path dist-windows/* -DestinationPath $archive -Force
-            ./etc/scripts/install.ps1 -Product noskills-server -ArchivePath $archive -InstallDir (Join-Path $env:RUNNER_TEMP "eser-bin")
-          ' || status=1
-          if [ "$status" = 0 ]; then
-            ESER_INSTALL_PS1_DRY_RUN=1 go test -count=1 -run TestInstallPs1 -v ./cmd/noskills || status=1
-          fi
-          wait "$bridge" || status=1
-          exit "$status"
 
       - name: Assert the installed binaries resolve on PATH
         run: |
@@ -1506,22 +1532,29 @@ jobs:
       - name: Summarize this attempt
         env:
           GH_TOKEN: ${{ github.token }}
+          FORMATTER: ${{ needs.preflight.outputs.formatter }}
+          METADATA: ${{ needs.preflight.outputs.metadata }}
         run: |
           set -euo pipefail
           attempt="repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT"
-          # Fetch only the formatter at this run's commit. Keep metadata
-          # and paginated job responses separate until all requests pass.
           cd "$RUNNER_TEMP"
-          gh api -H 'Accept: application/vnd.github.raw+json' \
-            "repos/$GITHUB_REPOSITORY/contents/.github/scripts/pipeline-timings.jq?ref=$GITHUB_SHA" > report.jq &
-          formatter=$!
-          gh api "$attempt" > attempt.json &
-          metadata=$!
-          gh api --paginate "$attempt/jobs?per_page=100" > jobs.json &
-          jobs=$!
-          wait "$formatter"
-          wait "$metadata"
-          wait "$jobs"
+          # Partial retries can inherit metadata from another attempt.
+          if [ -n "${FORMATTER:-}" ] && [ -n "${METADATA:-}" ] && jq -e --argjson id "$GITHUB_RUN_ATTEMPT" \
+            'select(.run_attempt == $id)' <<< "${METADATA:-}" > attempt.json; then
+            printf '%s' "$FORMATTER" | base64 -d > report.jq
+            gh api --paginate "$attempt/jobs?per_page=100" > jobs.json
+          else
+            gh api -H 'Accept: application/vnd.github.raw+json' \
+              "repos/$GITHUB_REPOSITORY/contents/.github/scripts/pipeline-timings.jq?ref=$GITHUB_SHA" > report.jq &
+            formatter=$!
+            gh api "$attempt" > attempt.json &
+            metadata=$!
+            gh api --paginate "$attempt/jobs?per_page=100" > jobs.json &
+            jobs=$!
+            wait "$formatter"
+            wait "$metadata"
+            wait "$jobs"
+          fi
           jq -rsf report.jq attempt.json jobs.json > "$GITHUB_STEP_SUMMARY"
           if grep -Fq '> [!WARNING]' "$GITHUB_STEP_SUMMARY"; then
             echo "::warning::Pipeline exceeded its elapsed or runner time budget"

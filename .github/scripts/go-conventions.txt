@@ -1,0 +1,5 @@
+github.com/eser/stack/pkg/ajan/acpfx
+github.com/eser/stack/pkg/ajan/aifx
+github.com/eser/stack/pkg/ajan
+github.com/eser/stack/pkg/ajan/api/adapters/appcontext
+github.com/eser/stack/pkg/ajan/connfx

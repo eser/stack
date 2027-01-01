@@ -251,28 +251,28 @@ MOCK
       done
     )
     printf '#!/bin/sh\nexit 0\n' > sleep
-    check_pair() {
-      extract_step "$1" > pair.sh
-      : > completed
-      bash pair.sh
-      test "$(sort completed)" = "$(printf '%s\n' "$2" "$3" | sort)"
-      for task in "$2" "$3"; do
-        if FAIL_TASK="$task" bash pair.sh; then exit 1; fi
-      done
-    }
-    check_pair 'Build Windows server' server bridge-build
     printf '#!/bin/sh\ntest "$FAIL_TASK" != install\n' > pwsh
     chmod +x pwsh
-    check_pair 'Test ajan and install' installer bridge-test
+    extract_step 'Build and test Windows binaries' > windows.sh
     : > completed
-    if FAIL_TASK=install bash pair.sh; then exit 1; fi
-    test "$(cat completed)" = bridge-test
+    bash windows.sh >/dev/null
+    test "$(sort completed)" = "$(printf '%s\n' bridge-build bridge-test installer server)"
+    for task in server bridge-build bridge-test install installer; do
+      : > completed
+      if FAIL_TASK="$task" bash windows.sh >/dev/null; then exit 1; fi
+      grep -Fxq bridge-build completed
+      grep -Fxq bridge-test completed
+      if [[ "$task" == server || "$task" == install ]]; then
+        if grep -Fxq installer completed; then exit 1; fi
+      fi
+    done
   )
   extract_step 'Summarize this attempt' > summarize.sh
   export GITHUB_RUN_ATTEMPT=1 GITHUB_RUN_ID=10 GITHUB_SHA=abc123
   export GITHUB_STEP_SUMMARY="$PWD/summary" RUNNER_TEMP="$PWD" scripts
   cat > gh <<'MOCK'
 #!/usr/bin/env bash
+echo "$*" >> report-calls
 case "${!#}" in
   */contents/.github/scripts/pipeline-timings.jq?ref=abc123) cat "$scripts/pipeline-timings.jq" ;;
   */runs/10/attempts/1) echo '{"created_at":"2026-01-01T00:00:00Z","run_attempt":1}' ;;
@@ -286,6 +286,18 @@ MOCK
   bash summarize.sh
   grep -Fq 'Elapsed **12s**' summary
   if JOBS_STATUS=1 bash summarize.sh; then exit 1; fi
+  (
+    export FORMATTER=$(base64 < "$scripts/pipeline-timings.jq" | tr -d '\n')
+    : > report-calls
+    METADATA='{"created_at":"2026-01-01T00:00:00Z","run_attempt":1}' bash summarize.sh
+    grep -Fq 'Elapsed **12s**' summary
+    test "$(wc -l < report-calls)" -eq 1
+    if JOBS_STATUS=1 METADATA='{"run_attempt":1}' bash summarize.sh; then exit 1; fi
+    : > report-calls
+    METADATA='{"run_attempt":2}' bash summarize.sh
+    test "$(wc -l < report-calls)" -eq 3
+    grep -Fq 'Elapsed **12s**' summary
+  )
   extract_step 'Freeze the Go test plan' > freeze.sh
   extract_step 'Wait for the shared snapshot' > wait.sh
   test -s freeze.sh && test -s wait.sh
@@ -355,6 +367,9 @@ summary() {
   GITHUB_REF="$1" jq -rsf "$scripts/pipeline-timings.jq" sample.json
 }
 grep -Fq '[!WARNING]' <<< "$(summary refs/heads/main)"
+sed 's/00:05:00/00:02:00/' sample.json > boundary.json
+GITHUB_REF=refs/heads/main jq -rsf "$scripts/pipeline-timings.jq" boundary.json > boundary.md
+grep -Fq '[!WARNING]' boundary.md
 release=$(summary refs/tags/v1.0.0)
 grep -Fq 'under 600s' <<< "$release"
 if grep -Fq '[!WARNING]' <<< "$release"; then exit 1; fi
@@ -367,7 +382,7 @@ for count in 7 8; do
   jq -nc --argjson n "$count" '
     {event:"push",created_at:"2026-01-01T00:00:00Z",run_attempt:1},
     {jobs:[range($n) | {name:"Job \(.)",started_at:"2026-01-01T00:00:00Z",
-      completed_at:"2026-01-01T00:02:00Z",conclusion:"success"}]}' > sample.json
+      completed_at:"2026-01-01T00:01:45Z",conclusion:"success"}]}' > sample.json
   result=$(summary refs/heads/main)
   if [ "$count" = 7 ]; then
     if grep -Fq '[!WARNING]' <<< "$result"; then exit 1; fi

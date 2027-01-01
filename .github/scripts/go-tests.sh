@@ -5,9 +5,12 @@ case "$1" in 1|2) ;; *) echo "Expected shard 1 or 2" >&2; exit 2 ;; esac
 scripts=$(cd "$(dirname "$0")" && pwd)
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
-modules=(. pkg/@eserstack/ajan)
+modules=(.)
+if [ "${ESER_GO_CONVENTIONS_BRIDGE:-}" != pkg/@eserstack/ajan ]; then
+  modules+=(pkg/@eserstack/ajan)
+fi
 for dir in "${modules[@]}"; do
-  (cd "$dir" && go list -race -f "$dir {{.ImportPath}}" ./...) >> "$scratch/packages"
+  (cd "$dir" && go list -find -race -f "$dir {{.ImportPath}}" ./...) >> "$scratch/packages"
 done
 recent=${GO_TEST_TIMES:-'{}'}
 jq -Rn --slurpfile seed "$scripts/go-times.json" --argjson recent "$recent" \

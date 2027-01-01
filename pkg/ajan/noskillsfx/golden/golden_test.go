@@ -563,7 +563,7 @@ func buildNoskills(t *testing.T) string {
 
 	binary := filepath.Join(t.TempDir(), "noskills")
 
-	build := exec.Command("go", "build", "-o", binary, "./cmd/noskills") //nolint:noctx
+	build := exec.Command("go", "build", "-trimpath", "-ldflags=-s -w", "-o", binary, "./cmd/noskills") //nolint:noctx
 	// Match the pure Go server build in the Mux Sessions job.
 	build.Env = append(os.Environ(), "CGO_ENABLED=0")
 	build.Dir = repoRoot

@@ -85,7 +85,7 @@ runs only on macOS. Pull requests retain both platforms.
 
 All validation groups use the same Ubuntu ARM pool.
 Conventions and Go lint skip Node and pnpm setup. The conventions cache
-tracks the root and bridge module manifests and checksums. Changes to the
+tracks both module manifests, checksums and its package list. Changes to the
 shard scripts only invalidate the affected test caches. Each Go test shard
 starts compiling the workflow CLI before Node setup. The CLI uses the
 same `CGO_ENABLED=0` and `-trimpath` settings as the release fixtures,
@@ -96,9 +96,9 @@ the test plan. The two shards save separate Go caches.
 Windows checks out the Go sources, embedded skills and installer scripts.
 It caches compiled objects and module downloads. A compact cache miss
 falls back to setup-go to seed the new entry. Go expands modules on demand
-on a hit. Windows builds the server and the ajan DLL in parallel.
-Bridge tests run alongside
-archive creation, server installation and the installer dry run. The two
+on a hit. Windows starts the server build, DLL build and bridge tests
+together. Each branch logs its duration and exit code. Compare the bridge
+wall time to the package time printed by Go to spot build delays. The two
 installations run in sequence because both write the user PATH. A fresh
 PowerShell process checks the persisted PATH after both tests finish.
 
@@ -145,17 +145,21 @@ isolated. Compare LCOV and test counts against the fully isolated
 Conventions runs the workflow CLI and the bridge tests with the race
 detector so they share compiled packages. Mux Sessions replays the noskills
 golden scenarios with the normal PATH after its no-JavaScript checks.
-Its own Go cache holds the pure Go server and CLI builds and the race
-builds of both test suites. Both golden and bridge tests use `-race -count=1`.
+The pure Go server, golden CLI and release fixtures share dependencies
+compiled with `CGO_ENABLED=0` and `-trimpath`. Both golden and bridge tests use `-race -count=1`.
 The Mux job also runs the full muxfx, vt, noskillsserverfx, cmd/noskills and
 cmd/noskills-server race suites to reuse the server dependencies.
-Conventions runs acpfx and aifx. The planner excludes only the exact import
+Conventions runs acpfx, aifx and the packages sharing the connection stack
+(ajan, appcontext and connfx). Edit `.github/scripts/go-conventions.txt`
+and `.github/scripts/go-mux.txt` to change assignments. These files also
+identify the corresponding Go caches. The planner excludes only the import
 paths in `ESER_GO_MUX_PACKAGES` and `ESER_GO_CONVENTIONS_PACKAGES` and the
 bridge directory in `ESER_GO_CONVENTIONS_BRIDGE`. Local shards and resumed
 tags keep all packages in their two-shard plan, with the bridge running after
 the second root group.
 
-Both Go shards discover packages with `go list -race`. Each publishes its
+Both Go shards discover packages with `go list -find -race` and skip
+bridge discovery when conventions owns that module. Each publishes its
 `setup-go` cache result as an artifact before Node setup. Both must restore
 their cache to use the warm plan. A miss on either side selects the cold
 plan for both. Partial retries reuse the original flags. Missing or
@@ -191,11 +195,13 @@ for them and the required checks before allowing writes. A failed validation
 can therefore consume extra build minutes. The upload job retries each file
 independently with up to four workers and keeps the draft private on failure.
 
-The report fetches its jq script at the run SHA in parallel with attempt
-metadata and job pages. Read **Pipeline timings** in the Actions summary. Main targets are at most
-135 seconds elapsed and 840 total runner-seconds. The in-progress report
-excludes itself. Check final job durations and the attempt start and finish
-for the complete totals. Fresh tags retain their ten-minute target and
+On main pushes, preflight passes its checked-out jq formatter and attempt
+metadata to **Pipeline timings**. The final job fetches only the job pages.
+Missing inputs or metadata from an earlier attempt trigger a fresh fetch
+of the formatter at the run SHA, attempt metadata and jobs in parallel.
+Main targets are under 120 seconds elapsed and 840 total runner-seconds.
+The in-progress report excludes itself. Check final job durations and
+the attempt start and finish for the complete totals. Fresh tags retain their ten-minute target and
 v6.0.1 runner budget. Only successful first-attempt pushes trigger budget
 comparisons.
 

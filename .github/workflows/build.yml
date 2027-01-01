@@ -163,6 +163,10 @@ jobs:
         with:
           group: ${{ matrix.group }}
 
+      - name: Start building the TypeScript workflow CLI and native fixtures
+        if: inputs.tag == '' && matrix.group == 'typescript'
+        run: bash .github/scripts/go-test-runner.sh start typescript
+
       - name: Start building the Go test runner
         if: inputs.tag == '' && startsWith(matrix.group, 'go-tests-')
         id: cache-state
@@ -279,8 +283,12 @@ jobs:
             typescript)
               export ESER_NODE_TEST_CONCURRENCY=4
               export ESER_NODE_TEST_GROUPS=1
-              if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ]; then
-                export ESER_PREFLIGHT_CHECKS_WASM=1
+              if [ -z "$RESUME_TAG" ]; then
+                bash .github/scripts/go-test-runner.sh wait
+                if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ]; then
+                  export ESER_NATIVE_BUILD_READY=1
+                fi
+                exec "$RUNNER_TEMP/go-test-runner/eser" workflows run -e precommit --group typescript
               fi
               ;;
             go-tests-*)
@@ -367,10 +375,19 @@ jobs:
         with:
           group: mux
 
-      - name: Run mux sessions and the dashboard terminal with no JavaScript runtime on PATH
+      - name: Run Mux Sessions with and without a JavaScript runtime
+        env:
+          RESUME_TAG: ${{ inputs.tag }}
+          GORACE: atexit_sleep_ms=0
         run: |
           set -euo pipefail
-
+          # Launch before filtering PATH. Golden scenarios need the original environment.
+          if [ -z "$RESUME_TAG" ]; then
+            mapfile -t packages < .github/scripts/go-mux.txt
+            test "${#packages[@]}" -gt 0
+            go test -race -count=1 "${packages[@]}" &
+            suite=$!
+          fi
           clean=""
           IFS=:
           for dir in $PATH; do
@@ -389,28 +406,17 @@ jobs:
           fi
           echo "Confirmed: no node on PATH; go is $(command -v go)"
 
-          # Pure Go and race builds use different objects. Start the race
-          # suite early while building the server without libc, as shipped.
           pattern='TestMuxSession|TestMuxWorker|TestBrowserTerminal'
-          GORACE=atexit_sleep_ms=0 go test -race -count=1 -run "$pattern" ./pkg/ajan/noskillsserverfx/ &
-          race=$!
           status=0
           CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$RUNNER_TEMP/noskills-server" ./cmd/noskills-server || status=1
           CGO_ENABLED=0 go test -trimpath -count=1 ./pkg/ajan/shellfx/pty/ ./pkg/ajan/muxfx/... || status=1
           CGO_ENABLED=0 go test -trimpath -count=1 -run "$pattern" -v ./pkg/ajan/noskillsserverfx/ || status=1
-          wait "$race" || status=1
+          # Reuse the full suite's race objects without competing for compilation.
+          if [ -z "$RESUME_TAG" ]; then
+            wait "$suite" || status=1
+          fi
+          go test -race -count=1 -run "$pattern" ./pkg/ajan/noskillsserverfx/ || status=1
           exit "$status"
-
-      # A fresh step restores PATH after the no-JS checks. Both tests use
-      # the race cache and both noskills commands use CGO_ENABLED=0.
-      - name: Replay noskills golden scenarios and test mux and server packages
-        if: inputs.tag == ''
-        env:
-          GORACE: atexit_sleep_ms=0
-        run: |
-          mapfile -t packages < .github/scripts/go-mux.txt
-          test "${#packages[@]}" -gt 0
-          go test -race -count=1 "${packages[@]}"
 
   # ── Release preflight ──────────────────────────────────────────
   # Runs the release-only steps (npm bundles installed outside the repo,

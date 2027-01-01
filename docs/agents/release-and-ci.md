@@ -143,6 +143,10 @@ ESER_NODE_TEST_GROUPS=1 ESER_NODE_TEST_CONCURRENCY=4 go run ./cmd/eser workflows
 bash .github/scripts/laroux-smoke.sh
 ```
 
+The TypeScript job builds its workflow CLI during Node setup. On main
+pushes the same worker runs the native and WASM builds before handing
+off to validation. Other events keep the WASM checks after Node setup.
+
 CI shares a Node process only among tests on the same line of
 `.github/scripts/node-groups.txt`. Each line lists a package directory and
 test paths relative to it without `.test.ts`. A missing or duplicate entry
@@ -155,10 +159,10 @@ Conventions builds the workflow CLI with the race detector first, then
 runs validators, the connection suite and bridge tests concurrently.
 All three must pass. Shared Go cache keys include the runner image OS
 so an image migration starts with a fresh set of compiled objects.
-Mux Sessions replays the noskills
-golden scenarios with the normal PATH after its no-JavaScript checks.
-The no-JavaScript step starts the race suite alongside the pure Go build
-and checks both exit codes.
+Mux Sessions starts its full race suite with the original PATH while
+building and testing the pure Go server without Node. It waits for the
+race suite before repeating the targeted race tests without Node.
+Any failure fails the job.
 The pure Go server, golden CLI and release fixtures share dependencies
 compiled with `CGO_ENABLED=0` and `-trimpath`. Both golden and bridge tests use `-race -count=1`.
 The Mux job also runs the full muxfx, vt, noskillsserverfx, cmd/noskills and
@@ -217,7 +221,7 @@ a lower bound while the reporting job is still running. After it finishes,
 run `bash .github/scripts/pipeline-timings.sh REPORT_RUN_ID [REPORT_ATTEMPT]`
 with authenticated GitHub CLI access for the final total. Use the run ID of
 Pipeline timings, whose title identifies the source run and attempt.
-Main targets are under 120 seconds elapsed and 840 unweighted runner-seconds
+Main targets are under 90 seconds elapsed and 720 unweighted runner-seconds
 including reporting. Fresh tags retain their ten-minute target and
 v6.0.1 runner budget. Only successful first-attempt pushes trigger budget
 comparisons.

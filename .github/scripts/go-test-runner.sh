@@ -6,12 +6,22 @@ dir="${RUNNER_TEMP:?}/go-test-runner"
 case "$1" in
   start)
     mkdir "$dir"
-    nohup bash "$0" build </dev/null >"$dir/build.log" 2>&1 &
+    nohup bash "$0" build "${2:-go}" </dev/null >"$dir/build.log" 2>&1 &
     ;;
   build)
     status=0
-    CGO_ENABLED=0 timeout 180 go build -trimpath -ldflags="-s -w" \
-      -o "$dir/eser" ./cmd/eser || status=$?
+    if [ "$2" = typescript ]; then
+      # Match the setup-go cache used by go run. Only main delegates the
+      # Node-dependent WASM size check to its required preflight.
+      timeout 180 go build -ldflags="-s -w" -o "$dir/eser" ./cmd/eser || status=$?
+      if [ "$status" = 0 ] && [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ]; then
+        ESER_PREFLIGHT_CHECKS_WASM=1 "$dir/eser" workflows run -e precommit \
+          --group typescript --only build-native-lib || status=$?
+      fi
+    else
+      CGO_ENABLED=0 timeout 180 go build -trimpath -ldflags="-s -w" \
+        -o "$dir/eser" ./cmd/eser || status=$?
+    fi
     echo "$status" > "$dir/status.tmp"
     mv "$dir/status.tmp" "$dir/status"
     ;;

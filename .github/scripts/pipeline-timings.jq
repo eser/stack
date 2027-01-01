@@ -8,7 +8,7 @@ def display_name: .name | gsub("[|\\r\\n]"; " ") | @html;
 def budget:
   if .run_attempt != 1 or .event != "push" then null
   elif .head_branch == "main" then
-    {kind:"main", target:120, runnerTarget:840, elapsed:724, runner:1348, run:52890052661}
+    {kind:"main", target:90, runnerTarget:720, elapsed:724, runner:1348, run:52890052661}
   elif (.head_branch // "" | test("^v[0-9]")) then
     {kind:"release", target:600, elapsed:1291, runner:1326, run:52890233841}
   else null end;

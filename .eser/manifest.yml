@@ -201,7 +201,9 @@ workflows:
           # fails a profile over its size limits or with a forbidden package.
           # Main already checks size and links in the required preflight.
           command: |
-            if [ "${ESER_PREFLIGHT_CHECKS_WASM:-}" = 1 ]; then
+            if [ "${ESER_NATIVE_BUILD_READY:-}" = 1 ]; then
+              test "$(cat "${RUNNER_TEMP:?}/go-test-runner/status")" = 0
+            elif [ "${ESER_PREFLIGHT_CHECKS_WASM:-}" = 1 ]; then
               make -j2 ajan-lib ajan-wasm
             else
               make -j2 ajan-lib ajan-wasm-check

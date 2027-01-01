@@ -242,6 +242,50 @@ MOCK
       test "$(sort completed)" = "$(printf '%s\n' bridge suite validators)"
     done
   )
+  # The complete suite inherits Node. The targeted race and pure Go
+  # tests must all run without it, even if the other suite fails.
+  (
+    export RUNNER_TEMP="$PWD"
+    mkdir -p mux-bin mux-node
+    cp "$scripts/go-mux.txt" .github/scripts/
+    touch mux-node/node
+    chmod +x mux-node/node
+    cat > mux-bin/go <<'MOCK'
+#!/usr/bin/env bash
+set -eu
+case "$*" in
+  "test -race -count=1 github.com/"*) task=full ;;
+  "test -race"*) task=race ;;
+  "build "*) task=server ;;
+  *shellfx/pty*) task=pty ;;
+  *noskillsserverfx*) task=terminal ;;
+  *) exit 1 ;;
+esac
+if [[ "$task" == full ]]; then
+  command -v node >/dev/null
+elif command -v node >/dev/null; then
+  exit 1
+elif [[ "$task" != race ]]; then
+  test "$CGO_ENABLED" = 0
+fi
+echo "$task" >> completed
+test "$task" != "$FAIL_TASK"
+MOCK
+    chmod +x mux-bin/go
+    export PATH="$PWD/mux-node:$PWD/mux-bin:$PATH"
+    sed -n '/^      - name: Run Mux Sessions/,/^          exit /p' "$workflow" |
+      sed '1,/^        run: |$/d; s/^          //' > mux.sh
+    for task in pass full race server pty terminal; do
+      : > completed
+      result=pass
+      RESUME_TAG="" FAIL_TASK="$task" bash mux.sh >/dev/null || result=fail
+      if [[ "$task" == pass ]]; then test "$result" = pass; else test "$result" = fail; fi
+      test "$(sort completed)" = "$(printf '%s\n' full pty race server terminal)"
+    done
+    : > completed
+    RESUME_TAG=v6.0.0 FAIL_TASK=full bash mux.sh >/dev/null
+    test "$(sort completed)" = "$(printf '%s\n' pty race server terminal)"
+  )
   # A failure on either side of a parallel pair must fail the step. Use
   # the real shell blocks, including the Windows job's Git Bash steps.
   (
@@ -274,6 +318,37 @@ MOCK
         *) echo "Unexpected build result for $mode ($status)" >&2; exit 1 ;;
       esac
     done
+    (
+      mkdir ts-bin
+      export PATH="$PWD/ts-bin:$PATH" GITHUB_REF=refs/heads/main GITHUB_EVENT_NAME=push
+      cat > ts-bin/go <<'MOCK'
+#!/usr/bin/env bash
+set -eu
+test "$FAIL_TASK" != cli
+test "$3" = -o
+cat > "$4" <<'CLI'
+#!/usr/bin/env bash
+set -eu
+test "$ESER_PREFLIGHT_CHECKS_WASM" = 1
+test "$*" = "workflows run -e precommit --group typescript --only build-native-lib"
+test "$FAIL_TASK" != native
+CLI
+chmod +x "$4"
+MOCK
+      chmod +x ts-bin/go
+      for mode in pass cli native; do
+        export RUNNER_TEMP="$PWD/ts-$mode"
+        mkdir "$RUNNER_TEMP"
+        FAIL_TASK="$mode" bash "$scripts/go-test-runner.sh" start typescript
+        result=pass
+        bash "$scripts/go-test-runner.sh" wait || result=fail
+        if [[ "$mode" == pass ]]; then test "$result" = pass; else test "$result" = fail; fi
+      done
+      export RUNNER_TEMP="$PWD/ts-pr"
+      mkdir "$RUNNER_TEMP"
+      GITHUB_EVENT_NAME=pull_request FAIL_TASK=native bash "$scripts/go-test-runner.sh" start typescript
+      bash "$scripts/go-test-runner.sh" wait
+    )
     # Neither native producer may fail silently during Node setup.
     (
       mkdir native
@@ -412,7 +487,7 @@ summary() {
     jq -rsf "$scripts/pipeline-timings.jq"
 }
 grep -Fq '[!WARNING]' <<< "$(summary refs/heads/main)"
-sed 's/00:05:00/00:02:00/' sample.json > boundary.json
+sed 's/00:05:00/00:01:30/' sample.json > boundary.json
 jq -c '.head_branch="main"' boundary.json | jq -rsf "$scripts/pipeline-timings.jq" > boundary.md
 grep -Fq '[!WARNING]' boundary.md
 release=$(summary refs/tags/v1.0.0)
@@ -423,13 +498,13 @@ mv retry.json sample.json
 grep -Fq 'No budget comparison' <<< "$(summary refs/heads/main)"
 
 # Parallel jobs can meet the wall clock budget and exceed runner time.
-for count in 7 8; do
+for count in 8 9; do
   jq -nc --argjson n "$count" '
     {event:"push",created_at:"2026-01-01T00:00:00Z",run_attempt:1},
     {jobs:[range($n) | {name:"Job \(.)",started_at:"2026-01-01T00:00:00Z",
-      completed_at:"2026-01-01T00:01:45Z",conclusion:"success"}]}' > sample.json
+      completed_at:"2026-01-01T00:01:20Z",conclusion:"success"}]}' > sample.json
   result=$(summary refs/heads/main)
-  if [ "$count" = 7 ]; then
+  if [ "$count" = 8 ]; then
     if grep -Fq '[!WARNING]' <<< "$result"; then exit 1; fi
   else
     grep -Fq '[!WARNING]' <<< "$result"

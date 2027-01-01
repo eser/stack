@@ -12,10 +12,17 @@ case "${1:-all}" in
       (
         scratch=$(mktemp -d)
         trap 'rm -rf "$scratch"' EXIT
-        jq --arg manager "$(jq -r .packageManager package.json)" '
+        # Include optional peers from the libraries, without installing eser
+        # or any workspace references. The packed manifest stays authoritative.
+        jq -s '
+          .[0].packageManager as $manager | .[1] as $app |
+          ([.[2:][] | select(.exports != null) |
+            (.dependencies + .peerDependencies) // {} |
+            with_entries(select(.value | startswith("workspace:") | not))] | add) as $peers |
           {name:"laroux-prefetch", private:true, packageManager:$manager,
-           dependencies:(.dependencies | del(.eser)), devDependencies}
-        ' .eser/recipes/laroux-app/package.json > "$scratch/package.json"
+           dependencies:(($app.dependencies + $peers) | del(.eser)),
+           devDependencies:$app.devDependencies}
+        ' package.json .eser/recipes/laroux-app/package.json pkg/@eserstack/*/package.json > "$scratch/package.json"
         cd "$scratch"
         pnpm install --ignore-scripts --prefer-offline \
           --store-dir "$RUNNER_TEMP/consumers/store" --cache-dir "$RUNNER_TEMP/consumers/metadata"

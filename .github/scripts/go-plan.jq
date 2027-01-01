@@ -45,9 +45,10 @@ if $profile != "cold" and $profile != "warm" then error("Unknown Go test profile
     )) | min_by(
       # Cold builds compete for CPU across all four slots. Balance total
       # work first. Warm builds mostly wait for the next free test slot.
-      # Allow for the first runner restoring release objects on a miss.
+      # Fixture weights already include the first shard's subprocess costs.
+      # Charging it another four slots of setup pushed too much work to shard 2.
       (if $profile == "cold" then
-         .value.ms + .value.delay + (if $shared and .key == 0 then 4 * 4000 else 0 end)
+         .value.ms + .value.delay
        else
          .value | if .slots[0] == 0 then 0 else .slots[0] + (.delay / 4) end
        end),

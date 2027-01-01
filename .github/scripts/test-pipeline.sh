@@ -152,6 +152,11 @@ for profile in cold warm; do
     jq -e '.[0].packages | map(.pkg | split("/")[-1]) | sort == ["codebasefx","legacy-forwarder","noskills","workflowfx"]' >/dev/null
 done
 
+# Equal observed cold costs must not penalize the fixture runner.
+printf '. a\n. b\n. c\n. d\n' |
+  ESER_GO_RUNNER_LAYOUT=shared GO_TEST_PROFILE=cold plan '{"a":500,"b":500,"c":500,"d":500}' |
+  jq -e 'map(.ms) == [1000,1000]' >/dev/null
+
 # A serial bridge occupies the whole runner after its root tests.
 printf '. a\n. b\n. c\n. d\n. e\n. f\n. g\n. h\n. i\n. j\nother bridge\n' |
   plan '{"a":500,"b":500,"c":500,"bridge":500}' |
@@ -305,7 +310,7 @@ MOCK
     cat > go <<'MOCK'
 #!/usr/bin/env bash
 case "$*" in
-  "build -race a b") task=deps ;;
+  "build -race modernc.org/libc net/http") task=deps ;;
   "test -race -count=1 -vet=off -ldflags=-w a b") task=suite ;;
   "-C bridge test -race -count=1 -vet=off -ldflags=-w ./...") task=bridge ;;
   "workflows run -e precommit --group conventions") task=validators ;;
@@ -340,6 +345,20 @@ MOCK
     printf '#!/bin/sh\necho "$*" > fallback-build\n' > go
     RESTORED=failure bash prepare-cli.sh
     grep -Fq 'build -race' fallback-build
+  )
+  # The offline checks and the real preflight are independent required gates.
+  (
+    extract_step 'Run release preflight and offline' > combined.sh
+    for task in test-pipeline preflight; do
+      printf '#!/bin/sh\necho "%s" >> completed\ntest "$FAIL_TASK" != "%s"\n' "$task" "$task" > ".github/scripts/$task.sh"
+    done
+    for task in pass test-pipeline preflight; do
+      : > completed
+      result=pass
+      FAIL_TASK="$task" bash combined.sh || result=fail
+      if [[ "$task" == pass ]]; then test "$result" = pass; else test "$result" = fail; fi
+      test "$(sort completed)" = "$(printf '%s\n' preflight test-pipeline)"
+    done
   )
   # The complete suite inherits Node. The targeted race and pure Go
   # tests must all run without it, even if the other suite fails.
@@ -390,6 +409,24 @@ MOCK
     : > completed
     RESUME_TAG=v6.0.0 FAIL_TASK=full bash mux.sh >/dev/null
     test "$(sort completed)" = "$(printf '%s\n' pty race server terminal)"
+  )
+  # A complete macOS store needs no network. On a miss the lockfile stays frozen.
+  (
+    sed -n '/^        if .*RESTORED.*true/,$p' "$scripts/../actions/setup-js/action.yml" > install-workspace.sh
+    pnpm() {
+      echo "$*" >> calls
+      test "$*" = "install --frozen-lockfile" || test "$offline" = hit
+    }
+    for offline in hit miss; do
+      : > calls
+      (export RESTORED=true; source install-workspace.sh)
+      test "$(head -1 calls)" = "install --frozen-lockfile --offline --frozen-store"
+      if [ "$offline" = hit ]; then
+        test "$(wc -l < calls)" -eq 1
+      else
+        test "$(tail -1 calls)" = "install --frozen-lockfile"
+      fi
+    done
   )
   # Both consumers must complete and either failure must fail the macOS job.
   (
@@ -529,12 +566,16 @@ MOCK
       cd native
       export PATH="$PWD:$PATH"
       echo 1.0.0 > VERSION
+      mkdir -p pkg/@eserstack/{eser,noskills}-darwin-arm64
       cat > go <<'MOCK'
 #!/usr/bin/env bash
 case "$1 $2" in
   "env GOOS") echo darwin ;;
   "env GOARCH") echo arm64 ;;
-  build*) test "$FAIL_TASK" != cli ;;
+  build*)
+    test "$FAIL_TASK" != cli || exit 1
+    test "$6 $7" = "./cmd/eser ./cmd/noskills" || exit 1
+    touch "$5/eser" "$5/noskills" ;;
   *) exit 1 ;;
 esac
 MOCK

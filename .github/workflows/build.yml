@@ -283,9 +283,9 @@ jobs:
         if: matrix.group == 'conventions' && needs.validation-plan.result == 'skipped' && steps.go-cache.outputs.cache-hit != 'true'
         id: conventions-deps
         run: |
-          read -ra packages <<< "${ESER_GO_CONVENTIONS_PACKAGES:?}"
-          # Leave test-only SQLite compilation to overlap the bridge and validators.
-          go build -race "${packages[@]}"
+          # Start SQLite's libc dependency early, alongside the shared HTTP
+          # stack. Do not serialize the application graph ahead of SQLite.
+          go build -race modernc.org/libc net/http
 
       - name: Restore this attempt's workflow CLI
         if: steps.conventions-deps.outcome == 'success'
@@ -496,7 +496,10 @@ jobs:
           if [ -z "$RESUME_TAG" ]; then
             wait "$suite" || status=1
           fi
-          go test -race -count=1 -run "$pattern" ./pkg/ajan/noskillsserverfx/ || status=1
+          # Reuse the full suite's link flags. Resumed releases keep their own vet.
+          flags=(-race -count=1)
+          if [ -z "$RESUME_TAG" ]; then flags+=(-vet=off -ldflags=-w); fi
+          go test "${flags[@]}" -run "$pattern" ./pkg/ajan/noskillsserverfx/ || status=1
           exit "$status"
 
   # ── Release preflight ──────────────────────────────────────────
@@ -583,18 +586,22 @@ jobs:
             pkg/@eserstack/ajan/go.sum
             .github/scripts/preflight.sh
 
-      - name: Test timing reports and upload retries offline
-        if: hashFiles('.github/scripts/test-pipeline.sh') != ''
-        run: bash .github/scripts/test-pipeline.sh
-
-      - name: Run release preflight
+      - name: Run release preflight and offline pipeline checks
         run: |
+          status=0
+          checks=""
+          if [ -f .github/scripts/test-pipeline.sh ]; then
+            bash .github/scripts/test-pipeline.sh &
+            checks=$!
+          fi
           if [ -f .github/scripts/preflight.sh ]; then
-            bash .github/scripts/preflight.sh
+            bash .github/scripts/preflight.sh || status=1
           else
             # Older tags have only the sequential manifest.
-            pnpm preflight
+            pnpm preflight || status=1
           fi
+          if [ -n "$checks" ]; then wait "$checks" || status=1; fi
+          exit "$status"
 
   # ── Release: gate ───────────────────────────────────────────────
   # Preflight for everything downstream. It creates nothing (hence contents:
@@ -805,7 +812,8 @@ jobs:
       - name: Expand Windows Go archive
         if: steps.windows-archive.outputs.cache-hit == 'true'
         run: |
-          & "$env:SystemRoot/System32/tar.exe" -xf "$env:RUNNER_TEMP/windows-go.tar" -C "$env:USERPROFILE" AppData/Local/go-build go/pkg/mod/cache/download
+          # Skip per-file timestamp and ownership restoration in the disposable cache.
+          & "$env:SystemRoot/System32/tar.exe" -xm --no-same-owner --no-same-permissions -f "$env:RUNNER_TEMP/windows-go.tar" -C "$env:USERPROFILE" AppData/Local/go-build go/pkg/mod/cache/download
           if ($LASTEXITCODE -ne 0) { throw "Cannot restore Windows Go objects" }
 
       - name: Seed the Windows archive from the previous cache
@@ -831,6 +839,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # Smoke artifacts are local. Avoid rescanning the sparse Git tree for VCS stamps.
+          export GOFLAGS="-buildvcs=false"
           mkdir -p dist-windows
           timed() {
             local label=$1 start=$SECONDS result=0
@@ -855,7 +865,7 @@ jobs:
               $archive = "noskills-server-v0.0.0-x86_64-pc-windows-msvc.zip"
               [System.IO.Compression.ZipFile]::CreateFromDirectory(
                 (Resolve-Path dist-windows).Path, (Join-Path $PWD $archive),
-                [System.IO.Compression.CompressionLevel]::Fastest, $false)
+                [System.IO.Compression.CompressionLevel]::NoCompression, $false)
               ./etc/scripts/install.ps1 -Product noskills-server -ArchivePath $archive -InstallDir (Join-Path $env:RUNNER_TEMP "eser-bin")
             ' || status=1
             wait "$installer" || status=1

@@ -27,13 +27,26 @@ runs:
       run: |
         printf '%s\n' "${PNPM_HOME:?}" "$(dirname "$(command -v pnpm)")" > "$HOME/setup-pnpm/ci-paths"
     - if: steps.tools.outputs.cache-hit == 'true'
+      id: restored
       shell: bash
+      env:
+        NODE_ROOT: ${{ steps.pins.outputs.node }}
       run: |
         { read -r home; read -r bin; } < "$HOME/setup-pnpm/ci-paths"
         test -x "$bin/pnpm"
         echo "PNPM_HOME=$home" >> "$GITHUB_ENV"
         echo "$bin" >> "$GITHUB_PATH"
-    - uses: actions/setup-node@v7
+        # On macOS the restored distribution already includes npm and npx.
+        if [ "$RUNNER_OS" = macOS ]; then
+          node_bin="$NODE_ROOT/$(uname -m)/bin"
+          if [ -x "$node_bin/npm" ] && [ -x "$node_bin/npx" ] &&
+             [ "$("$node_bin/node" -p 'process.versions.node')" = "$(cat .node-version)" ]; then
+            echo "$node_bin" >> "$GITHUB_PATH"
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+        fi
+    - if: steps.restored.outputs.ready != 'true'
+      uses: actions/setup-node@v7
       with:
         node-version-file: .node-version
         cache: ${{ steps.tools.outputs.cache-hit != 'true' && 'pnpm' || '' }}
@@ -50,4 +63,11 @@ runs:
           ~/setup-pnpm
         key: ${{ steps.tools.outputs.cache-primary-key }}
     - shell: bash
-      run: pnpm install --frozen-lockfile
+      env:
+        RESTORED: ${{ steps.restored.outputs.ready }}
+      run: |
+        if [ "$RESTORED" = true ]; then
+          # Avoid store writes on a complete hit. A partial store can still fetch.
+          pnpm install --frozen-lockfile --offline --frozen-store && exit 0
+        fi
+        pnpm install --frozen-lockfile

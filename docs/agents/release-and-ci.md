@@ -76,8 +76,9 @@ integrity. It cannot create an npm version. Never retag a published version.
 
 ## Release preflight in CI
 
-Run `bash .github/scripts/preflight.sh` to reproduce the CI schedule. One
-runner builds the bridge, WASM and libraries alongside the CLI archives.
+CI runs offline pipeline tests alongside `bash .github/scripts/preflight.sh`
+and requires both to pass. One runner builds the bridge, WASM and
+libraries alongside the CLI archives.
 Once both groups pass, packaging reuses the staged host binaries. Local
 `pnpm preflight` runs the same manifest steps sequentially. On main the
 consumer check covers Linux laroux smoke tests, so the separate smoke job
@@ -96,7 +97,7 @@ The macOS consumer job reuses pnpm registry metadata and content plus
 npm's download cache. Its key rotates weekly and follows the tool pins,
 manifests, recipe and consumer script. The native worker expands the pnpm
 archive during Node setup. On a miss, a temporary project fetches the
-recipe dependencies except eser while the libraries build. The consumer
+recipe dependencies and library peers except eser during compilation. The consumer
 saves the registry archive during app checks and runs
 the strict type check alongside the build and server probes. The job waits
 for all three results. Local tarball paths, generated
@@ -106,7 +107,10 @@ install the current tarballs in fresh directories with network fallback.
 Linux FFI and macOS laroux seed the Node distribution and pnpm cache
 before workspace installation. The key includes OS, architecture, Node pin,
 package manifest and lockfile. Consumers check both tool versions and
-always run a frozen install. A miss uses the standard setup actions.
+always run a frozen install. macOS uses a verified cached Node binary
+directly and tries the read-only offline pnpm store first. Missing tools
+use the standard setup actions. An incomplete store falls back to the
+network with the same frozen lockfile. Both native CLIs share one build.
 
 All validation groups use the same Ubuntu ARM pool.
 Conventions and Go lint skip Node and pnpm setup. The conventions cache
@@ -131,7 +135,9 @@ keep setup-go caching so older trees need no local action.
 Windows checks out the Go sources and embedded assets used by the server,
 installer and bridge tests. It omits unrelated docs and root library tests.
 Actions transfers one tar file. Windows System32 tar expands the build
-objects and module downloads, leaving module sources to Go. A miss first
+objects and module downloads without restoring ownership or timestamps.
+Smoke builds omit VCS stamps and the temporary ZIP uses stored entries.
+Go expands the module sources. A miss first
 tries the previous cache and then setup-go. The server, DLL and bridge
 tests start together. Each branch logs its duration and exit code.
 The installer test binary compiles during server installation and runs
@@ -183,9 +189,10 @@ change globals, depend on fresh module state or install process hooks
 isolated. Compare LCOV and test counts against the fully isolated
 `pnpm cli test` before changing a group. Local `pnpm ok` stays isolated.
 
-On a cold main push, conventions builds the connection packages with
-race instrumentation and uses the workflow CLI built by TypeScript for the same run, attempt
-and commit. The bridge tests and validators run alongside the connection
+On a cold main push, conventions builds SQLite's libc dependency and
+`net/http` together with race instrumentation and uses the workflow CLI
+built by TypeScript for the same run, attempt and commit.
+The bridge tests and validators run alongside the connection
 suite, including compilation of its test-only SQLite driver. If the shared
 CLI is unavailable, conventions builds it locally. On a cache hit and for other events the local race
 build runs first, then all three checks in parallel. All must pass. Shared Go cache keys include the runner image OS
@@ -219,8 +226,8 @@ ambiguous flags stop validation to prevent two different assignments.
 CI sets `ESER_GO_RUNNER_LAYOUT=shared` on both shards. Shard 1 owns
 codebasefx, legacy-forwarder, cmd/noskills and workflowfx because their
 tests compile pure Go binaries. Local and resumed runs keep the previous
-split. Cold runs balance total package cost with a four-second allowance
-per slot for the release cache restore. Warm runs assign the longest
+split. Cold runs balance total package cost without a fixed surcharge for
+the first shard. Warm runs assign the longest
 remaining packages to the next available test slot. Locally
 set `GO_TEST_PROFILE=cold` or `GO_TEST_PROFILE=warm` (the default) on both
 shards. Each runs `go test -race -count=1 -json` and verifies its package list.

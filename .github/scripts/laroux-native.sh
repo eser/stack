@@ -13,8 +13,12 @@ build() {
     unpack=$!
   fi
   (
+    # Compile shared dependencies once and let Go schedule both links.
+    out=$(mktemp -d)
+    trap 'rm -rf "$out"' EXIT
+    go build -ldflags "-X main.version=$version" -o "$out/" ./cmd/eser ./cmd/noskills
     for name in eser noskills; do
-      go build -ldflags "-X main.version=$version" -o "pkg/@eserstack/$name-$host/$name" "./cmd/$name" || exit 1
+      mv "$out/$name" "pkg/@eserstack/$name-$host/$name"
     done
   ) &
   cli=$!

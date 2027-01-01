@@ -74,7 +74,7 @@ jobs:
           path: |
             ${{ runner.temp }}/consumers.tar
             ${{ runner.temp }}/consumers/npm/_cacache
-          key: laroux-consumers-v2-${{ runner.arch }}-${{ env.CONSUMER_WEEK }}-${{ hashFiles('.node-version', 'package.json', 'pnpm-lock.yaml', '.eser/recipes/laroux-app/package.json', 'etc/scripts/check-eser-peers.sh', 'pkg/@eserstack/*/package.json') }}
+          key: laroux-consumers-v3-${{ runner.arch }}-${{ env.CONSUMER_WEEK }}-${{ hashFiles('.node-version', 'package.json', 'pnpm-lock.yaml', '.eser/recipes/laroux-app/package.json', 'etc/scripts/check-eser-peers.sh', 'pkg/@eserstack/*/package.json') }}
 
       - name: Start native CLI and bridge builds
         if: hashFiles('.github/scripts/laroux-native.sh') != ''

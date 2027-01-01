@@ -1,5 +1,8 @@
-# Both suites build the release binaries in subprocesses. Schedule them
-# first so each runner takes one before filling its remaining slots.
+# Normal CI has one runner prepared for pure Go subprocess builds.
+# Local shards and resumed tags retain their previous split.
+def fixture:
+  .pkg == "github.com/eser/stack/cmd/noskills" or
+  .pkg == "github.com/eser/stack/pkg/ajan/workflowfx";
 def builds_cli:
   .pkg == "github.com/eser/stack/pkg/ajan/codebasefx" or
   .pkg == "github.com/eser/stack/cmd/legacy-forwarder";
@@ -25,21 +28,30 @@ if $profile != "cold" and $profile != "warm" then error("Unknown Go test profile
    map(select(. != null) | split(" ")[])) as $assigned
 | map(select(.dir != env.ESER_GO_CONVENTIONS_BRIDGE and
              (.dir != "." or (.pkg as $name | $assigned | index($name) == null))))
-| sort_by((builds_cli | not), -.ms, .pkg) as $packages
+| (env.ESER_GO_RUNNER_LAYOUT == "shared") as $shared
+| sort_by(((builds_cli or ($shared and fixture)) | not), -.ms, .pkg) as $packages
 | ($packages | map(select(.dir != "."))) as $bridge
 | ($bridge | map(.ms) | add // 0) as $delay
 | reduce ($packages[] | select(.dir == ".")) as $p (
     [{slots:[0,0,0,0], ms:0, delay:0, packages:[]},
      {slots:[0,0,0,0], ms:0, delay:$delay, packages:[]}];
-    # Keep both release builds apart even when their measured times change.
     (to_entries | map(select(
-      $p.pkg != "github.com/eser/stack/cmd/noskills" or
-      all(.value.packages[]; .pkg != "github.com/eser/stack/pkg/ajan/codebasefx")
+      if $shared then
+        if ($p | builds_cli or fixture) then .key == 0 else true end
+      else
+        $p.pkg != "github.com/eser/stack/cmd/noskills" or
+        all(.value.packages[]; .pkg != "github.com/eser/stack/pkg/ajan/codebasefx")
+      end
     )) | min_by(
       # Cold builds compete for CPU across all four slots. Balance total
       # work first. Warm builds mostly wait for the next free test slot.
-      (.value | if $profile == "cold" then .ms + .delay
-                elif .slots[0] == 0 then 0 else .slots[0] + (.delay / 4) end),
+      # Reserve ten seconds per slot for the first runner's extra build
+      # graph. Its pure Go objects cannot serve race-instrumented tests.
+      (if $profile == "cold" then
+         .value.ms + .value.delay + (if $shared and .key == 0 then 4 * 10000 else 0 end)
+       else
+         .value | if .slots[0] == 0 then 0 else .slots[0] + (.delay / 4) end
+       end),
       .value.ms, .key) | .key) as $i |
     .[$i] |= (.slots[0] += $p.ms | .slots |= sort |
               .ms += $p.ms | .packages += [$p]))

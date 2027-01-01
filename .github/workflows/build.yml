@@ -129,7 +129,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 2
-          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.sha }}
 
       - name: Load shared package assignments
         if: inputs.tag == '' && (matrix.group == 'conventions' || startsWith(matrix.group, 'go-tests-'))
@@ -175,7 +175,7 @@ jobs:
           GO_CACHE_HIT: ${{ steps.go-cache.outputs.cache-hit || 'false' }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          env -u GH_TOKEN bash .github/scripts/go-test-runner.sh start
+          env -u GH_TOKEN bash .github/scripts/go-test-runner.sh start "$GROUP"
           bash .github/scripts/go-cache-profile.sh publish "${GROUP##*-}"
 
       - name: Share Go cache state
@@ -245,14 +245,59 @@ jobs:
           echo "GO_TEST_PROFILE=$profile" >> "$GITHUB_ENV"
           echo "Selected $profile Go test plan"
 
-      - name: Build the conventions CLI and warm the race cache
+      # On a main push both jobs run the same checkout with read-only
+      # permissions. Never consume a CLI from a PR, another run or another attempt.
+      - name: Finish building the shared workflow CLI
+        if: matrix.group == 'typescript' && needs.validation-plan.result == 'skipped'
+        id: cli
+        run: bash .github/scripts/go-test-runner.sh wait
+
+      - name: Share this attempt's workflow CLI
+        if: steps.cli.outcome == 'success'
+        uses: actions/upload-artifact@v7
+        continue-on-error: true
+        with:
+          name: workflow-cli-${{ github.run_attempt }}-${{ github.sha }}
+          path: ${{ runner.temp }}/go-test-runner/eser
+          retention-days: 1
+          if-no-files-found: error
+
+      - name: Start cold conventions with the connection suite
+        if: matrix.group == 'conventions' && needs.validation-plan.result == 'skipped' && steps.go-cache.outputs.cache-hit != 'true'
+        id: connections
+        env:
+          GORACE: atexit_sleep_ms=0
+        run: |
+          read -ra packages <<< "${ESER_GO_CONVENTIONS_PACKAGES:?}"
+          go test -race -count=1 "${packages[@]}"
+
+      - name: Restore this attempt's workflow CLI
+        if: steps.connections.outcome == 'success'
+        id: shared-cli
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: workflow-cli-${{ github.run_attempt }}-${{ github.sha }}
+          path: ${{ runner.temp }}/shared-cli
+          digest-mismatch: error
+
+      - name: Prepare the conventions CLI
         if: matrix.group == 'conventions' && inputs.tag == ''
-        run: go build -race -ldflags="-s -w" -o "$RUNNER_TEMP/eser" ./cmd/eser
+        env:
+          RESTORED: ${{ steps.shared-cli.outcome }}
+        run: |
+          if [ "$RESTORED" = success ] && [ -s "$RUNNER_TEMP/shared-cli/eser" ]; then
+            install -m 755 "$RUNNER_TEMP/shared-cli/eser" "$RUNNER_TEMP/eser"
+          else
+            go build -race -ldflags="-s -w" -o "$RUNNER_TEMP/eser" ./cmd/eser
+          fi
 
       - name: Run validation
         env:
           GROUP: ${{ matrix.group }}
           RESUME_TAG: ${{ inputs.tag }}
+          TESTED_CONNECTIONS: ${{ steps.connections.outcome }}
+          CLI_READY: ${{ steps.cli.outcome }}
           GO_TEST_TIMES: ${{ needs.validation-plan.outputs.weights }}
           GO_CACHE_HIT: ${{ steps.go-cache.outputs.cache-hit || 'false' }}
         run: |
@@ -272,14 +317,17 @@ jobs:
             conventions)
               if [ -z "$RESUME_TAG" ]; then
                 export GORACE=atexit_sleep_ms=0
-                read -ra packages <<< "${ESER_GO_CONVENTIONS_PACKAGES:?}"
-                go test -race -count=1 "${packages[@]}" &
-                suite=$!
+                suite=""
+                if [ "${TESTED_CONNECTIONS:-}" != success ]; then
+                  read -ra packages <<< "${ESER_GO_CONVENTIONS_PACKAGES:?}"
+                  go test -race -count=1 "${packages[@]}" &
+                  suite=$!
+                fi
                 go -C "${ESER_GO_CONVENTIONS_BRIDGE:?}" test -race -count=1 ./... &
                 bridge=$!
                 status=0
                 "$RUNNER_TEMP/eser" workflows run -e precommit --group conventions || status=1
-                wait "$suite" || status=1
+                if [ -n "$suite" ]; then wait "$suite" || status=1; fi
                 wait "$bridge" || status=1
                 exit "$status"
               fi
@@ -288,7 +336,7 @@ jobs:
               export ESER_NODE_TEST_CONCURRENCY=4
               export ESER_NODE_TEST_GROUPS=1
               if [ -z "$RESUME_TAG" ]; then
-                bash .github/scripts/go-test-runner.sh wait
+                if [ "$CLI_READY" != success ]; then bash .github/scripts/go-test-runner.sh wait; fi
                 if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ]; then
                   export ESER_NATIVE_BUILD_READY=1
                 fi
@@ -303,6 +351,7 @@ jobs:
               fi
               export GOFLAGS="-p=4"
               if [ -z "$RESUME_TAG" ]; then
+                export ESER_GO_RUNNER_LAYOUT=shared
                 bash .github/scripts/go-test-runner.sh wait
                 exec "$RUNNER_TEMP/go-test-runner/eser" workflows run -e precommit --group go-tests
               fi

@@ -97,10 +97,10 @@ always run a frozen install. A miss uses the standard setup actions.
 All validation groups use the same Ubuntu ARM pool.
 Conventions and Go lint skip Node and pnpm setup. The conventions cache
 tracks both module manifests, checksums and its package list. Changes to the
-shard scripts only invalidate the affected test caches. Each Go test shard
-starts compiling eser and noskills together before Node setup. Both use the
-same `CGO_ENABLED=0` and `-trimpath` settings as the release fixtures,
-legacy forwarder and inittrace helper builds. The validation
+shard scripts only invalidate the affected test caches. Both Go shards start compiling during
+Node setup. Shard 1 builds eser and noskills with `CGO_ENABLED=0` and
+`-trimpath` for release fixtures and inittrace helpers. Shard 2 builds
+only eser with `-race` so its test packages reuse the compiled dependencies. The validation
 step waits for the build result after installing dependencies and loading
 the test plan.
 
@@ -166,9 +166,12 @@ change globals, depend on fresh module state or install process hooks
 isolated. Compare LCOV and test counts against the fully isolated
 `pnpm cli test` before changing a group. Local `pnpm ok` stays isolated.
 
-Conventions builds the workflow CLI with the race detector first, then
-runs validators, the connection suite and bridge tests concurrently.
-All three must pass. Shared Go cache keys include the runner image OS
+On a cold main push, conventions runs the connection suite immediately
+and uses the workflow CLI built by TypeScript for the same run, attempt
+and commit. The bridge tests reuse the suite's race objects and run
+alongside the validators. If the shared CLI is unavailable, conventions
+builds it locally. On a cache hit and for other events the local race
+build runs first, then all three checks in parallel. All must pass. Shared Go cache keys include the runner image OS
 so an image migration starts with a fresh set of compiled objects.
 Mux Sessions starts its full race suite with the original PATH while
 building and testing the pure Go server without Node. It waits for the
@@ -195,9 +198,11 @@ their exact key to use the warm plan. A fallback or miss selects the cold
 plan for both. Partial retries reuse the original flags. Missing or
 ambiguous flags stop validation to prevent two different assignments.
 
-Both plans keep codebasefx apart from legacy-forwarder and cmd/noskills.
-The latter two share release fixtures on one shard. Cold runs balance
-total package cost across the two runners. Warm runs assign the longest
+CI sets `ESER_GO_RUNNER_LAYOUT=shared` on both shards. Shard 1 owns
+codebasefx, legacy-forwarder, cmd/noskills and workflowfx because their
+tests compile pure Go binaries. Local and resumed runs keep the previous
+split. Cold runs balance total package cost with a ten-second allowance
+per slot for shard 1's additional compilation. Warm runs assign the longest
 remaining packages to the next available test slot. Locally
 set `GO_TEST_PROFILE=cold` or `GO_TEST_PROFILE=warm` (the default) on both
 shards. Each runs `go test -race -count=1 -json` and verifies its package list.

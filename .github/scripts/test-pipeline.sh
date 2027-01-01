@@ -145,6 +145,13 @@ for profile in cold warm; do
     jq -e 'all(.[]; [.packages[] | select(.pkg | test("/(noskills|codebasefx)$"))] | length == 1)' >/dev/null
 done
 
+# Only the release runner should pay for the second Go build graph.
+for profile in cold warm; do
+  printf '. github.com/eser/stack/%s\n' pkg/ajan/codebasefx cmd/legacy-forwarder cmd/noskills pkg/ajan/workflowfx pkg/ajan/muxfx |
+    ESER_GO_RUNNER_LAYOUT=shared GO_TEST_PROFILE="$profile" plan '{}' |
+    jq -e '.[0].packages | map(.pkg | split("/")[-1]) | sort == ["codebasefx","legacy-forwarder","noskills","workflowfx"]' >/dev/null
+done
+
 # A serial bridge occupies the whole runner after its root tests.
 printf '. a\n. b\n. c\n. d\n. e\n. f\n. g\n. h\n. i\n. j\nother bridge\n' |
   plan '{"a":500,"b":500,"c":500,"bridge":500}' |
@@ -263,6 +270,21 @@ MOCK
       if [[ "$task" == pass ]]; then test "$result" = pass; else test "$result" = fail; fi
       test "$(sort completed)" = "$(printf '%s\n' bridge suite validators)"
     done
+    # A cold main push runs the suite before the bridge and validators.
+    : > completed
+    extract_step 'Start cold conventions' > early.sh
+    bash early.sh
+    TESTED_CONNECTIONS=success bash conventions.sh
+    test "$(sort completed)" = "$(printf '%s\n' bridge suite validators)"
+    extract_step 'Prepare the conventions CLI' > prepare-cli.sh
+    mkdir shared-cli
+    cp go shared-cli/eser
+    RESTORED=success bash prepare-cli.sh
+    test -x eser
+    cmp go eser
+    printf '#!/bin/sh\necho "$*" > fallback-build\n' > go
+    RESTORED=failure bash prepare-cli.sh
+    grep -Fq 'build -race' fallback-build
   )
   # The complete suite inherits Node. The targeted race and pure Go
   # tests must all run without it, even if the other suite fails.
@@ -408,6 +430,17 @@ MOCK
       mkdir "$RUNNER_TEMP"
       GITHUB_EVENT_NAME=pull_request FAIL_TASK=native bash "$scripts/go-test-runner.sh" start typescript
       bash "$scripts/go-test-runner.sh" wait
+    )
+    (
+      export RUNNER_TEMP="$PWD/race-runner"
+      mkdir "$RUNNER_TEMP"
+      export PATH="$RUNNER_TEMP:$PATH"
+      printf '#!/bin/sh\necho "$*" > race-build\n' > "$RUNNER_TEMP/go"
+      chmod +x "$RUNNER_TEMP/go"
+      bash "$scripts/go-test-runner.sh" start go-tests-2
+      bash "$scripts/go-test-runner.sh" wait
+      grep -Fq 'build -race' race-build
+      if grep -q noskills race-build; then exit 1; fi
     )
     # Neither native producer may fail silently during Node setup.
     (

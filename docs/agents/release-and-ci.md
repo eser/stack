@@ -107,11 +107,19 @@ root.
 GOFLAGS=-p=4 GORACE=atexit_sleep_ms=0 ESER_GO_TEST_SHARD=1 go run ./cmd/eser workflows run -e precommit --group go-tests
 
 # Full TypeScript job
-ESER_NODE_TEST_CONCURRENCY=4 go run ./cmd/eser workflows run -e precommit --group typescript
+ESER_NODE_TEST_GROUPS=1 ESER_NODE_TEST_CONCURRENCY=4 go run ./cmd/eser workflows run -e precommit --group typescript
 
 # Packed laroux consumer
 bash .github/scripts/laroux-smoke.sh
 ```
+
+CI shares a Node process only among tests on the same line of
+`.github/scripts/node-groups.txt`. Each line lists a package directory and
+test paths relative to it without `.test.ts`. A missing or duplicate entry
+fails the job. Unlisted files run in separate processes. Keep tests that
+change globals, depend on fresh module state or install process hooks
+isolated. Compare LCOV and test counts against the fully isolated
+`pnpm cli test` before changing a group. Local `pnpm ok` stays isolated.
 
 Both Go shards discover packages in the root and bridge modules with
 `go list -race`. The planner assigns the longest root packages first to

@@ -37,6 +37,10 @@ func (d *Dashboard) handleEvents(w http.ResponseWriter, r *http.Request) {
 	// A stream outlives any write timeout; without one there is nothing to lift.
 	_ = controller.SetWriteDeadline(time.Time{})
 
+	// Snapshot the log before the client can see the connection. An event
+	// appended after the first flush must be included in the first poll.
+	source := d.newEventSource()
+
 	headers := w.Header()
 	headers.Set("Content-Type", "text/event-stream")
 	headers.Set("Cache-Control", "no-cache")
@@ -54,8 +58,6 @@ func (d *Dashboard) handleEvents(w http.ResponseWriter, r *http.Request) {
 	if !send(": connected\n\n") {
 		return
 	}
-
-	source := d.newEventSource()
 
 	poll := time.NewTicker(d.eventPoll)
 	defer poll.Stop()

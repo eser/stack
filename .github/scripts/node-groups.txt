@@ -1,0 +1,37 @@
+# Each line names a package and test paths relative to it, without .test.ts.
+# Each line runs in its own process. Unlisted tests run individually.
+# Start the longest suite first so its 50 subprocesses overlap other tests.
+ajan ffi/teardown.ffi
+ai adapters/ajan-bridge adapters/anthropic adapters/capabilities adapters/claude-code adapters/cli-shared adapters/factory-fallback adapters/factory-lookup adapters/google-shared adapters/openai adapters/response-schema
+ai config content errors-wire errors generation registry streams/layers streams/sources types
+bundler aot-snapshot backends/rolldown chunk-manifest css/fonts css/lightning css/modules css/tailwind-plugin host/config host/externals host/host
+codebase changelog-text directive-analysis github-workflows workspace-discovery
+config config dotenv/dialect file/loader
+di decorators invoker
+formats formats/csv-codec formats
+fp append-to-array append-to-object associate-array associate-object chunk compose curry-right curry decorate deep-copy
+fp deep-merge dispatcher distinct-array distinct-object drop-from-array drop-from-object emitter filter-array filter-object flow
+fp get group-by iterate key-by map-array map-object match memoize merge-arrays merge-objects
+fp mutate pick-from-array pick-from-object pipe prepend-to-array prepend-to-object remove-first-match-from-array remove-first-match-from-object remove-index-from-array remove-key-from-object
+fp remove-value-from-array remove-value-from-object reverse-array reverse-object split-array split-object take-from-array take-from-object wth wthout
+functions conformance-pipeline conformance fn handler native task
+http adapter middlewares/cors middlewares/csp middlewares/csrf middlewares/rate-limiter
+kit recipes/dependency-resolver recipes/error-chain recipes/handlers/new-project recipes/processor recipes/providers/github recipes/providers/mod recipes/providers/npm recipes/repo-registry recipes/requires-resolver recipes/stock
+laroux-bundler adapters/fonts/font-optimizer adapters/lightningcss/css-processor adapters/react/rsc-analyze adapters/react/rsc-client-entry adapters/sharp/image-optimizer adapters/tailwindcss/plugin domain/build-validator domain/bundler domain/chunk-manifest domain/copy-path
+laroux-bundler domain/directive-analysis domain/import-map domain/route-generator import-map-resolver-plugin
+laroux-react client protocol runtime/image/fallback runtime/image/image span-renderer
+laroux-server arguments domain/action-registry domain/build-module domain/html-shell domain/middleware-dispatcher domain/rebuild-handler domain/renderer domain/route-dispatcher domain/server-modules main
+laroux-server runtime/hmr runtime/html-shell runtime/media-types
+laroux guard/guard image/image-config image/picture-sources image/placeholder image/srcset-builder navigation/link-config router/api-types router/matcher router/page-request rsc/keyring
+laroux rsc/reference-table rsc/seal rsc/startup rsc/transforms/client-references rsc/transforms/defer-registrations rsc/transforms/ids rsc/transforms/inline-server-functions rsc/transforms/island-aliases rsc/transforms/server-functions
+parsing lexer/lexer parser
+posts adapters/ai/agent adapters/ai/tool-definitions adapters/ai/triggers adapters/anthropic/translation-prompt adapters/bluesky/mappers adapters/bluesky/social-api adapters/cli/commands/login adapters/cli/commands/status adapters/token-store/file-token-store adapters/tui/browser-login
+posts adapters/twitter/auth-provider adapters/twitter/mappers adapters/twitter/social-api application/fan-out-partial-error application/feed-aggregator application/handlers application/post-service application/restore-saved-tokens application/thread-post-error application/token-utils
+posts application/with-fresh-tokens arguments domain/values/char-limits domain/values/handle domain/values/post-id go-posts
+shell args/command args/flags cli-support cli-system/handlers/install cli-system/handlers/update cli-system/layer exec/exec-go exec/parser tui/ansi tui/box
+shell tui/confirm tui/group tui/layout tui/log tui/mouse tui/multiselect tui/progress tui/scroll-container tui/select tui/spinner
+shell tui/tab-bar tui/text tui/textarea tui/types
+standards collections/registry datetimes/format formatters/format-duration formatters/format-number formatters/format-percent formatters/format-size http-error i18n/locales routes/matcher strings/interpolate
+streams span streams untrusted-text
+testing fake-fs fake-server
+workflows builder composition engine function-tools go-workflow-tool loader only-filter registry shell-tool

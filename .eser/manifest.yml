@@ -272,7 +272,8 @@ workflows:
       - shell:
           group: typescript
           name: tests
-          command: node --test --experimental-test-coverage
+          command: node ${ESER_NODE_TEST_GROUPS:+.github/scripts/node-tests.ts}
+            --test --experimental-test-coverage
             ${ESER_NODE_TEST_CONCURRENCY:+--test-concurrency="$ESER_NODE_TEST_CONCURRENCY"}
             ${ESER_NODE_TEST_SHARD:+--test-shard="$ESER_NODE_TEST_SHARD"}
             --test-timeout=120000

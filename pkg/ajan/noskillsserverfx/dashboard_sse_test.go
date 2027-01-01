@@ -109,6 +109,53 @@ func TestEventsStreamSendsKeepalives(t *testing.T) {
 	assert.Equal(t, ": keepalive\n\n", readFrame(t, reader))
 }
 
+// Inject a write at the exact point where the client sees the first frame.
+type connectRecorder struct {
+	*httptest.ResponseRecorder
+	onConnect func()
+}
+
+func (w *connectRecorder) Flush() {
+	w.ResponseRecorder.Flush()
+	if w.onConnect != nil {
+		w.onConnect()
+		w.onConnect = nil
+	}
+}
+
+func TestEventsStreamIncludesEventAppendedOnConnect(t *testing.T) {
+	t.Parallel()
+
+	f := newDashboardFixture(t)
+	require.NoError(t, noskillsfx.AppendDashboardEvent(f.root, noskillsfx.JSObjectOf("ts", "old")))
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	var source dashboardEventSource
+
+	f.d.newEventSource = func() dashboardEventSource {
+		source = noskillsfx.NewDashboardEventTail(f.root)
+
+		return source
+	}
+	writer := &connectRecorder{
+		ResponseRecorder: httptest.NewRecorder(),
+		onConnect: func() {
+			require.NoError(t, noskillsfx.AppendDashboardEvent(f.root, noskillsfx.JSObjectOf("ts", "new")))
+			cancel()
+		},
+	}
+	f.d.eventPoll = time.Hour
+	f.d.handleEvents(writer, httptest.NewRequestWithContext(ctx, http.MethodGet, "/events", nil))
+	require.Equal(t, ": connected\n\n", writer.Body.String())
+
+	events, err := source.Poll()
+	require.NoError(t, err)
+	require.Len(t, events, 1)
+	assert.Equal(t, `{"ts":"new"}`, events[0].String())
+}
+
 func TestEventsStreamFollowsTheEventsLog(t *testing.T) {
 	t.Parallel()
 

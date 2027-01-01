@@ -211,6 +211,7 @@ jobs:
           case "$GROUP" in
             typescript)
               export ESER_NODE_TEST_CONCURRENCY=4
+              export ESER_NODE_TEST_GROUPS=1
               if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ]; then
                 export ESER_PREFLIGHT_CHECKS_WASM=1
               fi

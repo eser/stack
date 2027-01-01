@@ -142,15 +142,19 @@ jobs:
           # staticcheck on the standard library rather than on our code.
           go-version-file: go.mod
           cache: true
-          # Race, c-shared/WASM and lint use different compiled objects.
-          # Keep each test shard on a distinct cache key so both can save
-          # compiled objects when the module dependencies change.
+          # Conventions uses only the module manifests and checksums.
+          # Only the two test shards depend on the sharding scripts.
           cache-dependency-path: |
             go.sum
             pkg/@eserstack/ajan/go.sum
+            ${{ (matrix.group == 'conventions' || startsWith(matrix.group, 'go-tests-')) && 'go.mod' || '' }}
+            ${{ matrix.group == 'conventions' && 'pkg/@eserstack/ajan/go.mod' || '' }}
+            ${{ matrix.group == 'typescript' && '.github/scripts/preflight.sh' || '' }}
+            ${{ matrix.group == 'go-lint' && '.golangci.yaml' || '' }}
             ${{ startsWith(matrix.group, 'go-tests-') && '.github/scripts/go-test-runner.sh' || '' }}
             ${{ startsWith(matrix.group, 'go-tests-') && '.github/scripts/go-plan.jq' || '' }}
-            ${{ matrix.group == 'typescript' && '.github/scripts/preflight.sh' || matrix.group == 'go-lint' && '.golangci.yaml' || matrix.group == 'go-tests-2' && 'pkg/@eserstack/ajan/go.mod' || '.github/scripts/go-tests.sh' }}
+            ${{ matrix.group == 'go-tests-1' && '.github/scripts/go-tests.sh' || '' }}
+            ${{ matrix.group == 'go-tests-2' && 'pkg/@eserstack/ajan/go.mod' || '' }}
 
       - name: Start building the Go test runner
         if: inputs.tag == '' && startsWith(matrix.group, 'go-tests-')

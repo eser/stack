@@ -296,7 +296,10 @@ func TestBuiltBinaryTakesItsNameFromTheLinker(t *testing.T) {
 		binary += ".exe"
 	}
 
-	build := exec.Command("go", "build", "-ldflags", "-X main.name=noskills -X main.version=5.0.0", "-o", binary, ".") //nolint:noctx
+	build := exec.CommandContext(t.Context(), "go", "build", "-trimpath",
+		"-ldflags", "-s -w -X main.name=noskills -X main.version=5.0.0", "-o", binary, ".")
+	build.Env = append(os.Environ(), "CGO_ENABLED=0")
+
 	if output, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("go build: %v\n%s", err, output)
 	}

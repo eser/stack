@@ -33,7 +33,10 @@ func TestJsonschemaInitIsLazy(t *testing.T) {
 
 	bin := filepath.Join(t.TempDir(), "inittrace")
 
-	build := exec.CommandContext(t.Context(), "go", "build", "-o", bin, "./testdata/inittrace")
+	build := exec.CommandContext(t.Context(), "go", "build", "-trimpath",
+		"-ldflags", "-s -w", "-o", bin, "./testdata/inittrace")
+	build.Env = append(os.Environ(), "CGO_ENABLED=0")
+
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build the helper: %v\n%s", err, out)
 	}

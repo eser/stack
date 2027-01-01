@@ -85,9 +85,12 @@ runs only on macOS. Pull requests retain both platforms.
 
 Go lint uses the same Ubuntu ARM pool as TypeScript and both Go test
 shards. Only the conventions job stays on Ubicloud in this matrix.
-Conventions and Go lint skip Node and pnpm setup. Each Go test shard
+Conventions and Go lint skip Node and pnpm setup. The conventions cache
+tracks the root and bridge module manifests and checksums. Changes to the
+shard scripts only invalidate the affected test caches. Each Go test shard
 starts compiling the workflow CLI before Node setup. The CLI uses the
-same CGO and trimpath settings as the release fixtures. The validation
+same `CGO_ENABLED=0` and `-trimpath` settings as the release fixtures,
+legacy forwarder and inittrace helper builds. The validation
 step waits for the build result after installing dependencies and loading
 the test plan. The two shards save separate Go caches.
 

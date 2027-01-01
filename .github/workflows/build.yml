@@ -64,9 +64,9 @@ jobs:
       contents: read
     outputs:
       reuse: ${{ steps.source.outputs.reuse }}
+      weights: ${{ steps.history.outputs.weights }}
     steps:
       - uses: actions/checkout@v7
-        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         with:
           persist-credentials: false
           sparse-checkout: .github/scripts
@@ -83,13 +83,35 @@ jobs:
             echo "Running all checks on the tag." >> "$GITHUB_STEP_SUMMARY"
           fi
 
+      # Resolve history once. A missing artifact must never split the matrix
+      # between two different timing snapshots.
+      - name: Select Go package timings
+        id: history
+        if: steps.source.outputs.reuse != 'true' && inputs.stage != 'post-publish'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if weights=$(timeout 12 bash .github/scripts/go-history.sh); then
+            echo "weights=$weights" >> "$GITHUB_OUTPUT"
+          else
+            echo "Using checked-in Go package timings"
+          fi
+
   validate:
     name: Validate (${{ matrix.group }})
     needs: validation-plan
     strategy:
       fail-fast: false
       matrix:
-        group: [conventions, typescript, go-lint, go-tests]
+        group:
+          [
+            conventions,
+            typescript-1,
+            typescript-2,
+            go-lint,
+            go-tests-1,
+            go-tests-2,
+          ]
     # Skipped when resuming a tag's post-publish stages: that tree was already
     # validated by the run that published it.
     if: >-
@@ -134,19 +156,52 @@ jobs:
           cache: true
           cache-dependency-path: go.sum
 
-      # Old tags have no group support. For full recovery run their original
-      # gate once, including coverage, instead of passing an unknown flag.
       - name: Run validation
         env:
           GROUP: ${{ matrix.group }}
           RESUME_TAG: ${{ inputs.tag }}
+          GO_TEST_TIMES: ${{ needs.validation-plan.outputs.weights }}
         run: |
-          if [ -n "$RESUME_TAG" ] && ! grep -q 'group: go-tests' .eser/manifest.yml; then
-            if [ "$GROUP" = typescript ]; then pnpm ok; fi
-            exit 0
+          set -euo pipefail
+          # A resumed tag may predate sharding or even workflow groups.
+          if [ -n "$RESUME_TAG" ] && [ ! -f .github/scripts/go-tests.sh ]; then
+            if ! grep -q 'group: go-tests' .eser/manifest.yml; then
+              if [ "$GROUP" = typescript-1 ]; then pnpm ok; fi
+              exit 0
+            fi
+            case "$GROUP" in
+              *-2) exit 0 ;;
+              *-1) GROUP=${GROUP%-1} ;;
+            esac
           fi
-          if [ "$GROUP" = go-tests ]; then export GORACE=atexit_sleep_ms=0; fi
+          case "$GROUP" in
+            go-tests-*)
+              export GORACE=atexit_sleep_ms=0 ESER_GO_TEST_SHARD="${GROUP##*-}"
+              GROUP=go-tests
+              ;;
+            typescript-*)
+              export ESER_NODE_TEST_SHARD="${GROUP##*-}/2"
+              if [ "$GROUP" = typescript-2 ]; then
+                # The first shard owns size, graph, lint and type checks.
+                make -j2 ajan-lib ajan-wasm
+                go run ./cmd/eser workflows run -e precommit --group typescript --only tests
+                exit 0
+              fi
+              GROUP=typescript
+              ;;
+          esac
           go run ./cmd/eser workflows run -e precommit --group "$GROUP"
+
+      - name: Save Go package timings
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push' && startsWith(matrix.group, 'go-tests-')
+        uses: actions/upload-artifact@v7
+        continue-on-error: true
+        with:
+          name: go-times-${{ matrix.group }}
+          path: ${{ runner.temp }}/go-times-*.json
+          if-no-files-found: error
+          retention-days: 14
+          overwrite: true
 
       # Fails on vulnerabilities the code can reach, in the standard library
       # and dependencies of both Go modules. Not part of `pnpm ok`
@@ -156,11 +211,12 @@ jobs:
         run: make vuln
 
       - name: Upload coverage
-        if: matrix.group == 'typescript' && hashFiles('etc/coverage.lcov') != ''
+        if: startsWith(matrix.group, 'typescript-') && hashFiles('etc/coverage.lcov') != ''
         uses: codecov/codecov-action@v7
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
         with:
+          name: ${{ matrix.group }}
           files: ./etc/coverage.lcov
 
   # ── Mux sessions with no JavaScript runtime ─────────────────────

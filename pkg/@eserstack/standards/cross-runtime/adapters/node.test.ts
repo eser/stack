@@ -63,9 +63,8 @@ const runNodeProbe = async (
 
   const result = await output;
 
-  if (input === null) {
-    await writer.close();
-  }
+  // output() waits for the child to close. Its stdin may already be closed.
+  writer.releaseLock();
 
   return {
     timedOut: finished === null,

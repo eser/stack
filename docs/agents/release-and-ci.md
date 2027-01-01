@@ -76,16 +76,40 @@ integrity. It cannot create an npm version. Never retag a published version.
 
 ## Timing and validation groups
 
-Use `pnpm ok` for the full local gate. To reproduce a single CI job, run
+Use `pnpm ok` for the full local gate. To run the full TypeScript group, use
 `go run ./cmd/eser workflows run -e precommit --group typescript`. The other
 groups are `conventions`, `go-lint` and `go-tests`. Each step belongs to one
 group. Keep native builds in the TypeScript group before consumers and coverage.
-The Go test job sets `GORACE=atexit_sleep_ms=0` to avoid a delay per process.
-Both modules still run with `-race`.
+CI splits the Go and TypeScript groups across two runners each. The local
+gate runs both suites in full. To reproduce a shard from the repository root,
+use the following commands with the pinned toolchains installed.
+
+```sh
+# Go shard 1 or 2, with Bash and jq
+GORACE=atexit_sleep_ms=0 ESER_GO_TEST_SHARD=1 go run ./cmd/eser workflows run -e precommit --group go-tests
+
+# TypeScript shard 1 owns the static checks and WASM size limits
+ESER_NODE_TEST_SHARD=1/2 go run ./cmd/eser workflows run -e precommit --group typescript
+
+# TypeScript shard 2 builds its own test dependencies
+make -j2 ajan-lib ajan-wasm
+ESER_NODE_TEST_SHARD=2/2 go run ./cmd/eser workflows run -e precommit --group typescript --only tests
+```
+
+Both Node shards upload LCOV under distinct names for the same commit. Both
+Go shards discover packages in the root and bridge modules with `go list -race`.
+They start the longest root package and the sequential bridge on opposite
+runners, assign the longest remaining package to the lighter group and run
+`go test -race -count=1 -json`. The plan job shares a single snapshot of
+package milliseconds from the latest successful main push. On a cache miss,
+`.github/scripts/go-times.json` supplies local race measurements from
+`311c3fd8` on macOS arm64 with `-p 4`. Unknown packages start at 500 ms.
+Only the live package list determines membership. Each runner verifies its
+results against its assignment. The timing artifacts expire after 14 days.
 
 Tag pushes check for a completed, successful push of the same commit to main in
-the same repository and workflow. The latest attempt must contain all four
-validation groups, the mux check and preflight. An incomplete run, a missing
+the same repository and workflow. The latest attempt must contain all six
+validation jobs, the mux check and preflight. An incomplete run, a missing
 check or an API error runs those checks on the tag. Manual recovery never uses
 this shortcut. Both native builds start independently. The release gate waits
 for them and the required checks before allowing writes. A failed validation

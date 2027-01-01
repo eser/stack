@@ -62,6 +62,48 @@ grep -Fq '::error::giving up on binaries/a.tar.gz' errors
 test "$(grep -c '^+ a.tar.gz$' calls)" -eq 3
 test "$(grep -c '^+ ' calls)" -eq 11
 
+# Both workers must use the same live package list, even on a cold start.
+cat > packages <<'LIST'
+. a
+. b
+. c
+pkg/@eserstack/ajan bridge
+LIST
+echo '{"a":1000,"b":700,"c":200,"obsolete":9999}' > seed.json
+plan() {
+  jq -Rn --slurpfile seed seed.json --argjson recent "$1" -f "$scripts/go-plan.jq"
+}
+plan '{}' < packages > cold.json
+jq -e 'map(.ms) == [1200,1200] and
+  ([.[].packages[].pkg] | sort) == ["a","b","bridge","c"]' cold.json >/dev/null
+plan '{"c":3000}' < packages > warm.json
+jq -e '.[0].packages[0].pkg == "c" and .[0].ms == 3000' warm.json >/dev/null
+sort -r packages | plan '{"c":3000}' > reordered.json
+cmp warm.json reordered.json
+
+# Simulate the two timing artifacts from one successful push.
+cat > gh <<'MOCK'
+#!/usr/bin/env bash
+set -eu
+if [ "$1" = api ]; then echo 42; exit 0; fi
+test "$1 $2 $3" = "run download 42"
+dir=${!#}
+mkdir -p "$dir/go-times-1" "$dir/go-times-2"
+echo '{"a":120}' > "$dir/go-times-1/go-times-1.json"
+if [ "$MODE" = missing ]; then exit 0; fi
+if [ "$MODE" = invalid ]; then
+  echo '{"b":"invalid"}' > "$dir/go-times-2/go-times-2.json"
+else
+  echo '{"b":320}' > "$dir/go-times-2/go-times-2.json"
+fi
+MOCK
+chmod +x gh
+export GITHUB_REPOSITORY=example/repo
+test "$(MODE=valid bash "$scripts/go-history.sh")" = '{"a":120,"b":320}'
+for mode in missing invalid; do
+  if MODE="$mode" bash "$scripts/go-history.sh"; then exit 1; fi
+done
+
 # Only a successful main push for the exact commit and all required jobs counts.
 export GITHUB_REPOSITORY=example/repo GITHUB_SHA=abc123
 cat > gh <<'MOCK'
@@ -78,8 +120,8 @@ cat > trusted.json <<'JSON'
 "path":".github/workflows/build.yml","repository":{"full_name":"example/repo"},
 "head_repository":{"full_name":"example/repo"},"status":"completed","conclusion":"success"}]}
 JSON
-jq -n '{jobs:(["Validate (conventions)", "Validate (typescript)", "Validate (go-lint)",
-  "Validate (go-tests)", "Release Preflight", "Mux Sessions (no JS runtime)"] |
+jq -n '{jobs:(["Validate (conventions)", "Validate (typescript-1)", "Validate (typescript-2)", "Validate (go-lint)",
+  "Validate (go-tests-1)", "Validate (go-tests-2)", "Release Preflight", "Mux Sessions (no JS runtime)"] |
   map({name:.,head_sha:"abc123",status:"completed",conclusion:"success"}))}' > jobs.json
 cp trusted.json runs.json
 test "$(bash "$scripts/trusted-main.sh")" = "10/attempts/1"
@@ -91,6 +133,11 @@ done
 echo '{"workflow_runs":[]}' > runs.json
 if bash "$scripts/trusted-main.sh"; then exit 1; fi
 cp trusted.json runs.json
+cp jobs.json complete.json
+for shard in go-tests-1 go-tests-2 typescript-1 typescript-2; do
+  jq --arg name "Validate ($shard)" '.jobs |= map(select(.name != $name))' complete.json > jobs.json
+  if bash "$scripts/trusted-main.sh"; then exit 1; fi
+done
 echo '{"jobs":[]}' > jobs.json
 if bash "$scripts/trusted-main.sh"; then exit 1; fi
 

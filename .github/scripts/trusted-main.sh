@@ -14,7 +14,7 @@ run=$(jq -er --arg repo "$GITHUB_REPOSITORY" --arg sha "$GITHUB_SHA" '
 jobs=$(gh api "$api/runs/$run/jobs?per_page=100")
 jq -e --arg sha "$GITHUB_SHA" '
   .jobs as $jobs |
-  ["Validate (conventions)", "Validate (typescript)", "Validate (go-lint)", "Validate (go-tests)",
+  ["Validate (conventions)", "Validate (typescript-1)", "Validate (typescript-2)", "Validate (go-lint)", "Validate (go-tests-1)", "Validate (go-tests-2)",
    "Mux Sessions (no JS runtime)", "Release Preflight"] |
   all(.[]; . as $name | any($jobs[];
     .name == $name and .head_sha == $sha and .status == "completed" and .conclusion == "success"))

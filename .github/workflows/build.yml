@@ -114,11 +114,11 @@ jobs:
       needs.validation-plan.outputs.reuse != 'true' &&
       !(github.event_name == 'workflow_dispatch' && inputs.tag != '' &&
         inputs.stage == 'post-publish')
-    # Start both test shards on the same four-core ARM image as TypeScript
-    # and preflight to reduce provisioning time.
-    runs-on: ${{ (matrix.group == 'typescript' || startsWith(matrix.group, 'go-tests-')) && 'ubuntu-24.04-arm' || 'ubicloud-standard-4-arm' }}
+    # Provision lint alongside the tests on the existing Ubuntu ARM pool.
+    runs-on: ${{ matrix.group == 'conventions' && 'ubicloud-standard-4-arm' || 'ubuntu-24.04-arm' }}
     env:
       # Resumed tags retain their original two-shard assignment.
+      ESER_GO_CONVENTIONS_BRIDGE: ${{ inputs.tag == '' && 'pkg/@eserstack/ajan' || '' }}
       ESER_GO_CONVENTIONS_PACKAGE: ${{ inputs.tag == '' && 'github.com/eser/stack/pkg/ajan/noskillsfx/golden' || '' }}
     timeout-minutes: 20
 
@@ -132,6 +132,27 @@ jobs:
         with:
           fetch-depth: 2
           ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
+
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          # go.mod, not "stable": a new Go minor lands on the runner before the
+          # pinned golangci-lint can parse it, and Validate then dies inside
+          # staticcheck on the standard library rather than on our code.
+          go-version-file: go.mod
+          cache: true
+          # Race, c-shared/WASM and lint use different compiled objects.
+          # Keep each test shard on a distinct cache key so both can save
+          # compiled objects when the module dependencies change.
+          cache-dependency-path: |
+            go.sum
+            pkg/@eserstack/ajan/go.sum
+            ${{ startsWith(matrix.group, 'go-tests-') && '.github/scripts/go-test-runner.sh' || '' }}
+            ${{ matrix.group == 'typescript' && '.github/scripts/preflight.sh' || matrix.group == 'go-lint' && '.golangci.yaml' || matrix.group == 'go-tests-2' && 'pkg/@eserstack/ajan/go.mod' || '.github/scripts/go-tests.sh' }}
+
+      - name: Start building the Go test runner
+        if: inputs.tag == '' && startsWith(matrix.group, 'go-tests-')
+        run: bash .github/scripts/go-test-runner.sh start
 
       # Only Go tests with Node fixtures and TypeScript need the JS workspace.
       # A resumed tag keeps its original environment.
@@ -147,40 +168,9 @@ jobs:
           node-version-file: .node-version
           cache: "pnpm"
 
-      - name: Setup Go
-        uses: actions/setup-go@v7
-        with:
-          # go.mod, not "stable": a new Go minor lands on the runner before the
-          # pinned golangci-lint can parse it, and Validate then dies inside
-          # staticcheck on the standard library rather than on our code.
-          go-version-file: go.mod
-          cache: true
-          # Race, c-shared/WASM and lint use different compiled objects.
-          # Shard 2 alone compiles the bridge tests. Include its module
-          # file so shard 1 cannot win the cache write for both shards.
-          cache-dependency-path: |
-            go.sum
-            pkg/@eserstack/ajan/go.sum
-            ${{ matrix.group == 'typescript' && '.github/scripts/preflight.sh' || matrix.group == 'go-lint' && '.golangci.yaml' || matrix.group == 'go-tests-2' && 'pkg/@eserstack/ajan/go.mod' || '.github/scripts/go-tests.sh' }}
-
-      - name: Install dependencies and prepare the Go test runner
+      - name: Install dependencies
         if: inputs.tag != '' || matrix.group == 'typescript' || startsWith(matrix.group, 'go-tests-')
-        env:
-          BUILD_TEST_RUNNER: ${{ inputs.tag == '' && startsWith(matrix.group, 'go-tests-') }}
-        run: |
-          set -euo pipefail
-          if [ "$BUILD_TEST_RUNNER" != true ]; then
-            pnpm install --frozen-lockfile
-            exit 0
-          fi
-          # Match the release builds in both shards so a cold runner
-          # compiles the non-race CLI dependencies only once.
-          CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$RUNNER_TEMP/eser-tests" ./cmd/eser &
-          build=$!
-          status=0
-          pnpm install --frozen-lockfile || status=1
-          wait "$build" || status=1
-          exit "$status"
+        run: pnpm install --frozen-lockfile
 
       # The two shards must agree even on a partial rerun. Read the
       # immutable snapshot for this run after installing the toolchains.
@@ -243,7 +233,8 @@ jobs:
               fi
               export GOFLAGS="-p=4"
               if [ -z "$RESUME_TAG" ]; then
-                exec "$RUNNER_TEMP/eser-tests" workflows run -e precommit --group go-tests
+                bash .github/scripts/go-test-runner.sh wait
+                exec "$RUNNER_TEMP/go-test-runner/eser" workflows run -e precommit --group go-tests
               fi
               GROUP=go-tests
               ;;
@@ -255,6 +246,12 @@ jobs:
         env:
           GORACE: atexit_sleep_ms=0
         run: go test -race -count=1 "$ESER_GO_CONVENTIONS_PACKAGE"
+
+      - name: Test the Go bridge with the race detector
+        if: matrix.group == 'conventions' && env.ESER_GO_CONVENTIONS_BRIDGE != ''
+        env:
+          GORACE: atexit_sleep_ms=0
+        run: go -C "$ESER_GO_CONVENTIONS_BRIDGE" test -race -count=1 ./...
 
       - name: Save Go package timings
         if: github.ref == 'refs/heads/main' && github.event_name == 'push' && startsWith(matrix.group, 'go-tests-')

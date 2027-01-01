@@ -11,9 +11,10 @@ def builds_cli:
 # Fill the four slots on both runners with the longest root packages.
 # Charge the bridge once across runner 2's four slots when balancing work.
 # It still runs serially, so the wall estimate includes its full duration.
-# Only CI delegates a root package to the required conventions job.
+# CI assigns golden scenarios and the bridge module to conventions.
 # Local shards and tag recovery still include every package.
-| map(select(.dir != "." or .pkg != env.ESER_GO_CONVENTIONS_PACKAGE))
+| map(select(.dir != env.ESER_GO_CONVENTIONS_BRIDGE and
+             (.dir != "." or .pkg != env.ESER_GO_CONVENTIONS_PACKAGE)))
 | sort_by((builds_cli | not), -.ms, .pkg) as $packages
 | ($packages | map(select(.dir != "."))) as $bridge
 | ($bridge | map(.ms) | add // 0) as $delay

@@ -83,11 +83,13 @@ Once both groups pass, packaging reuses the staged host binaries. Local
 consumer check covers Linux laroux smoke tests, so the separate smoke job
 runs only on macOS. Pull requests retain both platforms.
 
-The conventions and Go lint jobs skip Node and pnpm setup. Go tests still
-need the JavaScript workspace for fixtures. Each test shard builds the
-workflow runner with the same CGO and trimpath settings as the CLI release
-fixtures while pnpm installs the workspace. The second shard includes the
-bridge module file in its Go cache key so both shards can save their builds.
+Go lint uses the same Ubuntu ARM pool as TypeScript and both Go test
+shards. Only the conventions job stays on Ubicloud in this matrix.
+Conventions and Go lint skip Node and pnpm setup. Each Go test shard
+starts compiling the workflow CLI before Node setup. The CLI uses the
+same CGO and trimpath settings as the release fixtures. The validation
+step waits for the build result after installing dependencies and loading
+the test plan. The two shards save separate Go caches.
 
 Windows builds the server and the ajan DLL in parallel. After the real
 installation, the bridge tests run alongside the installer dry run. The two
@@ -132,18 +134,17 @@ change globals, depend on fresh module state or install process hooks
 isolated. Compare LCOV and test counts against the fully isolated
 `pnpm cli test` before changing a group. Local `pnpm ok` stays isolated.
 
-The required conventions job also runs the noskills golden scenarios with
-the race detector. CI sets `ESER_GO_CONVENTIONS_PACKAGE` to that exact import
-path so the other jobs do not replay them. Local shards and manual recovery
-of an older tag keep the full two-shard plan.
+The required conventions job runs the noskills golden scenarios and the
+bridge module with the race detector and caching of test results disabled.
+CI sets `ESER_GO_CONVENTIONS_PACKAGE` to the golden import path and
+`ESER_GO_CONVENTIONS_BRIDGE` to the bridge directory. The planner excludes
+only those assignments. Local shards and resumed tags keep both in their
+two-shard plan, with the bridge running after the second root group.
 
-Both Go shards discover packages in the root and bridge modules with
-`go list -race`. The planner puts codebasefx and legacy-forwarder on separate
-Ubuntu ARM runners because both compile release binaries. It assigns the
-remaining root packages longest first to the next available slot. The second
-runner runs the bridge after its root packages. The planner spreads the
-bridge weight across four slots and includes its full duration in the wall
-time estimate. Each shard runs
+Both Go shards discover packages with `go list -race`. The planner puts
+codebasefx and legacy-forwarder on separate Ubuntu ARM runners because
+both compile release binaries. It assigns the remaining root packages
+longest first to the next available slot. Each shard runs
 `go test -race -count=1 -json` and verifies the results against its assignment.
 
 On main pushes the validation runners start alongside preflight. Preflight

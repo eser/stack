@@ -73,7 +73,9 @@ echo '{"a":1000,"b":700,"c":200,"obsolete":9999}' > seed.json
 plan() {
   jq -Rn --slurpfile seed seed.json --argjson recent "$1" -f "$scripts/go-plan.jq"
 }
-unset ESER_GO_CONVENTIONS_PACKAGE
+unset ESER_GO_CONVENTIONS_PACKAGE ESER_GO_CONVENTIONS_BRIDGE
+ESER_GO_CONVENTIONS_PACKAGE=a ESER_GO_CONVENTIONS_BRIDGE=pkg/@eserstack/ajan plan '{}' < packages |
+  jq -e '([.[].packages[].pkg] | sort) == ["b","c"]' >/dev/null
 ESER_GO_CONVENTIONS_PACKAGE=a plan '{}' < packages |
   jq -e '([.[].packages[].pkg] | sort) == ["b","bridge","c"]' >/dev/null
 plan '{}' < packages > cold.json
@@ -132,7 +134,7 @@ done
   # A failure on either side of a parallel pair must fail the step. Use
   # the real shell blocks, including the Windows job's Git Bash steps.
   (
-    export RUNNER_TEMP="$PWD" BUILD_TEST_RUNNER=true
+    export RUNNER_TEMP="$PWD"
     cat > go <<'MOCK'
 #!/usr/bin/env bash
 set -eu
@@ -140,14 +142,28 @@ case "$1" in
   -C) test "$CGO_ENABLED" = 1; task="bridge-$3" ;;
   build) if [ "${CGO_ENABLED:-}" = 0 ]; then task=cli; else task=server; fi ;;
   test) test "$ESER_INSTALL_PS1_DRY_RUN" = 1; task=installer ;;
-  install) task=pnpm ;;
   *) exit 1 ;;
 esac
 echo "$task" >> completed
 test "$task" != "${FAIL_TASK:-}"
 MOCK
     chmod +x go
-    cp go pnpm
+    # Forward the command without a timer and use real sleep for the handoff.
+    printf '#!/bin/sh\nif [ "$FAIL_TASK" = timeout ]; then exit 124; fi\nshift\nexec "$@"\n' > timeout
+    chmod +x timeout
+    printf '#!/bin/sh\n/bin/sleep 0.01\n' > sleep
+    for mode in pass cli timeout; do
+      export RUNNER_TEMP="$PWD/runner-$mode"
+      mkdir -p "$RUNNER_TEMP"
+      FAIL_TASK="$mode" bash "$scripts/go-test-runner.sh" start
+      status=0
+      bash "$scripts/go-test-runner.sh" wait || status=$?
+      case "$mode:$status" in
+        pass:0|cli:1|timeout:124) ;;
+        *) echo "Unexpected build result for $mode ($status)" >&2; exit 1 ;;
+      esac
+    done
+    printf '#!/bin/sh\nexit 0\n' > sleep
     check_pair() {
       extract_step "$1" > pair.sh
       : > completed
@@ -157,7 +173,6 @@ MOCK
         if FAIL_TASK="$task" bash pair.sh; then exit 1; fi
       done
     }
-    check_pair 'Install dependencies and prepare' cli pnpm
     check_pair 'Build Windows server' server bridge-build
     check_pair 'Test ajan and dry-run' installer bridge-test
   )

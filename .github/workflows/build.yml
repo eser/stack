@@ -55,8 +55,9 @@ concurrency:
   cancel-in-progress: ${{ inputs.tag == '' && !startsWith(github.ref, 'refs/tags/') && github.ref != 'refs/heads/main' }}
 
 env:
-  # The shard exclusion and the replay must name the same package.
-  ESER_GO_GOLDEN_PACKAGE: ${{ inputs.tag == '' && 'github.com/eser/stack/pkg/ajan/noskillsfx/golden' || '' }}
+  # Share exact package lists between the planner and the required jobs.
+  ESER_GO_MUX_PACKAGES: ${{ inputs.tag == '' && 'github.com/eser/stack/pkg/ajan/noskillsfx/golden github.com/eser/stack/pkg/ajan/muxfx github.com/eser/stack/pkg/ajan/muxfx/vt github.com/eser/stack/pkg/ajan/noskillsserverfx' || '' }}
+  ESER_GO_CONVENTIONS_PACKAGES: ${{ inputs.tag == '' && 'github.com/eser/stack/pkg/ajan/acpfx github.com/eser/stack/pkg/ajan/aifx' || '' }}
 
 jobs:
   validation-plan:
@@ -282,6 +283,14 @@ jobs:
           esac
           go run ./cmd/eser workflows run -e precommit --group "$GROUP"
 
+      - name: Test the AI and ACP packages with the race detector
+        if: matrix.group == 'conventions' && env.ESER_GO_CONVENTIONS_PACKAGES != ''
+        env:
+          GORACE: atexit_sleep_ms=0
+        run: |
+          read -ra packages <<< "$ESER_GO_CONVENTIONS_PACKAGES"
+          go test -race -count=1 "${packages[@]}"
+
       - name: Test the Go bridge with the race detector
         if: matrix.group == 'conventions' && env.ESER_GO_CONVENTIONS_BRIDGE != ''
         env:
@@ -385,11 +394,13 @@ jobs:
 
       # A fresh step restores PATH after the no-JS checks. Both tests use
       # the race cache and both noskills commands use CGO_ENABLED=0.
-      - name: Replay noskills golden scenarios
-        if: env.ESER_GO_GOLDEN_PACKAGE != ''
+      - name: Replay noskills golden scenarios and test mux and server packages
+        if: env.ESER_GO_MUX_PACKAGES != ''
         env:
           GORACE: atexit_sleep_ms=0
-        run: go test -race -count=1 "$ESER_GO_GOLDEN_PACKAGE"
+        run: |
+          read -ra packages <<< "$ESER_GO_MUX_PACKAGES"
+          go test -race -count=1 "${packages[@]}"
 
   # ── Release preflight ──────────────────────────────────────────
   # Runs the release-only steps (npm bundles installed outside the repo,
@@ -698,6 +709,15 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
         with:
+          sparse-checkout: |
+            .agents/skills
+            cmd
+            docs
+            etc/scripts
+            pkg/ajan
+            pkg/@eserstack/ajan
+            pkg/@eserstack/directives
+            third-party
           fetch-depth: 1
           ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
 
@@ -735,38 +755,24 @@ jobs:
           if (-not $found) { throw "eserAjanPinImage not present in eser_ajan.dll" }
           Write-Host "pin constructor present: $found"
 
-      # A release-shaped archive, for realism. Note this does NOT exercise the
-      # installer's own name construction or its download and checksum path:
-      # -ArchivePath deliberately bypasses both so the job tests the current tree
-      # rather than whatever is already published. Those two remain covered only
-      # by the first real release.
-      - name: Package a release-shaped archive
-        run: |
-          Compress-Archive -Path dist-windows/* -DestinationPath noskills-server-v0.0.0-x86_64-pc-windows-msvc.zip -Force
-
-      - name: Install via etc/scripts/install.ps1
-        run: |
-          ./etc/scripts/install.ps1 `
-            -Product noskills-server `
-            -ArchivePath noskills-server-v0.0.0-x86_64-pc-windows-msvc.zip `
-            -InstallDir "$env:RUNNER_TEMP\eser-bin"
-
-      # install.ps1's download, checksum and install path for noskills, from
-      # a local release of the Go noskills built from this tree, and its npm
-      # pointers for a release without eser, noskills or laroux archives, with
-      # Invoke-RestMethod and Invoke-WebRequest answered locally
-      # (cmd/noskills/testdata/install_dry_run.ps1). It writes the runner's
-      # user PATH, which is why the test needs ESER_INSTALL_PS1_DRY_RUN.
-      - name: Test ajan and dry-run install.ps1 for noskills and the npm pointers
+      # Start the bridge tests before packaging. Only the installer branch
+      # writes the user PATH, first the server and then the dry run.
+      - name: Test ajan and install the Windows binaries
         shell: bash
         run: |
           set -euo pipefail
-          # Only the installer test writes the user PATH. Keep it after the
-          # real install and before the fresh PowerShell process below.
           CGO_ENABLED=1 go -C pkg/@eserstack/ajan test ./... &
           bridge=$!
           status=0
-          ESER_INSTALL_PS1_DRY_RUN=1 go test -count=1 -run TestInstallPs1 -v ./cmd/noskills || status=1
+          pwsh -NoProfile -NonInteractive -Command '
+            $ErrorActionPreference = "Stop"
+            $archive = "noskills-server-v0.0.0-x86_64-pc-windows-msvc.zip"
+            Compress-Archive -Path dist-windows/* -DestinationPath $archive -Force
+            ./etc/scripts/install.ps1 -Product noskills-server -ArchivePath $archive -InstallDir (Join-Path $env:RUNNER_TEMP "eser-bin")
+          ' || status=1
+          if [ "$status" = 0 ]; then
+            ESER_INSTALL_PS1_DRY_RUN=1 go test -count=1 -run TestInstallPs1 -v ./cmd/noskills || status=1
+          fi
           wait "$bridge" || status=1
           exit "$status"
 

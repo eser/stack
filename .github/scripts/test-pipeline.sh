@@ -73,11 +73,13 @@ echo '{"a":1000,"b":700,"c":200,"obsolete":9999}' > seed.json
 plan() {
   jq -Rn --slurpfile seed seed.json --argjson recent "$1" -f "$scripts/go-plan.jq"
 }
-unset GO_TEST_PROFILE ESER_GO_GOLDEN_PACKAGE ESER_GO_CONVENTIONS_BRIDGE
-ESER_GO_GOLDEN_PACKAGE=a ESER_GO_CONVENTIONS_BRIDGE=pkg/@eserstack/ajan plan '{}' < packages |
+unset GO_TEST_PROFILE ESER_GO_CONVENTIONS_PACKAGES ESER_GO_MUX_PACKAGES ESER_GO_CONVENTIONS_BRIDGE
+ESER_GO_MUX_PACKAGES=a ESER_GO_CONVENTIONS_BRIDGE=pkg/@eserstack/ajan plan '{}' < packages |
   jq -e '([.[].packages[].pkg] | sort) == ["b","c"]' >/dev/null
-ESER_GO_GOLDEN_PACKAGE=a plan '{}' < packages |
+ESER_GO_MUX_PACKAGES=a plan '{}' < packages |
   jq -e '([.[].packages[].pkg] | sort) == ["b","bridge","c"]' >/dev/null
+ESER_GO_MUX_PACKAGES="a b" ESER_GO_CONVENTIONS_PACKAGES=c plan '{}' < packages |
+  jq -e '[.[].packages[].pkg] == ["bridge"]' >/dev/null
 plan '{}' < packages > cold.json
 jq -e 'map(.wall) == [1000,1200] and map(.ms) == [1000,1400] and
   ([.[].packages[].pkg] | sort) == ["a","b","bridge","c"]' cold.json >/dev/null
@@ -104,9 +106,11 @@ for profile in cold warm; do
 done
 jq -e '.[0].packages[0].pkg == "a"' cold.json >/dev/null
 jq -e '.[0].packages[0].pkg == "b"' warm.json >/dev/null
-printf '. github.com/eser/stack/pkg/ajan/codebasefx\n. github.com/eser/stack/cmd/legacy-forwarder\n. github.com/eser/stack/cmd/noskills\n' |
-  GO_TEST_PROFILE=cold plan '{"github.com/eser/stack/pkg/ajan/codebasefx":500,"github.com/eser/stack/cmd/legacy-forwarder":500}' |
-  jq -e 'all(.[]; [.packages[] | select(.pkg | test("/(noskills|codebasefx)$"))] | length == 1)' >/dev/null
+for profile in cold warm; do
+  printf '. github.com/eser/stack/pkg/ajan/codebasefx\n. github.com/eser/stack/cmd/legacy-forwarder\n. github.com/eser/stack/cmd/noskills\n' |
+    GO_TEST_PROFILE="$profile" plan '{"github.com/eser/stack/pkg/ajan/codebasefx":500,"github.com/eser/stack/cmd/legacy-forwarder":500}' |
+    jq -e 'all(.[]; [.packages[] | select(.pkg | test("/(noskills|codebasefx)$"))] | length == 1)' >/dev/null
+done
 
 # A serial bridge occupies the whole runner after its root tests.
 printf '. a\n. b\n. c\n. d\n. e\n. f\n. g\n. h\n. i\n. j\nother bridge\n' |
@@ -220,7 +224,12 @@ MOCK
       done
     }
     check_pair 'Build Windows server' server bridge-build
-    check_pair 'Test ajan and dry-run' installer bridge-test
+    printf '#!/bin/sh\ntest "$FAIL_TASK" != install\n' > pwsh
+    chmod +x pwsh
+    check_pair 'Test ajan and install' installer bridge-test
+    : > completed
+    if FAIL_TASK=install bash pair.sh; then exit 1; fi
+    test "$(cat completed)" = bridge-test
   )
   extract_step 'Summarize this attempt' > summarize.sh
   export GITHUB_RUN_ATTEMPT=1 GITHUB_RUN_ID=10 GITHUB_SHA=abc123

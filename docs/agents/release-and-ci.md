@@ -93,8 +93,9 @@ legacy forwarder and inittrace helper builds. The validation
 step waits for the build result after installing dependencies and loading
 the test plan. The two shards save separate Go caches.
 
-Windows builds the server and the ajan DLL in parallel. After the real
-installation, the bridge tests run alongside the installer dry run. The two
+Windows checks out the Go sources, embedded skills and installer scripts.
+It builds the server and the ajan DLL in parallel. Bridge tests run alongside
+archive creation, server installation and the installer dry run. The two
 installations run in sequence because both write the user PATH. A fresh
 PowerShell process checks the persisted PATH after both tests finish.
 
@@ -141,10 +142,12 @@ detector so they share compiled packages. Mux Sessions replays the noskills
 golden scenarios with the normal PATH after its no-JavaScript checks.
 Its own Go cache holds the pure Go server and CLI builds and the race
 builds of both test suites. Both golden and bridge tests use `-race -count=1`.
-CI sets `ESER_GO_GOLDEN_PACKAGE` to the golden import path and
-`ESER_GO_CONVENTIONS_BRIDGE` to the bridge directory. The planner excludes
-only those assignments. Local shards and resumed tags keep both in their
-two-shard plan, with the bridge running after the second root group.
+The Mux job also runs the full muxfx, vt and noskillsserverfx race suites.
+Conventions runs acpfx and aifx. The planner excludes only the exact import
+paths in `ESER_GO_MUX_PACKAGES` and `ESER_GO_CONVENTIONS_PACKAGES` and the
+bridge directory in `ESER_GO_CONVENTIONS_BRIDGE`. Local shards and resumed
+tags keep all packages in their two-shard plan, with the bridge running after
+the second root group.
 
 Both Go shards discover packages with `go list -race`. Each publishes its
 `setup-go` cache result as an artifact before Node setup. Both must restore
@@ -153,7 +156,7 @@ plan for both. Partial retries reuse the original flags. Missing or
 ambiguous flags stop validation to prevent two different assignments.
 
 Both plans separate codebasefx and legacy-forwarder and assign the longest
-remaining packages to the next available slot. The cold plan also separates
+remaining packages to the next available slot. They also separate
 cmd/noskills from codebasefx because both build release binaries. Locally
 set `GO_TEST_PROFILE=cold` or `GO_TEST_PROFILE=warm` (the default) on both
 shards. Each runs `go test -race -count=1 -json` and verifies its package list.

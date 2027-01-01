@@ -13,20 +13,21 @@ if $profile != "cold" and $profile != "warm" then error("Unknown Go test profile
 # Fill the four slots on both runners with the longest root packages.
 # Charge the bridge once across runner 2's four slots when balancing work.
 # It still runs serially, so the wall estimate includes its full duration.
-# CI runs golden scenarios in Mux Sessions and the bridge in conventions.
+# Only omit exact package names tested in the other required jobs.
 # Local shards and tag recovery still include every package.
+| ([env.ESER_GO_MUX_PACKAGES, env.ESER_GO_CONVENTIONS_PACKAGES] |
+   map(select(. != null) | split(" ")[])) as $assigned
 | map(select(.dir != env.ESER_GO_CONVENTIONS_BRIDGE and
-             (.dir != "." or .pkg != env.ESER_GO_GOLDEN_PACKAGE)))
+             (.dir != "." or (.pkg as $name | $assigned | index($name) == null))))
 | sort_by((builds_cli | not), -.ms, .pkg) as $packages
 | ($packages | map(select(.dir != "."))) as $bridge
 | ($bridge | map(.ms) | add // 0) as $delay
 | reduce ($packages[] | select(.dir == ".")) as $p (
     [{slots:[0,0,0,0], ms:0, delay:0, packages:[]},
      {slots:[0,0,0,0], ms:0, delay:$delay, packages:[]}];
-    # On a cold cache, avoid compiling noskills concurrently with the full
-    # release suite. Leave the measured four-slot assignment alone when warm.
+    # Keep both release builds apart even when their measured times change.
     (to_entries | map(select(
-      $profile != "cold" or $p.pkg != "github.com/eser/stack/cmd/noskills" or
+      $p.pkg != "github.com/eser/stack/cmd/noskills" or
       all(.value.packages[]; .pkg != "github.com/eser/stack/pkg/ajan/codebasefx")
     )) | min_by(
       (.value | if .slots[0] == 0 then 0 else .slots[0] + (.delay / 4) end),

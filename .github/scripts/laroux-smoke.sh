@@ -12,7 +12,11 @@ case "${1:-all}" in
     ) &
     bridge=$!
     status=0
-    pnpm -r --no-sort --workspace-concurrency=4 --filter '!@eserstack/ajan' build || status=1
+    if [ "${CHECK_MACOS_FFI:-}" = true ]; then
+      node etc/scripts/build-laroux-libraries.ts pkg/@eserstack/*/package.json || status=1
+    else
+      pnpm -r --no-sort --workspace-concurrency=4 --filter '!@eserstack/ajan' build || status=1
+    fi
     wait "$bridge" || status=1
     if [ "$status" -ne 0 ]; then exit 1; fi
     node etc/scripts/eser-candidate.ts --staged-host

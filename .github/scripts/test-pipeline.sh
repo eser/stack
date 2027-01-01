@@ -239,6 +239,32 @@ done
   jq -e '. == {"cold":{"b":[140,130]},"warm":{"b":[60,55]}}' record.json >/dev/null
 )
 
+# The macOS batch leaves the native bridge alone and honors custom hooks.
+(
+  mkdir -p batch/{bridge,custom,hooks,empty,plain}
+  cd batch
+  entry="$scripts/../../etc/scripts/build-laroux-libraries.ts"
+  echo '{"name":"@eserstack/ajan","scripts":{"build":"native"}}' > bridge/package.json
+  echo '{"name":"custom","scripts":{"build":"custom"}}' > custom/package.json
+  echo '{"name":"hooks","scripts":{"build":"node ../../../etc/scripts/build-library.ts","postbuild":"copy"}}' > hooks/package.json
+  echo '{"name":"empty"}' > empty/package.json
+  echo '{"name":"plain","scripts":{"build":"node ../../../etc/scripts/build-library.ts"}}' > plain/package.json
+  cat > pnpm <<'MOCK'
+#!/bin/sh
+set -eu
+test "$*" = "run build"
+basename "$PWD" >> ../calls
+test "${FAIL_PACKAGE:-}" != "${PWD##*/}"
+MOCK
+  chmod +x pnpm
+  export PATH="$PWD:$PATH"
+  node "$entry" {empty,bridge,custom,hooks}/package.json
+  test "$(sort calls)" = "$(printf '%s\n' custom hooks)"
+  if FAIL_PACKAGE=custom node "$entry" custom/package.json 2>/dev/null; then exit 1; fi
+  if node "$entry" plain/package.json 2>error.log; then exit 1; fi
+  grep -Fq 'no tsconfig.build.json' error.log
+)
+
 # Exercise the workflow steps without a network or real credentials.
 (
   workflow="$scripts/../workflows/build.yml"

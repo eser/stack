@@ -478,9 +478,10 @@ const findTypeScriptSpecifiers = async (
   return findings.flat();
 };
 
-const main = async (): Promise<void> => {
-  const pkgDir = runtime.process.cwd();
-  const copyDirs = parseCopyDirs(runtime.process.args);
+export const buildLibrary = async (
+  pkgDir: string,
+  copyDirs: readonly string[],
+): Promise<void> => {
   const distDir = runtime.path.join(pkgDir, DIST_DIR);
 
   if (!(await runtime.fs.exists(runtime.path.join(pkgDir, BUILD_CONFIG)))) {
@@ -532,5 +533,8 @@ const main = async (): Promise<void> => {
 if (import.meta.main) {
   // Entry point: the await only runs when this file is executed directly.
   // oxlint-disable-next-line node/no-top-level-await
-  await main();
+  await buildLibrary(
+    runtime.process.cwd(),
+    parseCopyDirs(runtime.process.args),
+  );
 }

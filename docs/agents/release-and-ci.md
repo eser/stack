@@ -86,8 +86,11 @@ Integrity runs the macOS native size and dependency checks during the
 laroux build. Once the candidate is packed, the fresh app and the separate
 npm FFI consumer run concurrently. The consumer uses `--built` to pack
 the same standards and ajan outputs without a second emit. The library
-builds read workspace sources, so laroux schedules up to four at a time
-without waiting on package order. Linux retains its own FFI job.
+builds read workspace sources. On macOS, four workers in one Node process
+share the library builder. Each package still runs its own compiler and
+checks emitted imports. Custom scripts and lifecycle hooks run through
+pnpm. Only ajan waits for the native and WASM files before emitting into
+its shared output directory. Linux retains its own FFI job.
 
 Linux FFI and macOS laroux seed the Node distribution and pnpm cache
 before workspace installation. The key includes OS, architecture, Node pin,

@@ -73,7 +73,7 @@ echo '{"a":1000,"b":700,"c":200,"obsolete":9999}' > seed.json
 plan() {
   jq -Rn --slurpfile seed seed.json --argjson recent "$1" -f "$scripts/go-plan.jq"
 }
-unset ESER_GO_CONVENTIONS_PACKAGE ESER_GO_CONVENTIONS_BRIDGE
+unset GO_TEST_PROFILE ESER_GO_CONVENTIONS_PACKAGE ESER_GO_CONVENTIONS_BRIDGE
 ESER_GO_CONVENTIONS_PACKAGE=a ESER_GO_CONVENTIONS_BRIDGE=pkg/@eserstack/ajan plan '{}' < packages |
   jq -e '([.[].packages[].pkg] | sort) == ["b","c"]' >/dev/null
 ESER_GO_CONVENTIONS_PACKAGE=a plan '{}' < packages |
@@ -96,6 +96,18 @@ printf '. github.com/eser/stack/pkg/ajan/codebasefx\n. b\n. c\n. github.com/eser
   plan '{"github.com/eser/stack/pkg/ajan/codebasefx":900,"b":800,"c":700,"github.com/eser/stack/cmd/legacy-forwarder":600}' |
   jq -e 'all(.[]; [.packages[] | select(.pkg | startswith("github.com/"))] | length == 1)' >/dev/null
 
+# History for the other profile cannot affect ordering or membership.
+profiles='{"cold":{"a":1200,"b":600},"warm":{"a":500,"b":1500}}'
+for profile in cold warm; do
+  GO_TEST_PROFILE="$profile" plan "$profiles" < packages > "$profile.json"
+  jq -e '([.[].packages[].pkg] | sort) == ["a","b","bridge","c"]' "$profile.json" >/dev/null
+done
+jq -e '.[0].packages[0].pkg == "a"' cold.json >/dev/null
+jq -e '.[0].packages[0].pkg == "b"' warm.json >/dev/null
+printf '. github.com/eser/stack/pkg/ajan/codebasefx\n. github.com/eser/stack/cmd/legacy-forwarder\n. github.com/eser/stack/cmd/noskills\n' |
+  GO_TEST_PROFILE=cold plan '{"github.com/eser/stack/pkg/ajan/codebasefx":500,"github.com/eser/stack/cmd/legacy-forwarder":500}' |
+  jq -e 'all(.[]; [.packages[] | select(.pkg | test("/(noskills|codebasefx)$"))] | length == 1)' >/dev/null
+
 # A serial bridge occupies the whole runner after its root tests.
 printf '. a\n. b\n. c\n. d\n. e\n. f\n. g\n. h\n. i\n. j\nother bridge\n' |
   plan '{"a":500,"b":500,"c":500,"bridge":500}' |
@@ -108,21 +120,55 @@ set -eu
 if [ "$1" = api ]; then echo 42; exit 0; fi
 test "$1 $2 $3" = "run download 42"
 dir=${!#}
-mkdir -p "$dir/go-times-v2-1" "$dir/go-times-v2-2"
-echo '{"a":120}' > "$dir/go-times-v2-1/go-times-1.json"
+mkdir -p "$dir/go-times-v3-1" "$dir/go-times-v3-2"
+echo '{"cold":{"a":120},"warm":{"a":90}}' > "$dir/go-times-v3-1/go-times-1.json"
 if [ "$MODE" = missing ]; then exit 0; fi
 if [ "$MODE" = invalid ]; then
-  echo '{"b":"invalid"}' > "$dir/go-times-v2-2/go-times-2.json"
+  echo '{"cold":{"b":"invalid"},"warm":{}}' > "$dir/go-times-v3-2/go-times-2.json"
 else
-  echo '{"b":320}' > "$dir/go-times-v2-2/go-times-2.json"
+  echo '{"cold":{},"warm":{"b":320}}' > "$dir/go-times-v3-2/go-times-2.json"
 fi
 MOCK
 chmod +x gh
 export GITHUB_REPOSITORY=example/repo
-test "$(MODE=valid bash "$scripts/go-history.sh")" = '{"a":120,"b":320}'
+test "$(MODE=valid bash "$scripts/go-history.sh")" = '{"cold":{"a":120},"warm":{"a":90,"b":320}}'
 for mode in missing invalid; do
   if MODE="$mode" bash "$scripts/go-history.sh"; then exit 1; fi
 done
+
+# Share one profile even when only one cache was restored. A partial
+# retry may not replace its recorded flag or independently change plans.
+(
+  export GITHUB_RUN_ID=10 RUNNER_TEMP="$PWD" GITHUB_OUTPUT="$PWD/cache-output"
+  printf '#!/bin/sh\ncat states.json\n' > gh
+  for pair in warm-warm warm-cold cold-warm cold-cold; do
+    jq -n --arg a "${pair%-*}" --arg b "${pair#*-}" \
+      '{artifacts: (["go-plan","go-cache-go-tests-2-"+$b,"go-cache-go-tests-1-"+$a] | map({name:.,expired:false}))}' > states.json
+    expected=cold
+    if [[ "$pair" == warm-warm ]]; then expected=warm; fi
+    test "$(bash "$scripts/go-cache-profile.sh" select)" = "$expected"
+  done
+  GITHUB_RUN_ATTEMPT=2 bash "$scripts/go-cache-profile.sh" publish 1
+  test ! -s "$GITHUB_OUTPUT"
+  echo '{"artifacts":[]}' > states.json
+  GITHUB_RUN_ATTEMPT=1 GO_CACHE_HIT=true bash "$scripts/go-cache-profile.sh" publish 1
+  grep -Fxq 'publish=true' "$GITHUB_OUTPUT"
+  if bash "$scripts/go-cache-profile.sh" select 2>/dev/null; then exit 1; fi
+)
+
+# Exercise the production recorder with a synthetic test result. Only
+# packages measured by this shard carry forward the opposite profile.
+(
+  export recent='{"cold":{"a":120,"b":140},"warm":{"a":80,"b":60}}'
+  export scratch="$PWD" output="$PWD/record.json"
+  sed -n '/^if .*GO_CACHE_HIT/,$p' "$scripts/go-tests.sh" > record.sh
+  echo '{"a":100}' > record.json
+  GO_CACHE_HIT=true bash -e record.sh
+  jq -e '. == {"cold":{"a":120},"warm":{"a":100}}' record.json >/dev/null
+  echo '{"b":130}' > record.json
+  GO_CACHE_HIT=false bash -e record.sh
+  jq -e '. == {"cold":{"b":130},"warm":{"b":60}}' record.json >/dev/null
+)
 
 # Exercise the workflow steps without a network or real credentials.
 (

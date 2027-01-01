@@ -141,20 +141,27 @@ CI sets `ESER_GO_CONVENTIONS_PACKAGE` to the golden import path and
 only those assignments. Local shards and resumed tags keep both in their
 two-shard plan, with the bridge running after the second root group.
 
-Both Go shards discover packages with `go list -race`. The planner puts
-codebasefx and legacy-forwarder on separate Ubuntu ARM runners because
-both compile release binaries. It assigns the remaining root packages
-longest first to the next available slot. Each shard runs
-`go test -race -count=1 -json` and verifies the results against its assignment.
+Both Go shards discover packages with `go list -race`. Each publishes its
+`setup-go` cache result as an artifact before Node setup. Both must restore
+their cache to use the warm plan. A miss on either side selects the cold
+plan for both. Partial retries reuse the original flags. Missing or
+ambiguous flags stop validation to prevent two different assignments.
 
-On main pushes the validation runners start alongside preflight. Preflight
-publishes one immutable `go-plan` artifact for both Go shards and retries of
-that run. Other events use the plan job. The snapshot uses package times from
-the latest successful main push. If history is unavailable, both runners use
-`.github/scripts/go-times.json`, measured on macOS arm64 with four slots
-after the streaming fixture change. Unknown packages start at 500 ms.
-Only the live package list determines membership. Timing artifacts use the
-`go-times-v2-` prefix and expire after 14 days.
+Both plans separate codebasefx and legacy-forwarder and assign the longest
+remaining packages to the next available slot. The cold plan also separates
+cmd/noskills from codebasefx because both build release binaries. Locally
+set `GO_TEST_PROFILE=cold` or `GO_TEST_PROFILE=warm` (the default) on both
+shards. Each runs `go test -race -count=1 -json` and verifies its package list.
+
+On main pushes preflight publishes an immutable `go-plan` snapshot. Other
+events use the plan job. Each shard records its actual cache result, keeping
+the opposite profile's timings for the same packages. The next run reads
+the two `go-times-v3-` artifacts from the latest successful main push.
+They expire after 14 days. The fallback in `.github/scripts/go-times.json`
+uses cold measurements on macOS arm64 with four slots and warm measurements
+from [Ubuntu ARM](https://github.com/eser/stack/actions/runs/53153721211/attempts/2).
+Local-only assignments retain the previous estimates. Unknown packages
+start at 500 ms. Only the live list determines membership.
 
 Tag pushes check for a completed, successful push of the same commit to main in
 the same repository and workflow. The latest attempt must contain all five

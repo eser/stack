@@ -134,6 +134,7 @@ jobs:
           ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
 
       - name: Setup Go
+        id: setup-go
         uses: actions/setup-go@v7
         with:
           # go.mod, not "stable": a new Go minor lands on the runner before the
@@ -148,11 +149,28 @@ jobs:
             go.sum
             pkg/@eserstack/ajan/go.sum
             ${{ startsWith(matrix.group, 'go-tests-') && '.github/scripts/go-test-runner.sh' || '' }}
+            ${{ startsWith(matrix.group, 'go-tests-') && '.github/scripts/go-plan.jq' || '' }}
             ${{ matrix.group == 'typescript' && '.github/scripts/preflight.sh' || matrix.group == 'go-lint' && '.golangci.yaml' || matrix.group == 'go-tests-2' && 'pkg/@eserstack/ajan/go.mod' || '.github/scripts/go-tests.sh' }}
 
       - name: Start building the Go test runner
         if: inputs.tag == '' && startsWith(matrix.group, 'go-tests-')
-        run: bash .github/scripts/go-test-runner.sh start
+        id: cache-state
+        env:
+          GROUP: ${{ matrix.group }}
+          GO_CACHE_HIT: ${{ steps.setup-go.outputs.cache-hit || 'false' }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          env -u GH_TOKEN bash .github/scripts/go-test-runner.sh start
+          bash .github/scripts/go-cache-profile.sh publish "${GROUP##*-}"
+
+      - name: Share Go cache state
+        if: steps.cache-state.outputs.publish == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: go-cache-${{ matrix.group }}-${{ steps.setup-go.outputs.cache-hit == 'true' && 'warm' || 'cold' }}
+          path: ${{ runner.temp }}/go-cache-state.txt
+          retention-days: 30
+          if-no-files-found: error
 
       # Only Go tests with Node fixtures and TypeScript need the JS workspace.
       # A resumed tag keeps its original environment.
@@ -199,11 +217,21 @@ jobs:
           github-token: ${{ github.token }}
           run-id: ${{ github.run_id }}
 
+      - name: Select the shared Go test profile
+        if: inputs.tag == '' && startsWith(matrix.group, 'go-tests-')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          profile=$(bash .github/scripts/go-cache-profile.sh select)
+          echo "GO_TEST_PROFILE=$profile" >> "$GITHUB_ENV"
+          echo "Selected $profile Go test plan"
+
       - name: Run validation
         env:
           GROUP: ${{ matrix.group }}
           RESUME_TAG: ${{ inputs.tag }}
           GO_TEST_TIMES: ${{ needs.validation-plan.outputs.weights }}
+          GO_CACHE_HIT: ${{ steps.setup-go.outputs.cache-hit || 'false' }}
         run: |
           set -euo pipefail
           # A resumed tag may predate sharding or even workflow groups.
@@ -258,7 +286,7 @@ jobs:
         uses: actions/upload-artifact@v7
         continue-on-error: true
         with:
-          name: go-times-v2-${{ matrix.group }}
+          name: go-times-v3-${{ matrix.group }}
           path: ${{ runner.temp }}/go-times-*.json
           if-no-files-found: error
           retention-days: 14

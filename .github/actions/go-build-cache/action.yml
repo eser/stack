@@ -1,0 +1,30 @@
+name: Shared Go build cache
+description: Reuse compatible compiled objects and downloaded modules across ARM validation jobs
+inputs:
+  group:
+    description: The validation job that owns the immutable cache entry
+    required: true
+outputs:
+  cache-hit:
+    description: True only on an exact match for this job and package plan
+    value: ${{ steps.cache.outputs.cache-hit || 'false' }}
+runs:
+  using: composite
+  steps:
+    - name: Identify the installed Go toolchain and cache directories
+      id: go
+      shell: bash
+      env:
+        GROUP: ${{ inputs.group }}
+      run: bash "$GITHUB_ACTION_PATH/keys.sh"
+    - name: Restore compiled Go packages and modules
+      id: cache
+      uses: actions/cache@v5
+      with:
+        path: |
+          ${{ steps.go.outputs.objects }}
+          ${{ steps.go.outputs.modules }}
+        key: ${{ steps.go.outputs.key }}
+        restore-keys: |
+          ${{ steps.go.outputs.owner }}
+          ${{ steps.go.outputs.shared }}

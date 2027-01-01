@@ -142,36 +142,33 @@ jobs:
           done
 
       - name: Setup Go
-        id: setup-go
         uses: actions/setup-go@v7
         with:
           # go.mod, not "stable": a new Go minor lands on the runner before the
           # pinned golangci-lint can parse it, and Validate then dies inside
           # staticcheck on the standard library rather than on our code.
           go-version-file: go.mod
-          cache: true
-          # Cache the packages assigned to each validation group.
-          # Only the two test shards depend on the sharding scripts.
+          # Releases resumed from an older tree may lack the local action.
+          cache: ${{ inputs.tag != '' || matrix.group == 'typescript' || matrix.group == 'go-lint' }}
           cache-dependency-path: |
             go.sum
             pkg/@eserstack/ajan/go.sum
-            ${{ (matrix.group == 'conventions' || startsWith(matrix.group, 'go-tests-')) && 'go.mod' || '' }}
-            ${{ matrix.group == 'conventions' && 'pkg/@eserstack/ajan/go.mod' || '' }}
-            ${{ (matrix.group == 'conventions' || startsWith(matrix.group, 'go-tests-')) && '.github/scripts/go-conventions.txt' || '' }}
-            ${{ startsWith(matrix.group, 'go-tests-') && '.github/scripts/go-mux.txt' || '' }}
             ${{ matrix.group == 'typescript' && '.github/scripts/preflight.sh' || '' }}
             ${{ matrix.group == 'go-lint' && '.golangci.yaml' || '' }}
-            ${{ startsWith(matrix.group, 'go-tests-') && '.github/scripts/go-test-runner.sh' || '' }}
-            ${{ startsWith(matrix.group, 'go-tests-') && '.github/scripts/go-plan.jq' || '' }}
-            ${{ matrix.group == 'go-tests-1' && '.github/scripts/go-tests.sh' || '' }}
-            ${{ matrix.group == 'go-tests-2' && 'pkg/@eserstack/ajan/go.mod' || '' }}
+
+      - name: Restore shared Go build cache
+        if: inputs.tag == '' && (matrix.group == 'conventions' || startsWith(matrix.group, 'go-tests-'))
+        id: go-cache
+        uses: ./.github/actions/go-build-cache
+        with:
+          group: ${{ matrix.group }}
 
       - name: Start building the Go test runner
         if: inputs.tag == '' && startsWith(matrix.group, 'go-tests-')
         id: cache-state
         env:
           GROUP: ${{ matrix.group }}
-          GO_CACHE_HIT: ${{ steps.setup-go.outputs.cache-hit || 'false' }}
+          GO_CACHE_HIT: ${{ steps.go-cache.outputs.cache-hit || 'false' }}
           GH_TOKEN: ${{ github.token }}
         run: |
           env -u GH_TOKEN bash .github/scripts/go-test-runner.sh start
@@ -181,7 +178,7 @@ jobs:
         if: steps.cache-state.outputs.publish == 'true'
         uses: actions/upload-artifact@v7
         with:
-          name: go-cache-${{ matrix.group }}-${{ steps.setup-go.outputs.cache-hit == 'true' && 'warm' || 'cold' }}
+          name: go-cache-${{ matrix.group }}-${{ steps.go-cache.outputs.cache-hit == 'true' && 'warm' || 'cold' }}
           path: ${{ runner.temp }}/go-cache-state.txt
           retention-days: 30
           if-no-files-found: error
@@ -240,12 +237,20 @@ jobs:
           echo "GO_TEST_PROFILE=$profile" >> "$GITHUB_ENV"
           echo "Selected $profile Go test plan"
 
+      - name: Test the AI, ACP and connection packages with the race detector
+        if: matrix.group == 'conventions' && env.ESER_GO_CONVENTIONS_PACKAGES != ''
+        env:
+          GORACE: atexit_sleep_ms=0
+        run: |
+          read -ra packages <<< "$ESER_GO_CONVENTIONS_PACKAGES"
+          go test -race -count=1 "${packages[@]}"
+
       - name: Run validation
         env:
           GROUP: ${{ matrix.group }}
           RESUME_TAG: ${{ inputs.tag }}
           GO_TEST_TIMES: ${{ needs.validation-plan.outputs.weights }}
-          GO_CACHE_HIT: ${{ steps.setup-go.outputs.cache-hit || 'false' }}
+          GO_CACHE_HIT: ${{ steps.go-cache.outputs.cache-hit || 'false' }}
         run: |
           set -euo pipefail
           # A resumed tag may predate sharding or even workflow groups.
@@ -261,10 +266,16 @@ jobs:
           fi
           case "$GROUP" in
             conventions)
-              # Share race-instrumented standard packages with the bridge tests.
+              # The connection suite has already populated the race cache.
+              # Bridge tests and validators now reuse it independently.
               if [ -z "$RESUME_TAG" ]; then
                 export GORACE=atexit_sleep_ms=0
-                exec go run -race ./cmd/eser workflows run -e precommit --group conventions
+                go -C "${ESER_GO_CONVENTIONS_BRIDGE:?}" test -race -count=1 ./... &
+                bridge=$!
+                status=0
+                go run -race ./cmd/eser workflows run -e precommit --group conventions || status=1
+                wait "$bridge" || status=1
+                exit "$status"
               fi
               ;;
             typescript)
@@ -289,20 +300,6 @@ jobs:
               ;;
           esac
           go run ./cmd/eser workflows run -e precommit --group "$GROUP"
-
-      - name: Test the AI, ACP and connection packages with the race detector
-        if: matrix.group == 'conventions' && env.ESER_GO_CONVENTIONS_PACKAGES != ''
-        env:
-          GORACE: atexit_sleep_ms=0
-        run: |
-          read -ra packages <<< "$ESER_GO_CONVENTIONS_PACKAGES"
-          go test -race -count=1 "${packages[@]}"
-
-      - name: Test the Go bridge with the race detector
-        if: matrix.group == 'conventions' && env.ESER_GO_CONVENTIONS_BRIDGE != ''
-        env:
-          GORACE: atexit_sleep_ms=0
-        run: go -C "$ESER_GO_CONVENTIONS_BRIDGE" test -race -count=1 ./...
 
       - name: Save Go package timings
         if: github.ref == 'refs/heads/main' && github.event_name == 'push' && startsWith(matrix.group, 'go-tests-')
@@ -363,13 +360,14 @@ jobs:
         uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-          cache: true
-          # Keep both the pure Go CLI and race builds out of the shared
-          # go.sum-only cache used by unrelated jobs.
-          cache-dependency-path: |
-            go.mod
-            go.sum
-            .github/scripts/go-mux.txt
+          cache: ${{ inputs.tag != '' }}
+          cache-dependency-path: go.sum
+
+      - name: Restore shared Go build cache
+        if: inputs.tag == ''
+        uses: ./.github/actions/go-build-cache
+        with:
+          group: mux
 
       - name: Run mux sessions and the dashboard terminal with no JavaScript runtime on PATH
         run: |
@@ -393,12 +391,17 @@ jobs:
           fi
           echo "Confirmed: no node on PATH; go is $(command -v go)"
 
-          # CGO_ENABLED=0 is how `eser codebase dist compile` builds the release
-          # binaries, so the pseudo-terminals are opened without libc here.
-          CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$RUNNER_TEMP/noskills-server" ./cmd/noskills-server
-          CGO_ENABLED=0 go test -trimpath -count=1 ./pkg/ajan/shellfx/pty/ ./pkg/ajan/muxfx/...
-          CGO_ENABLED=0 go test -trimpath -count=1 -run 'TestMuxSession|TestMuxWorker|TestBrowserTerminal' -v ./pkg/ajan/noskillsserverfx/
-          GORACE=atexit_sleep_ms=0 go test -race -count=1 -run 'TestMuxSession|TestMuxWorker|TestBrowserTerminal' ./pkg/ajan/noskillsserverfx/
+          # Pure Go and race builds use different objects. Start the race
+          # suite early while building the server without libc, as shipped.
+          pattern='TestMuxSession|TestMuxWorker|TestBrowserTerminal'
+          GORACE=atexit_sleep_ms=0 go test -race -count=1 -run "$pattern" ./pkg/ajan/noskillsserverfx/ &
+          race=$!
+          status=0
+          CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$RUNNER_TEMP/noskills-server" ./cmd/noskills-server || status=1
+          CGO_ENABLED=0 go test -trimpath -count=1 ./pkg/ajan/shellfx/pty/ ./pkg/ajan/muxfx/... || status=1
+          CGO_ENABLED=0 go test -trimpath -count=1 -run "$pattern" -v ./pkg/ajan/noskillsserverfx/ || status=1
+          wait "$race" || status=1
+          exit "$status"
 
       # A fresh step restores PATH after the no-JS checks. Both tests use
       # the race cache and both noskills commands use CGO_ENABLED=0.

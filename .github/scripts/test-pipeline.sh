@@ -21,6 +21,32 @@ if grep -Fq '| Skipped |' <<< "$report"; then exit 1; fi
 scripts=$PWD
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
+# A cold group can reuse a sibling without competing for its immutable key.
+(
+  cd "$scratch"
+  mkdir -p .github/scripts pkg/@eserstack/ajan
+  touch go.mod go.sum pkg/@eserstack/ajan/{go.mod,go.sum}
+  cp "$scripts"/go-{mux.txt,conventions.txt,plan.jq,tests.sh,test-runner.sh} .github/scripts/
+  export RUNNER_OS=Linux RUNNER_ARCH=ARM64
+  cache_keys() {
+    GROUP="$1" GITHUB_OUTPUT="$PWD/$2" bash "$scripts/../actions/go-build-cache/keys.sh"
+  }
+  for group in mux conventions go-tests-1 go-tests-2; do
+    cache_keys "$group" "$group.keys"
+  done
+  test "$(grep -h '^key=' *.keys | sort -u | wc -l)" -eq 4
+  test "$(grep -h '^shared=' *.keys | sort -u | wc -l)" -eq 1
+  test "$(grep -hE '^objects=|^modules=' *.keys | sort -u | wc -l)" -eq 2
+  echo "new-package" >> .github/scripts/go-mux.txt
+  cache_keys mux new-mux
+  cache_keys conventions new-conventions
+  cmp conventions.keys new-conventions
+  if cmp -s mux.keys new-mux; then exit 1; fi
+  grep -Fq "$(sed -n 's/^owner=/key=/p' mux.keys)" new-mux
+  RUNNER_ARCH=X64 cache_keys mux other-arch
+  if grep -Fq "$(grep '^shared=' mux.keys)" other-arch; then exit 1; fi
+)
+
 # Keep the step inline in build.yml so old tags can resume without a new script.
 sed -n '/^      - name: Upload to GitHub Release$/,/^        env:$/p' ../workflows/build.yml |
   sed -n 's/^          //p' > "$scratch/upload.sh"

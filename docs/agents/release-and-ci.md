@@ -91,7 +91,16 @@ starts compiling the workflow CLI before Node setup. The CLI uses the
 same `CGO_ENABLED=0` and `-trimpath` settings as the release fixtures,
 legacy forwarder and inittrace helper builds. The validation
 step waits for the build result after installing dependencies and loading
-the test plan. The two shards save separate Go caches.
+the test plan.
+
+Conventions, Mux and the two Go test shards share compiled objects and
+module downloads through `.github/actions/go-build-cache`. Each job has
+its own key under a common OS, architecture and Go version prefix. After
+an exact miss it tries its own previous build, then a compatible sibling.
+A successful job saves a new entry under its own key. A completely empty
+cache cannot serve another simultaneous first build. Go checks build
+inputs on reuse and the tests still run with `-count=1`. Resumed tags
+keep setup-go caching so older trees need no local action.
 
 Windows checks out the Go sources, embedded skills and installer scripts.
 It caches compiled objects and module downloads. A compact cache miss
@@ -142,9 +151,11 @@ change globals, depend on fresh module state or install process hooks
 isolated. Compare LCOV and test counts against the fully isolated
 `pnpm cli test` before changing a group. Local `pnpm ok` stays isolated.
 
-Conventions runs the workflow CLI and the bridge tests with the race
-detector so they share compiled packages. Mux Sessions replays the noskills
+Conventions runs the connection suite first, then the workflow CLI and
+bridge tests in parallel using the populated race cache. Mux Sessions replays the noskills
 golden scenarios with the normal PATH after its no-JavaScript checks.
+The no-JavaScript step starts the race suite alongside the pure Go build
+and checks both exit codes.
 The pure Go server, golden CLI and release fixtures share dependencies
 compiled with `CGO_ENABLED=0` and `-trimpath`. Both golden and bridge tests use `-race -count=1`.
 The Mux job also runs the full muxfx, vt, noskillsserverfx, cmd/noskills and
@@ -160,8 +171,8 @@ the second root group.
 
 Both Go shards discover packages with `go list -find -race` and skip
 bridge discovery when conventions owns that module. Each publishes its
-`setup-go` cache result as an artifact before Node setup. Both must restore
-their cache to use the warm plan. A miss on either side selects the cold
+exact cache result as an artifact before Node setup. Both must restore
+their exact key to use the warm plan. A fallback or miss selects the cold
 plan for both. Partial retries reuse the original flags. Missing or
 ambiguous flags stop validation to prevent two different assignments.
 

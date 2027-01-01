@@ -279,17 +279,16 @@ jobs:
 
       # The required go-lint group vets both modules. Keep race detection
       # and run each suite once without linking unused DWARF data.
-      - name: Start cold conventions with the connection suite
+      - name: Warm shared conventions dependencies
         if: matrix.group == 'conventions' && needs.validation-plan.result == 'skipped' && steps.go-cache.outputs.cache-hit != 'true'
-        id: connections
-        env:
-          GORACE: atexit_sleep_ms=0
+        id: conventions-deps
         run: |
           read -ra packages <<< "${ESER_GO_CONVENTIONS_PACKAGES:?}"
-          go test -race -count=1 -vet=off -ldflags=-w "${packages[@]}"
+          # Leave test-only SQLite compilation to overlap the bridge and validators.
+          go build -race "${packages[@]}"
 
       - name: Restore this attempt's workflow CLI
-        if: steps.connections.outcome == 'success'
+        if: steps.conventions-deps.outcome == 'success'
         id: shared-cli
         continue-on-error: true
         uses: actions/download-artifact@v8
@@ -313,7 +312,6 @@ jobs:
         env:
           GROUP: ${{ matrix.group }}
           RESUME_TAG: ${{ inputs.tag }}
-          TESTED_CONNECTIONS: ${{ steps.connections.outcome }}
           GO_TEST_TIMES: ${{ needs.validation-plan.outputs.weights }}
           GO_CACHE_HIT: ${{ steps.go-cache.outputs.cache-hit || 'false' }}
         run: |
@@ -333,17 +331,14 @@ jobs:
             conventions)
               if [ -z "$RESUME_TAG" ]; then
                 export GORACE=atexit_sleep_ms=0
-                suite=""
-                if [ "${TESTED_CONNECTIONS:-}" != success ]; then
-                  read -ra packages <<< "${ESER_GO_CONVENTIONS_PACKAGES:?}"
-                  go test -race -count=1 -vet=off -ldflags=-w "${packages[@]}" &
-                  suite=$!
-                fi
+                read -ra packages <<< "${ESER_GO_CONVENTIONS_PACKAGES:?}"
+                go test -race -count=1 -vet=off -ldflags=-w "${packages[@]}" &
+                suite=$!
                 go -C "${ESER_GO_CONVENTIONS_BRIDGE:?}" test -race -count=1 -vet=off -ldflags=-w ./... &
                 bridge=$!
                 status=0
                 "$RUNNER_TEMP/eser" workflows run -e precommit --group conventions || status=1
-                if [ -n "$suite" ]; then wait "$suite" || status=1; fi
+                wait "$suite" || status=1
                 wait "$bridge" || status=1
                 exit "$status"
               fi
@@ -429,9 +424,10 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 1
-          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
+          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.sha }}
 
       - name: Setup Go
+        id: mux-go
         uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
@@ -439,10 +435,23 @@ jobs:
           cache-dependency-path: go.sum
 
       - name: Restore shared Go build cache
+        id: mux-cache
         if: inputs.tag == ''
         uses: ./.github/actions/go-build-cache
         with:
           group: mux
+
+      - name: Seed pure Go Mux binaries from the preflight cache
+        if: inputs.tag == '' && steps.mux-cache.outputs.cache-hit != 'true'
+        uses: actions/setup-go@v7
+        with:
+          # Reuse the resolved toolchain, never the module's minimum version.
+          go-version: ${{ steps.mux-go.outputs.go-version }}
+          cache: true
+          cache-dependency-path: |
+            go.sum
+            pkg/@eserstack/ajan/go.sum
+            .github/scripts/preflight.sh
 
       - name: Run Mux Sessions with and without a JavaScript runtime
         env:
@@ -454,7 +463,7 @@ jobs:
           if [ -z "$RESUME_TAG" ]; then
             mapfile -t packages < .github/scripts/go-mux.txt
             test "${#packages[@]}" -gt 0
-            go test -race -count=1 "${packages[@]}" &
+            go test -race -count=1 -vet=off -ldflags=-w "${packages[@]}" &
             suite=$!
           fi
           clean=""
@@ -481,8 +490,8 @@ jobs:
           targets=(./cmd/noskills-server)
           if [ -z "$RESUME_TAG" ]; then targets+=(./cmd/noskills); fi
           CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$RUNNER_TEMP/" "${targets[@]}" || status=1
-          CGO_ENABLED=0 go test -trimpath -count=1 ./pkg/ajan/shellfx/pty/ ./pkg/ajan/muxfx/... || status=1
-          CGO_ENABLED=0 go test -trimpath -count=1 -run "$pattern" -v ./pkg/ajan/noskillsserverfx/ || status=1
+          CGO_ENABLED=0 go test -trimpath -count=1 -ldflags=-w ./pkg/ajan/shellfx/pty/ ./pkg/ajan/muxfx/... || status=1
+          CGO_ENABLED=0 go test -trimpath -count=1 -ldflags=-w -run "$pattern" -v ./pkg/ajan/noskillsserverfx/ || status=1
           # Reuse the full suite's race objects without competing for compilation.
           if [ -z "$RESUME_TAG" ]; then
             wait "$suite" || status=1

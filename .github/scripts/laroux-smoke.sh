@@ -5,6 +5,23 @@ case "${1:-all}" in
   all|candidate)
     native=build
     if [ "${1:-all}" = candidate ]; then native=wait; fi
+    # On a cold macOS runner, fetch registry dependencies while emitting
+    # libraries. The real app still installs the packed candidate from scratch.
+    prefetch=""
+    if [ "${CHECK_MACOS_FFI:-}" = true ] && [ -n "${RUNNER_TEMP:-}" ] && [ ! -f "$RUNNER_TEMP/consumers.tar" ]; then
+      (
+        scratch=$(mktemp -d)
+        trap 'rm -rf "$scratch"' EXIT
+        jq --arg manager "$(jq -r .packageManager package.json)" '
+          {name:"laroux-prefetch", private:true, packageManager:$manager,
+           dependencies:(.dependencies | del(.eser)), devDependencies}
+        ' .eser/recipes/laroux-app/package.json > "$scratch/package.json"
+        cd "$scratch"
+        pnpm install --ignore-scripts --prefer-offline \
+          --store-dir "$RUNNER_TEMP/consumers/store" --cache-dir "$RUNNER_TEMP/consumers/metadata"
+      ) &
+      prefetch=$!
+    fi
     # Only the ajan package shares its output directory with make.
     (
       bash .github/scripts/laroux-native.sh "$native"
@@ -18,8 +35,11 @@ case "${1:-all}" in
       pnpm -r --no-sort --workspace-concurrency=4 --filter '!@eserstack/ajan' build || status=1
     fi
     wait "$bridge" || status=1
+    if [ "$status" -eq 0 ]; then node etc/scripts/eser-candidate.ts --staged-host || status=1; fi
+    if [ -n "$prefetch" ]; then
+      wait "$prefetch" || echo "::warning::Prefetch failed, retrying during the fresh install"
+    fi
     if [ "$status" -ne 0 ]; then exit 1; fi
-    node etc/scripts/eser-candidate.ts --staged-host
     ;;
   verify) ;;
   *) exit 2 ;;

@@ -305,6 +305,7 @@ MOCK
     cat > go <<'MOCK'
 #!/usr/bin/env bash
 case "$*" in
+  "build -race a b") task=deps ;;
   "test -race -count=1 -vet=off -ldflags=-w a b") task=suite ;;
   "-C bridge test -race -count=1 -vet=off -ldflags=-w ./...") task=bridge ;;
   "workflows run -e precommit --group conventions") task=validators ;;
@@ -322,11 +323,13 @@ MOCK
       if [[ "$task" == pass ]]; then test "$result" = pass; else test "$result" = fail; fi
       test "$(sort completed)" = "$(printf '%s\n' bridge suite validators)"
     done
-    # A cold main push runs the suite before the bridge and validators.
+    # A cold main push builds only shared dependencies before the three checks.
     : > completed
-    extract_step 'Start cold conventions' > early.sh
+    extract_step 'Warm shared conventions' > early.sh
     bash early.sh
-    TESTED_CONNECTIONS=success bash conventions.sh
+    test "$(cat completed)" = deps
+    : > completed
+    bash conventions.sh
     test "$(sort completed)" = "$(printf '%s\n' bridge suite validators)"
     extract_step 'Prepare the conventions CLI' > prepare-cli.sh
     mkdir shared-cli
@@ -350,7 +353,7 @@ MOCK
 #!/usr/bin/env bash
 set -eu
 case "$*" in
-  "test -race -count=1 github.com/"*) task=full ;;
+  "test -race -count=1 -vet=off -ldflags=-w github.com/"*) task=full ;;
   "test -race"*) task=race ;;
   "build "*)
     if [[ -z "$RESUME_TAG" ]]; then

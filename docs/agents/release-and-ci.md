@@ -95,7 +95,9 @@ its shared output directory. Linux retains its own FFI job.
 The macOS consumer job reuses pnpm registry metadata and content plus
 npm's download cache. Its key rotates weekly and follows the tool pins,
 manifests, recipe and consumer script. The native worker expands the pnpm
-archive during Node setup. The consumer saves it during app checks and runs
+archive during Node setup. On a miss, a temporary project fetches the
+recipe dependencies except eser while the libraries build. The consumer
+saves the registry archive during app checks and runs
 the strict type check alongside the build and server probes. The job waits
 for all three results. Local tarball paths, generated
 projects, lockfiles and installed modules are never restored. Both consumers
@@ -181,13 +183,14 @@ change globals, depend on fresh module state or install process hooks
 isolated. Compare LCOV and test counts against the fully isolated
 `pnpm cli test` before changing a group. Local `pnpm ok` stays isolated.
 
-On a cold main push, conventions runs the connection suite immediately
-and uses the workflow CLI built by TypeScript for the same run, attempt
-and commit. The bridge tests reuse the suite's race objects and run
-alongside the validators. If the shared CLI is unavailable, conventions
-builds it locally. On a cache hit and for other events the local race
+On a cold main push, conventions builds the connection packages with
+race instrumentation and uses the workflow CLI built by TypeScript for the same run, attempt
+and commit. The bridge tests and validators run alongside the connection
+suite, including compilation of its test-only SQLite driver. If the shared
+CLI is unavailable, conventions builds it locally. On a cache hit and for other events the local race
 build runs first, then all three checks in parallel. All must pass. Shared Go cache keys include the runner image OS
 so an image migration starts with a fresh set of compiled objects.
+On a shared cache miss, Mux reuses preflight's pure Go objects.
 Mux Sessions starts its full race suite with the original PATH while
 building and testing the pure Go server without Node. It waits for the
 race suite before repeating the targeted race tests without Node.

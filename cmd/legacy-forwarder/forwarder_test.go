@@ -45,8 +45,9 @@ func fakeNpx(record string) int {
 	return code
 }
 
-// installFakeNpx copies the test binary to dir as npx (npx.exe on Windows),
-// so exec.LookPath finds it on a PATH of dir alone.
+// Reuse the running executable. A concurrent fork can briefly inherit a
+// writable descriptor for a new copy, making exec fail with ETXTBSY on Linux.
+// Windows may require privileges for symlinks, so keep a copy there.
 func installFakeNpx(t *testing.T, dir string) string {
 	t.Helper()
 
@@ -55,14 +56,20 @@ func installFakeNpx(t *testing.T, dir string) string {
 		t.Fatal(err)
 	}
 
+	path := filepath.Join(dir, "npx")
+	if runtime.GOOS != "windows" {
+		if err := os.Symlink(self, path); err != nil {
+			t.Fatal(err)
+		}
+
+		return path
+	}
+
+	path += ".exe"
+
 	data, err := os.ReadFile(self) //nolint:gosec // the test binary itself
 	if err != nil {
 		t.Fatal(err)
-	}
-
-	path := filepath.Join(dir, "npx")
-	if runtime.GOOS == "windows" {
-		path += ".exe"
 	}
 
 	if err := os.WriteFile(path, data, 0o755); err != nil { //nolint:gosec // G306: an executable
@@ -70,6 +77,34 @@ func installFakeNpx(t *testing.T, dir string) string {
 	}
 
 	return path
+}
+
+func TestFakeNpxReusesRunningExecutable(t *testing.T) {
+	t.Parallel()
+
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows uses a copy because symlinks can require privileges")
+	}
+
+	path := installFakeNpx(t, t.TempDir())
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	original, err := os.Stat(self)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	fake, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !os.SameFile(original, fake) {
+		t.Fatal("fake npx must reuse the running binary to avoid executing a freshly written copy")
+	}
 }
 
 type stubRun struct {

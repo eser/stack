@@ -128,10 +128,12 @@ path so the other jobs do not replay them. Local shards and manual recovery
 of an older tag keep the full two-shard plan.
 
 Both Go shards discover packages in the root and bridge modules with
-`go list -race`. The planner assigns the longest root packages first to
-the next available slot across two four-core runners. The second runner
-runs the bridge after its root packages. The planner reserves that time
-on each of its four slots when scheduling the remaining packages. Each runs
+`go list -race`. The planner puts codebasefx and legacy-forwarder on separate
+Ubuntu ARM runners because both compile release binaries. It assigns the
+remaining root packages longest first to the next available slot. The second
+runner runs the bridge after its root packages. The planner spreads the
+bridge weight across four slots and includes its full duration in the wall
+time estimate. Each shard runs
 `go test -race -count=1 -json` and verifies the results against its assignment.
 
 On main pushes the validation runners start alongside preflight. Preflight
@@ -152,7 +154,8 @@ for them and the required checks before allowing writes. A failed validation
 can therefore consume extra build minutes. The upload job retries each file
 independently with up to four workers and keeps the draft private on failure.
 
-Read **Pipeline timings** in the Actions summary. Main targets are at most
+The report fetches its jq script at the run SHA in parallel with attempt
+metadata and job pages. Read **Pipeline timings** in the Actions summary. Main targets are at most
 135 seconds elapsed and 840 total runner-seconds. The in-progress report
 excludes itself. Check final job durations and the attempt start and finish
 for the complete totals. Fresh tags retain their ten-minute target and

@@ -88,6 +88,12 @@ printf '. a\n. b\n. c\n. d\n. e\n. f\n. g\n. h\n. i\n' |
   plan '{"a":5000,"b":500,"c":500}' |
   jq -e 'map(.wall) == [5000,1000] and map(.packages | length) == [4,5]' >/dev/null
 
+# Both packages compile the release CLIs. Keep them apart even if the
+# previous run would place them on the same runner by duration alone.
+printf '. github.com/eser/stack/pkg/ajan/codebasefx\n. b\n. c\n. github.com/eser/stack/cmd/legacy-forwarder\n' |
+  plan '{"github.com/eser/stack/pkg/ajan/codebasefx":900,"b":800,"c":700,"github.com/eser/stack/cmd/legacy-forwarder":600}' |
+  jq -e 'all(.[]; [.packages[] | select(.pkg | startswith("github.com/"))] | length == 1)' >/dev/null
+
 # A serial bridge occupies the whole runner after its root tests.
 printf '. a\n. b\n. c\n. d\n. e\n. f\n. g\n. h\n. i\n. j\nother bridge\n' |
   plan '{"a":500,"b":500,"c":500,"bridge":500}' |
@@ -123,6 +129,24 @@ done
     sed -n "/^      - name: $1/,/^$/p" "$workflow" |
       sed '1,/^        run: |$/d; s/^          //'
   }
+  extract_step 'Summarize this attempt' > summarize.sh
+  export GITHUB_RUN_ATTEMPT=1 GITHUB_RUN_ID=10 GITHUB_SHA=abc123
+  export GITHUB_STEP_SUMMARY="$PWD/summary" RUNNER_TEMP="$PWD" scripts
+  cat > gh <<'MOCK'
+#!/usr/bin/env bash
+case "${!#}" in
+  */contents/.github/scripts/pipeline-timings.jq?ref=abc123) cat "$scripts/pipeline-timings.jq" ;;
+  */runs/10/attempts/1) echo '{"created_at":"2026-01-01T00:00:00Z","run_attempt":1}' ;;
+  */runs/10/attempts/1/jobs?per_page=100)
+    echo '{"jobs":[{"name":"Build","started_at":"2026-01-01T00:00:02Z","completed_at":"2026-01-01T00:00:12Z","conclusion":"success"}]}'
+    exit "${JOBS_STATUS:-0}" ;;
+  *) exit 1 ;;
+esac
+MOCK
+  chmod +x gh
+  bash summarize.sh
+  grep -Fq 'Elapsed **12s**' summary
+  if JOBS_STATUS=1 bash summarize.sh; then exit 1; fi
   extract_step 'Freeze the Go test plan' > freeze.sh
   extract_step 'Wait for the shared snapshot' > wait.sh
   test -s freeze.sh && test -s wait.sh

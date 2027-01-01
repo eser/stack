@@ -147,10 +147,6 @@ jobs:
           node-version-file: .node-version
           cache: "pnpm"
 
-      - name: Install dependencies
-        if: inputs.tag != '' || matrix.group == 'typescript' || startsWith(matrix.group, 'go-tests-')
-        run: pnpm install --frozen-lockfile
-
       - name: Setup Go
         uses: actions/setup-go@v7
         with:
@@ -160,12 +156,31 @@ jobs:
           go-version-file: go.mod
           cache: true
           # Race, c-shared/WASM and lint use different compiled objects.
-          # Conventions now runs the golden suite. TypeScript and
-          # preflight build the same native and WASM artifacts.
+          # Shard 2 alone compiles the bridge tests. Include its module
+          # file so shard 1 cannot win the cache write for both shards.
           cache-dependency-path: |
             go.sum
             pkg/@eserstack/ajan/go.sum
-            ${{ matrix.group == 'typescript' && '.github/scripts/preflight.sh' || matrix.group == 'go-lint' && '.golangci.yaml' || '.github/scripts/go-tests.sh' }}
+            ${{ matrix.group == 'typescript' && '.github/scripts/preflight.sh' || matrix.group == 'go-lint' && '.golangci.yaml' || matrix.group == 'go-tests-2' && 'pkg/@eserstack/ajan/go.mod' || '.github/scripts/go-tests.sh' }}
+
+      - name: Install dependencies and prepare the Go test runner
+        if: inputs.tag != '' || matrix.group == 'typescript' || startsWith(matrix.group, 'go-tests-')
+        env:
+          BUILD_TEST_RUNNER: ${{ inputs.tag == '' && startsWith(matrix.group, 'go-tests-') }}
+        run: |
+          set -euo pipefail
+          if [ "$BUILD_TEST_RUNNER" != true ]; then
+            pnpm install --frozen-lockfile
+            exit 0
+          fi
+          # Match the release builds in both shards so a cold runner
+          # compiles the non-race CLI dependencies only once.
+          CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$RUNNER_TEMP/eser-tests" ./cmd/eser &
+          build=$!
+          status=0
+          pnpm install --frozen-lockfile || status=1
+          wait "$build" || status=1
+          exit "$status"
 
       # The two shards must agree even on a partial rerun. Read the
       # immutable snapshot for this run after installing the toolchains.
@@ -227,6 +242,9 @@ jobs:
                 export GO_TEST_TIMES
               fi
               export GOFLAGS="-p=4"
+              if [ -z "$RESUME_TAG" ]; then
+                exec "$RUNNER_TEMP/eser-tests" workflows run -e precommit --group go-tests
+              fi
               GROUP=go-tests
               ;;
           esac
@@ -652,20 +670,18 @@ jobs:
           cache: true
           cache-dependency-path: go.sum
 
-      - name: Build Windows binaries
+      - name: Build Windows server and ajan DLL
+        shell: bash
         run: |
-          New-Item -ItemType Directory -Path dist-windows -Force | Out-Null
-          go build -o dist-windows/ ./cmd/noskills-server
-          Get-ChildItem dist-windows
-
-      # Compiles pin_image_windows.go for the first time outside a manual
-      # publish. CGO_ENABLED=1 is required: the pin is a cgo constructor, and
-      # with cgo off the file is dropped and the check becomes vacuous.
-      - name: Build ajan shared library (compiles pin_image_windows.go)
-        working-directory: pkg/@eserstack/ajan
-        env:
-          CGO_ENABLED: "1"
-        run: go build -buildmode=c-shared -o eser_ajan.dll .
+          set -euo pipefail
+          mkdir -p dist-windows
+          # cgo includes the pin_image_windows.go constructor in the DLL.
+          CGO_ENABLED=1 go -C pkg/@eserstack/ajan build -buildmode=c-shared -o eser_ajan.dll . &
+          dll=$!
+          status=0
+          go build -o dist-windows/ ./cmd/noskills-server || status=1
+          wait "$dll" || status=1
+          exit "$status"
 
       - name: Verify the pin symbol is actually in the DLL
         working-directory: pkg/@eserstack/ajan
@@ -677,12 +693,6 @@ jobs:
           $found = & go tool nm eser_ajan.dll 2>$null | Select-String 'eserAjanPinImage'
           if (-not $found) { throw "eserAjanPinImage not present in eser_ajan.dll" }
           Write-Host "pin constructor present: $found"
-
-      - name: Run Go tests for the ajan module
-        working-directory: pkg/@eserstack/ajan
-        env:
-          CGO_ENABLED: "1"
-        run: go test ./...
 
       # A release-shaped archive, for realism. Note this does NOT exercise the
       # installer's own name construction or its download and checksum path:
@@ -706,10 +716,18 @@ jobs:
       # Invoke-RestMethod and Invoke-WebRequest answered locally
       # (cmd/noskills/testdata/install_dry_run.ps1). It writes the runner's
       # user PATH, which is why the test needs ESER_INSTALL_PS1_DRY_RUN.
-      - name: Dry-run install.ps1 for noskills and the npm pointers
-        env:
-          ESER_INSTALL_PS1_DRY_RUN: "1"
-        run: go test -count=1 -run TestInstallPs1 -v ./cmd/noskills
+      - name: Test ajan and dry-run install.ps1 for noskills and the npm pointers
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Only the installer test writes the user PATH. Keep it after the
+          # real install and before the fresh PowerShell process below.
+          CGO_ENABLED=1 go -C pkg/@eserstack/ajan test ./... &
+          bridge=$!
+          status=0
+          ESER_INSTALL_PS1_DRY_RUN=1 go test -count=1 -run TestInstallPs1 -v ./cmd/noskills || status=1
+          wait "$bridge" || status=1
+          exit "$status"
 
       - name: Assert the installed binaries resolve on PATH
         run: |

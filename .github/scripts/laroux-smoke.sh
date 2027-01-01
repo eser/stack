@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Compile the host CLIs alongside the bridge. Only sign after both succeed.
+# Compile the host CLIs, bridge and libraries before signing the candidate.
 set -euo pipefail
 host=$(node -p 'process.platform + "-" + process.arch')
 version=$(cat VERSION)
@@ -11,8 +11,16 @@ build_cli() {
   build_cli noskills
 ) &
 cli=$!
+# The ajan TypeScript cleaner and Go both write to ajan/dist. Build that
+# package after make, while the other libraries emit independently.
+(
+  make -j2 ajan-lib ajan-wasm
+  pnpm --filter @eserstack/ajan build
+) &
+bridge=$!
 status=0
-make -j2 ajan-lib ajan-wasm && pnpm -r build || status=1
+pnpm -r --filter '!@eserstack/ajan' build || status=1
+wait "$bridge" || status=1
 wait "$cli" || status=1
 if [ "$status" -ne 0 ]; then exit 1; fi
 node etc/scripts/eser-candidate.ts --staged-host

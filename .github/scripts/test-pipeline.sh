@@ -122,13 +122,45 @@ for mode in missing invalid; do
   if MODE="$mode" bash "$scripts/go-history.sh"; then exit 1; fi
 done
 
-# Exercise the main plan handoff without a network or real credentials.
+# Exercise the workflow steps without a network or real credentials.
 (
   workflow="$scripts/../workflows/build.yml"
   extract_step() {
     sed -n "/^      - name: $1/,/^$/p" "$workflow" |
       sed '1,/^        run: |$/d; s/^          //'
   }
+  # A failure on either side of a parallel pair must fail the step. Use
+  # the real shell blocks, including the Windows job's Git Bash steps.
+  (
+    export RUNNER_TEMP="$PWD" BUILD_TEST_RUNNER=true
+    cat > go <<'MOCK'
+#!/usr/bin/env bash
+set -eu
+case "$1" in
+  -C) test "$CGO_ENABLED" = 1; task="bridge-$3" ;;
+  build) if [ "${CGO_ENABLED:-}" = 0 ]; then task=cli; else task=server; fi ;;
+  test) test "$ESER_INSTALL_PS1_DRY_RUN" = 1; task=installer ;;
+  install) task=pnpm ;;
+  *) exit 1 ;;
+esac
+echo "$task" >> completed
+test "$task" != "${FAIL_TASK:-}"
+MOCK
+    chmod +x go
+    cp go pnpm
+    check_pair() {
+      extract_step "$1" > pair.sh
+      : > completed
+      bash pair.sh
+      test "$(sort completed)" = "$(printf '%s\n' "$2" "$3" | sort)"
+      for task in "$2" "$3"; do
+        if FAIL_TASK="$task" bash pair.sh; then exit 1; fi
+      done
+    }
+    check_pair 'Install dependencies and prepare' cli pnpm
+    check_pair 'Build Windows server' server bridge-build
+    check_pair 'Test ajan and dry-run' installer bridge-test
+  )
   extract_step 'Summarize this attempt' > summarize.sh
   export GITHUB_RUN_ATTEMPT=1 GITHUB_RUN_ID=10 GITHUB_SHA=abc123
   export GITHUB_STEP_SUMMARY="$PWD/summary" RUNNER_TEMP="$PWD" scripts

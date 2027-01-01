@@ -47,10 +47,12 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+          # Changing the build order should not discard compiled objects.
           cache-dependency-path: |
+            go.mod
             go.sum
+            pkg/@eserstack/ajan/go.mod
             pkg/@eserstack/ajan/go.sum
-            .github/scripts/laroux-smoke.sh
 
       - name: Setup pnpm
         # No version: pnpm/action-setup reads packageManager from package.json.

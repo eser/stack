@@ -84,8 +84,15 @@ consumer check covers Linux laroux smoke tests, so the separate smoke job
 runs only on macOS. Pull requests retain both platforms.
 
 The conventions and Go lint jobs skip Node and pnpm setup. Go tests still
-need the JavaScript workspace for fixtures. Go caches are keyed separately
-for race tests, TypeScript dependencies, lint, conventions and preflight.
+need the JavaScript workspace for fixtures. Each test shard builds the
+workflow runner with the same CGO and trimpath settings as the CLI release
+fixtures while pnpm installs the workspace. The second shard includes the
+bridge module file in its Go cache key so both shards can save their builds.
+
+Windows builds the server and the ajan DLL in parallel. After the real
+installation, the bridge tests run alongside the installer dry run. The two
+installations run in sequence because both write the user PATH. A fresh
+PowerShell process checks the persisted PATH after both tests finish.
 
 ## Timing and validation groups
 
@@ -97,8 +104,11 @@ CI runs the full TypeScript suite on the same Ubuntu ARM image as preflight
 with four test workers, one
 native and WASM build and one LCOV upload. On main pushes the required
 preflight owns the WASM size and dependency checks. Local validation and PRs
-still check both. The laroux smoke job builds host CLIs alongside the bridge,
-then uses the staged eser binary to create and migrate the consumer project.
+still check both. The laroux smoke job builds host CLIs, the bridge and the
+other libraries in parallel. It emits the ajan TypeScript package after
+the bridge because both write to the same output directory. Its Go cache
+key tracks both modules and their checksums. The staged eser binary creates
+and migrates the consumer project.
 
 To reproduce the jobs locally, use the pinned toolchains from the repository
 root.

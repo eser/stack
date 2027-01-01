@@ -142,6 +142,7 @@ jobs:
           done
 
       - name: Setup Go
+        id: validation-go
         uses: actions/setup-go@v7
         with:
           # go.mod, not "stable": a new Go minor lands on the runner before the
@@ -169,7 +170,8 @@ jobs:
         if: inputs.tag == '' && matrix.group == 'go-tests-1' && steps.go-cache.outputs.cache-hit != 'true'
         uses: actions/setup-go@v7
         with:
-          go-version-file: go.mod
+          # Reuse the resolved toolchain, never the module's minimum version.
+          go-version: ${{ steps.validation-go.outputs.go-version }}
           cache: true
           cache-dependency-path: |
             go.sum

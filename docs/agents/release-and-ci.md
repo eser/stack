@@ -83,8 +83,7 @@ Once both groups pass, packaging reuses the staged host binaries. Local
 consumer check covers Linux laroux smoke tests, so the separate smoke job
 runs only on macOS. Pull requests retain both platforms.
 
-Go lint uses the same Ubuntu ARM pool as TypeScript and both Go test
-shards. Only the conventions job stays on Ubicloud in this matrix.
+All validation groups use the same Ubuntu ARM pool.
 Conventions and Go lint skip Node and pnpm setup. The conventions cache
 tracks the root and bridge module manifests and checksums. Changes to the
 shard scripts only invalidate the affected test caches. Each Go test shard
@@ -137,9 +136,12 @@ change globals, depend on fresh module state or install process hooks
 isolated. Compare LCOV and test counts against the fully isolated
 `pnpm cli test` before changing a group. Local `pnpm ok` stays isolated.
 
-The required conventions job runs the noskills golden scenarios and the
-bridge module with the race detector and caching of test results disabled.
-CI sets `ESER_GO_CONVENTIONS_PACKAGE` to the golden import path and
+Conventions runs the workflow CLI and the bridge tests with the race
+detector so they share compiled packages. Mux Sessions replays the noskills
+golden scenarios with the normal PATH after its no-JavaScript checks.
+Its own Go cache holds the pure Go server and CLI builds and the race
+builds of both test suites. Both golden and bridge tests use `-race -count=1`.
+CI sets `ESER_GO_GOLDEN_PACKAGE` to the golden import path and
 `ESER_GO_CONVENTIONS_BRIDGE` to the bridge directory. The planner excludes
 only those assignments. Local shards and resumed tags keep both in their
 two-shard plan, with the bridge running after the second root group.

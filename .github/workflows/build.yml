@@ -54,6 +54,10 @@ concurrency:
   group: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}-integrity
   cancel-in-progress: ${{ inputs.tag == '' && !startsWith(github.ref, 'refs/tags/') && github.ref != 'refs/heads/main' }}
 
+env:
+  # The shard exclusion and the replay must name the same package.
+  ESER_GO_GOLDEN_PACKAGE: ${{ inputs.tag == '' && 'github.com/eser/stack/pkg/ajan/noskillsfx/golden' || '' }}
+
 jobs:
   validation-plan:
     # Main always runs every check. Preflight supplies its timing snapshot
@@ -114,12 +118,10 @@ jobs:
       needs.validation-plan.outputs.reuse != 'true' &&
       !(github.event_name == 'workflow_dispatch' && inputs.tag != '' &&
         inputs.stage == 'post-publish')
-    # Provision lint alongside the tests on the existing Ubuntu ARM pool.
-    runs-on: ${{ matrix.group == 'conventions' && 'ubicloud-standard-4-arm' || 'ubuntu-24.04-arm' }}
+    runs-on: ubuntu-24.04-arm
     env:
       # Resumed tags retain their original two-shard assignment.
       ESER_GO_CONVENTIONS_BRIDGE: ${{ inputs.tag == '' && 'pkg/@eserstack/ajan' || '' }}
-      ESER_GO_CONVENTIONS_PACKAGE: ${{ inputs.tag == '' && 'github.com/eser/stack/pkg/ajan/noskillsfx/golden' || '' }}
     timeout-minutes: 20
 
     permissions:
@@ -250,6 +252,13 @@ jobs:
             esac
           fi
           case "$GROUP" in
+            conventions)
+              # Share race-instrumented standard packages with the bridge tests.
+              if [ -z "$RESUME_TAG" ]; then
+                export GORACE=atexit_sleep_ms=0
+                exec go run -race ./cmd/eser workflows run -e precommit --group conventions
+              fi
+              ;;
             typescript)
               export ESER_NODE_TEST_CONCURRENCY=4
               export ESER_NODE_TEST_GROUPS=1
@@ -272,12 +281,6 @@ jobs:
               ;;
           esac
           go run ./cmd/eser workflows run -e precommit --group "$GROUP"
-
-      - name: Replay noskills golden scenarios
-        if: matrix.group == 'conventions' && env.ESER_GO_CONVENTIONS_PACKAGE != ''
-        env:
-          GORACE: atexit_sleep_ms=0
-        run: go test -race -count=1 "$ESER_GO_CONVENTIONS_PACKAGE"
 
       - name: Test the Go bridge with the race detector
         if: matrix.group == 'conventions' && env.ESER_GO_CONVENTIONS_BRIDGE != ''
@@ -345,10 +348,11 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-          cache-dependency-path: go.sum
-
-      - name: Download Go modules
-        run: go mod download
+          # Keep both the pure Go CLI and race builds out of the shared
+          # go.sum-only cache used by unrelated jobs.
+          cache-dependency-path: |
+            go.mod
+            go.sum
 
       - name: Run mux sessions and the dashboard terminal with no JavaScript runtime on PATH
         run: |
@@ -377,7 +381,15 @@ jobs:
           CGO_ENABLED=0 go build -o "$RUNNER_TEMP/noskills-server" ./cmd/noskills-server
           CGO_ENABLED=0 go test -count=1 ./pkg/ajan/shellfx/pty/ ./pkg/ajan/muxfx/...
           CGO_ENABLED=0 go test -count=1 -run 'TestMuxSession|TestMuxWorker|TestBrowserTerminal' -v ./pkg/ajan/noskillsserverfx/
-          go test -race -count=1 -run 'TestMuxSession|TestMuxWorker|TestBrowserTerminal' ./pkg/ajan/noskillsserverfx/
+          GORACE=atexit_sleep_ms=0 go test -race -count=1 -run 'TestMuxSession|TestMuxWorker|TestBrowserTerminal' ./pkg/ajan/noskillsserverfx/
+
+      # A fresh step restores PATH after the no-JS checks. Both tests use
+      # the race cache and both noskills commands use CGO_ENABLED=0.
+      - name: Replay noskills golden scenarios
+        if: env.ESER_GO_GOLDEN_PACKAGE != ''
+        env:
+          GORACE: atexit_sleep_ms=0
+        run: go test -race -count=1 "$ESER_GO_GOLDEN_PACKAGE"
 
   # ── Release preflight ──────────────────────────────────────────
   # Runs the release-only steps (npm bundles installed outside the repo,

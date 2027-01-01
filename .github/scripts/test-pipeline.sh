@@ -73,10 +73,10 @@ echo '{"a":1000,"b":700,"c":200,"obsolete":9999}' > seed.json
 plan() {
   jq -Rn --slurpfile seed seed.json --argjson recent "$1" -f "$scripts/go-plan.jq"
 }
-unset GO_TEST_PROFILE ESER_GO_CONVENTIONS_PACKAGE ESER_GO_CONVENTIONS_BRIDGE
-ESER_GO_CONVENTIONS_PACKAGE=a ESER_GO_CONVENTIONS_BRIDGE=pkg/@eserstack/ajan plan '{}' < packages |
+unset GO_TEST_PROFILE ESER_GO_GOLDEN_PACKAGE ESER_GO_CONVENTIONS_BRIDGE
+ESER_GO_GOLDEN_PACKAGE=a ESER_GO_CONVENTIONS_BRIDGE=pkg/@eserstack/ajan plan '{}' < packages |
   jq -e '([.[].packages[].pkg] | sort) == ["b","c"]' >/dev/null
-ESER_GO_CONVENTIONS_PACKAGE=a plan '{}' < packages |
+ESER_GO_GOLDEN_PACKAGE=a plan '{}' < packages |
   jq -e '([.[].packages[].pkg] | sort) == ["b","bridge","c"]' >/dev/null
 plan '{}' < packages > cold.json
 jq -e 'map(.wall) == [1000,1200] and map(.ms) == [1000,1400] and

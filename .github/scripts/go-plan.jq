@@ -13,10 +13,10 @@ if $profile != "cold" and $profile != "warm" then error("Unknown Go test profile
 # Fill the four slots on both runners with the longest root packages.
 # Charge the bridge once across runner 2's four slots when balancing work.
 # It still runs serially, so the wall estimate includes its full duration.
-# CI assigns golden scenarios and the bridge module to conventions.
+# CI runs golden scenarios in Mux Sessions and the bridge in conventions.
 # Local shards and tag recovery still include every package.
 | map(select(.dir != env.ESER_GO_CONVENTIONS_BRIDGE and
-             (.dir != "." or .pkg != env.ESER_GO_CONVENTIONS_PACKAGE)))
+             (.dir != "." or .pkg != env.ESER_GO_GOLDEN_PACKAGE)))
 | sort_by((builds_cli | not), -.ms, .pkg) as $packages
 | ($packages | map(select(.dir != "."))) as $bridge
 | ($bridge | map(.ms) | add // 0) as $delay

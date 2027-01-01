@@ -45,10 +45,9 @@ if $profile != "cold" and $profile != "warm" then error("Unknown Go test profile
     )) | min_by(
       # Cold builds compete for CPU across all four slots. Balance total
       # work first. Warm builds mostly wait for the next free test slot.
-      # Reserve ten seconds per slot for the first runner's extra build
-      # graph. Its pure Go objects cannot serve race-instrumented tests.
+      # Allow for the first runner restoring release objects on a miss.
       (if $profile == "cold" then
-         .value.ms + .value.delay + (if $shared and .key == 0 then 4 * 10000 else 0 end)
+         .value.ms + .value.delay + (if $shared and .key == 0 then 4 * 4000 else 0 end)
        else
          .value | if .slots[0] == 0 then 0 else .slots[0] + (.delay / 4) end
        end),

@@ -18,12 +18,10 @@ case "$1" in
         ESER_PREFLIGHT_CHECKS_WASM=1 "$dir/eser" workflows run -e precommit \
           --group typescript --only build-native-lib || status=$?
       fi
-    elif [ "$2" = go-tests-2 ]; then
-      # This shard never builds a release fixture. Warm its race objects.
-      timeout 180 go build -race -ldflags="-s -w" -o "$dir/eser" ./cmd/eser || status=$?
     else
-      CGO_ENABLED=0 timeout 180 go build -trimpath -ldflags="-s -w" \
-        -o "$dir/" ./cmd/eser ./cmd/noskills || status=$?
+      # Both shards reuse these packages in go test -race. Release tests
+      # build their own binaries with their own version strings.
+      timeout 180 go build -race -ldflags="-s -w" -o "$dir/eser" ./cmd/eser || status=$?
     fi
     echo "$status" > "$dir/status.tmp"
     mv "$dir/status.tmp" "$dir/status"

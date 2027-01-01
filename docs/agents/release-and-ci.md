@@ -98,9 +98,10 @@ All validation groups use the same Ubuntu ARM pool.
 Conventions and Go lint skip Node and pnpm setup. The conventions cache
 tracks both module manifests, checksums and its package list. Changes to the
 shard scripts only invalidate the affected test caches. Both Go shards start compiling during
-Node setup. Shard 1 builds eser and noskills with `CGO_ENABLED=0` and
-`-trimpath` for release fixtures and inittrace helpers. Shard 2 builds
-only eser with `-race` so its test packages reuse the compiled dependencies. The validation
+Node setup. Both build eser with `-race` to reuse the test dependencies.
+On a shard 1 cache miss, setup-go first restores the preflight cache for
+the pure Go fixtures. The tests still build their versioned binaries with
+`CGO_ENABLED=0` and `-trimpath`, compiling missing objects locally. The validation
 step waits for the build result after installing dependencies and loading
 the test plan.
 
@@ -118,8 +119,8 @@ It caches compiled objects and module downloads. A compact cache miss
 falls back to setup-go to seed the new entry. Go expands modules on demand
 on a hit. Windows starts the server build, DLL build and bridge tests
 together. Each branch logs its duration and exit code. Compare the bridge
-wall time to the package time printed by Go to spot build delays. The two
-installations run in sequence because both write the user PATH. A fresh
+wall time to the package time printed by Go to spot build delays. The installer test binary compiles during server installation and runs
+from cmd/noskills. The two installations run in sequence because both write the user PATH. A fresh
 PowerShell process checks the persisted PATH after both tests finish.
 
 ## Timing and validation groups
@@ -201,8 +202,8 @@ ambiguous flags stop validation to prevent two different assignments.
 CI sets `ESER_GO_RUNNER_LAYOUT=shared` on both shards. Shard 1 owns
 codebasefx, legacy-forwarder, cmd/noskills and workflowfx because their
 tests compile pure Go binaries. Local and resumed runs keep the previous
-split. Cold runs balance total package cost with a ten-second allowance
-per slot for shard 1's additional compilation. Warm runs assign the longest
+split. Cold runs balance total package cost with a four-second allowance
+per slot for the release cache restore. Warm runs assign the longest
 remaining packages to the next available test slot. Locally
 set `GO_TEST_PROFILE=cold` or `GO_TEST_PROFILE=warm` (the default) on both
 shards. Each runs `go test -race -count=1 -json` and verifies its package list.

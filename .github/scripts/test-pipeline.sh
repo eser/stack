@@ -145,7 +145,7 @@ for profile in cold warm; do
     jq -e 'all(.[]; [.packages[] | select(.pkg | test("/(noskills|codebasefx)$"))] | length == 1)' >/dev/null
 done
 
-# Only the release runner should pay for the second Go build graph.
+# Keep all release subprocesses on the shard seeded by preflight.
 for profile in cold warm; do
   printf '. github.com/eser/stack/%s\n' pkg/ajan/codebasefx cmd/legacy-forwarder cmd/noskills pkg/ajan/workflowfx pkg/ajan/muxfx |
     ESER_GO_RUNNER_LAYOUT=shared GO_TEST_PROFILE="$profile" plan '{}' |
@@ -377,8 +377,21 @@ MOCK
 set -eu
 case "$1" in
   -C) test "$CGO_ENABLED" = 1; task="bridge-$3" ;;
-  build) if [ "${CGO_ENABLED:-}" = 0 ]; then task=cli; else task=server; fi ;;
-  test) test "$ESER_INSTALL_PS1_DRY_RUN" = 1; task=installer ;;
+  build) if [ "$2" = -race ]; then task=cli; else task=server; fi ;;
+  test)
+    test "$2" = -c && test "$3" = -o || exit 1
+    task=installer-build
+    cat > "$4" <<'EXE'
+#!/usr/bin/env bash
+set -eu
+test "$ESER_INSTALL_PS1_DRY_RUN" = 1
+test "$PWD" = "$RUNNER_TEMP/cmd/noskills"
+test -f "$RUNNER_TEMP/installed"
+test "$*" = "-test.count=1 -test.run TestInstallPs1 -test.v -test.timeout=10m"
+echo installer >> "$RUNNER_TEMP/completed"
+test "${FAIL_TASK:-}" != installer
+EXE
+    chmod +x "$4" ;;
   *) exit 1 ;;
 esac
 echo "$task" >> completed
@@ -437,7 +450,7 @@ MOCK
       export PATH="$RUNNER_TEMP:$PATH"
       printf '#!/bin/sh\necho "$*" > race-build\n' > "$RUNNER_TEMP/go"
       chmod +x "$RUNNER_TEMP/go"
-      bash "$scripts/go-test-runner.sh" start go-tests-2
+      bash "$scripts/go-test-runner.sh" start
       bash "$scripts/go-test-runner.sh" wait
       grep -Fq 'build -race' race-build
       if grep -q noskills race-build; then exit 1; fi
@@ -472,18 +485,21 @@ MOCK
       done
     )
     printf '#!/bin/sh\nexit 0\n' > sleep
-    printf '#!/bin/sh\ntest "$FAIL_TASK" != install\n' > pwsh
+    export RUNNER_TEMP="$PWD"
+    mkdir -p cmd/noskills
+    printf '#!/bin/sh\ntest "$FAIL_TASK" != install && touch installed\n' > pwsh
     chmod +x pwsh
     extract_step 'Build and test Windows binaries' > windows.sh
     : > completed
     bash windows.sh >/dev/null
-    test "$(sort completed)" = "$(printf '%s\n' bridge-build bridge-test installer server)"
-    for task in server bridge-build bridge-test install installer; do
+    test "$(sort completed)" = "$(printf '%s\n' bridge-build bridge-test installer installer-build server)"
+    for task in server bridge-build bridge-test install installer-build installer; do
+      rm -f installed
       : > completed
       if FAIL_TASK="$task" bash windows.sh >/dev/null; then exit 1; fi
       grep -Fxq bridge-build completed
       grep -Fxq bridge-test completed
-      if [[ "$task" == server || "$task" == install ]]; then
+      if [[ "$task" == server || "$task" == install || "$task" == installer-build ]]; then
         if grep -Fxq installer completed; then exit 1; fi
       fi
     done

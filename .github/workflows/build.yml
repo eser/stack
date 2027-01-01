@@ -163,6 +163,19 @@ jobs:
         with:
           group: ${{ matrix.group }}
 
+      # Match preflight's setup-go key. A warm shard already has the
+      # release objects and should not download a second cache.
+      - name: Seed release fixtures from the preflight cache
+        if: inputs.tag == '' && matrix.group == 'go-tests-1' && steps.go-cache.outputs.cache-hit != 'true'
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: true
+          cache-dependency-path: |
+            go.sum
+            pkg/@eserstack/ajan/go.sum
+            .github/scripts/preflight.sh
+
       - name: Start building the TypeScript workflow CLI and native fixtures
         if: inputs.tag == '' && matrix.group == 'typescript'
         run: bash .github/scripts/go-test-runner.sh start typescript
@@ -175,7 +188,7 @@ jobs:
           GO_CACHE_HIT: ${{ steps.go-cache.outputs.cache-hit || 'false' }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          env -u GH_TOKEN bash .github/scripts/go-test-runner.sh start "$GROUP"
+          env -u GH_TOKEN bash .github/scripts/go-test-runner.sh start
           bash .github/scripts/go-cache-profile.sh publish "${GROUP##*-}"
 
       - name: Share Go cache state
@@ -797,17 +810,25 @@ jobs:
           CGO_ENABLED=1 timed dll go -C pkg/@eserstack/ajan build -buildmode=c-shared -o eser_ajan.dll . &
           dll=$!
           status=0
-          timed server go build -o dist-windows/ ./cmd/noskills-server || status=1
+          timed server go build -ldflags="-s -w" -o dist-windows/ ./cmd/noskills-server || status=1
           if [ "$status" = 0 ]; then
+            # Compile while PowerShell installs the server. Only the test
+            # executable writes PATH, so it must wait for installation.
+            timed installer-build go test -c -o "$RUNNER_TEMP/installer.test.exe" ./cmd/noskills &
+            installer=$!
             timed server-install pwsh -NoProfile -NonInteractive -Command '
               $ErrorActionPreference = "Stop"
               $archive = "noskills-server-v0.0.0-x86_64-pc-windows-msvc.zip"
-              Compress-Archive -Path dist-windows/* -DestinationPath $archive -Force
+              [System.IO.Compression.ZipFile]::CreateFromDirectory(
+                (Resolve-Path dist-windows).Path, (Join-Path $PWD $archive),
+                [System.IO.Compression.CompressionLevel]::Fastest, $false)
               ./etc/scripts/install.ps1 -Product noskills-server -ArchivePath $archive -InstallDir (Join-Path $env:RUNNER_TEMP "eser-bin")
             ' || status=1
+            wait "$installer" || status=1
           fi
           if [ "$status" = 0 ]; then
-            ESER_INSTALL_PS1_DRY_RUN=1 timed installer-tests go test -count=1 -run TestInstallPs1 -v ./cmd/noskills || status=1
+            (cd cmd/noskills && ESER_INSTALL_PS1_DRY_RUN=1 timed installer-tests \
+              "$RUNNER_TEMP/installer.test.exe" -test.count=1 -test.run TestInstallPs1 -test.v -test.timeout=10m) || status=1
           fi
           wait "$dll" || status=1
           wait "$bridge" || status=1

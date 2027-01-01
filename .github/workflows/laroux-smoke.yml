@@ -110,7 +110,7 @@ jobs:
           ESER_AJAN_LIB_PATH: ${{ github.workspace }}/pkg/@eserstack/ajan/dist/${{ runner.arch == 'ARM64' && 'aarch64' || 'x86_64' }}-darwin/libeser_ajan.dylib
         run: |
           status=0
-          ESER_AJAN_WASM=disabled node etc/scripts/preflight-npm-consumer.ts --require-native &
+          ESER_AJAN_WASM=disabled node etc/scripts/preflight-npm-consumer.ts --require-native --built &
           ffi=$!
           env -u ESER_AJAN_LIB_PATH bash .github/scripts/laroux-smoke.sh verify || status=1
           wait "$ffi" || status=1

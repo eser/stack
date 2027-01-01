@@ -24,6 +24,7 @@
  * Options:
  *   --runtime=node       Load the installed library with this runtime (default
  *                        and only value: node).
+ *   --built              Pack the libraries already built by the candidate job.
  *   --require-native     Fail unless the bridge loads and reports the
  *                        library's version. Use with ESER_AJAN_LIB_PATH
  *                        pointing at a freshly built library; without it a
@@ -80,7 +81,11 @@ const LOAD_SCRIPT = [
 export type RunResult = { code: number; stdout: string; stderr: string };
 
 /** The options the preflight reads from its arguments. */
-export type PreflightOptions = { runtime: "node"; requireNative: boolean };
+export type PreflightOptions = {
+  runtime: "node";
+  requireNative: boolean;
+  built: boolean;
+};
 
 /**
  * Runs `cmd` in `cwd` and returns its exit code and output for the caller to
@@ -150,7 +155,7 @@ const must = (result: RunResult, what: string): void => {
   }
 };
 
-/** Reads `--runtime=` and `--require-native` from the script's arguments. */
+/** Reads the consumer options from the script's arguments. */
 export const parseOptions = (args: readonly string[]): PreflightOptions => {
   const runtimeArg =
     args.find((a) => a.startsWith("--runtime="))?.slice("--runtime=".length) ??
@@ -162,31 +167,34 @@ export const parseOptions = (args: readonly string[]): PreflightOptions => {
 
   return {
     runtime: runtimeArg,
+    built: args.includes("--built"),
     requireNative: args.includes("--require-native"),
   };
 };
 
 const main = async (): Promise<void> => {
-  const { runtime, requireNative } = parseOptions(process.argv.slice(2));
+  const { runtime, requireNative, built } = parseOptions(process.argv.slice(2));
   const repoRoot = distUtils.repoRootFrom(import.meta.dirname);
   const ajanDir = `${repoRoot}/pkg/@eserstack/ajan`;
   const manifest = JSON.parse(
     await fs.readFile(`${ajanDir}/package.json`, "utf8"),
   ) as { version: string };
 
-  console.log("Building @eserstack/standards and @eserstack/ajan ...");
-  must(
-    await run(
-      [
-        "pnpm",
-        ...PACKAGES.flatMap((name) => ["--filter", `@eserstack/${name}`]),
-        "build",
-      ],
-      repoRoot,
-      BUILD_TIMEOUT_MS,
-    ),
-    "the library build",
-  );
+  if (!built) {
+    console.log("Building @eserstack/standards and @eserstack/ajan ...");
+    must(
+      await run(
+        [
+          "pnpm",
+          ...PACKAGES.flatMap((name) => ["--filter", `@eserstack/${name}`]),
+          "build",
+        ],
+        repoRoot,
+        BUILD_TIMEOUT_MS,
+      ),
+      "the library build",
+    );
+  }
 
   // Both directories live under the OS temp dir, never under the repo.
   const packDir = await fs.mkdtemp(`${os.tmpdir()}/ajan-preflight-pack-`);

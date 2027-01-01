@@ -120,6 +120,11 @@ printf '. a\n. b\n. c\n. d\n. e\n. f\n. g\n. h\n. i\n' |
   plan '{"a":5000,"b":500,"c":500}' |
   jq -e 'map(.wall) == [5000,1000] and map(.packages | length) == [4,5]' >/dev/null
 
+# A cold build balances total work even when both runners have free slots.
+printf '. a\n. b\n. c\n. d\n. e\n' |
+  GO_TEST_PROFILE=cold plan '{"a":5000,"b":2000,"c":1000,"d":1000,"e":1000}' |
+  jq -e 'map(.ms) == [5000,5000]' >/dev/null
+
 # Both packages compile the release CLIs. Keep them apart even if the
 # previous run would place them on the same runner by duration alone.
 printf '. github.com/eser/stack/pkg/ajan/codebasefx\n. b\n. c\n. github.com/eser/stack/cmd/legacy-forwarder\n' |
@@ -203,11 +208,17 @@ done
   export scratch="$PWD" output="$PWD/record.json"
   sed -n '/^if .*GO_CACHE_HIT/,$p' "$scripts/go-tests.sh" > record.sh
   echo '{"a":100}' > record.json
-  GO_CACHE_HIT=true bash -e record.sh
+  export RUNNER_TEMP="$scratch"
+  GO_CACHE_HIT=true bash -e record.sh 1
   jq -e '. == {"cold":{"a":[120]},"warm":{"a":[80,90,100]}}' record.json >/dev/null
   echo '{"b":130}' > record.json
-  GO_CACHE_HIT=false bash -e record.sh
+  GO_CACHE_HIT=false bash -e record.sh 1
   jq -e '. == {"cold":{"b":[140,130]},"warm":{"b":[60]}}' record.json >/dev/null
+  mkdir previous-times
+  cp record.json previous-times/go-times-1.json
+  echo '{"b":55}' > record.json
+  GO_CACHE_HIT=true bash -e record.sh 1
+  jq -e '. == {"cold":{"b":[140,130]},"warm":{"b":[60,55]}}' record.json >/dev/null
 )
 
 # Exercise the workflow steps without a network or real credentials.
@@ -304,7 +315,7 @@ MOCK
 set -eu
 test "$ESER_AJAN_WASM" = disabled
 test "$ESER_AJAN_LIB_PATH" = /native/lib.dylib
-test "$*" = "etc/scripts/preflight-npm-consumer.ts --require-native"
+test "$*" = "etc/scripts/preflight-npm-consumer.ts --require-native --built"
 echo ffi >> completed
 test "$FAIL_TASK" != ffi
 MOCK

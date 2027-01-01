@@ -20,7 +20,7 @@ case "$1" in
       fi
     else
       CGO_ENABLED=0 timeout 180 go build -trimpath -ldflags="-s -w" \
-        -o "$dir/eser" ./cmd/eser || status=$?
+        -o "$dir/" ./cmd/eser ./cmd/noskills || status=$?
     fi
     echo "$status" > "$dir/status.tmp"
     mv "$dir/status.tmp" "$dir/status"

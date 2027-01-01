@@ -40,6 +40,10 @@ jq -e --argjson id "$1" --slurpfile times "$output" \
 
 # Retain up to three real observations per package and cache profile.
 if [ -n "${GO_CACHE_HIT:-}" ]; then
+  previous="${RUNNER_TEMP:-$scratch}/previous-times/go-times-$1.json"
+  if [ -s "$previous" ]; then
+    recent=$(jq -ce --argjson recent "$recent" '$recent * .' "$previous")
+  fi
   jq --argjson recent "$recent" --arg hit "$GO_CACHE_HIT" '
     . as $measured |
     def samples($mode; $update):

@@ -1,4 +1,3 @@
 github.com/eser/stack/pkg/ajan/noskillsfx/golden
 github.com/eser/stack/pkg/ajan/noskillsserverfx
 github.com/eser/stack/cmd/noskills-server
-github.com/eser/stack/cmd/noskills

@@ -84,7 +84,10 @@ consumer check covers Linux laroux smoke tests, so the separate smoke job
 runs only on macOS. Pull requests retain both platforms.
 Integrity runs the macOS native size and dependency checks during the
 laroux build. Once the candidate is packed, the fresh app and the separate
-npm FFI consumer run concurrently. Linux retains its own FFI job.
+npm FFI consumer run concurrently. The consumer uses `--built` to pack
+the same standards and ajan outputs without a second emit. The library
+builds read workspace sources, so laroux schedules up to four at a time
+without waiting on package order. Linux retains its own FFI job.
 
 Linux FFI and macOS laroux seed the Node distribution and pnpm cache
 before workspace installation. The key includes OS, architecture, Node pin,
@@ -95,7 +98,7 @@ All validation groups use the same Ubuntu ARM pool.
 Conventions and Go lint skip Node and pnpm setup. The conventions cache
 tracks both module manifests, checksums and its package list. Changes to the
 shard scripts only invalidate the affected test caches. Each Go test shard
-starts compiling the workflow CLI before Node setup. The CLI uses the
+starts compiling eser and noskills together before Node setup. Both use the
 same `CGO_ENABLED=0` and `-trimpath` settings as the release fixtures,
 legacy forwarder and inittrace helper builds. The validation
 step waits for the build result after installing dependencies and loading
@@ -173,8 +176,8 @@ race suite before repeating the targeted race tests without Node.
 Any failure fails the job.
 The pure Go server, golden CLI and release fixtures share dependencies
 compiled with `CGO_ENABLED=0` and `-trimpath`. Both golden and bridge tests use `-race -count=1`.
-The Mux job builds the CLI and server together and runs the noskillsserverfx,
-cmd/noskills and cmd/noskills-server race suites. Conventions schedules
+The Mux job builds the CLI and server together and runs the noskillsserverfx
+and cmd/noskills-server race suites. Conventions schedules
 connfx first, followed by appcontext and ajan. The two weighted Go groups
 cover acpfx, aifx, muxfx and vt with the race detector. The no-Node job
 also keeps its pure Go muxfx and vt tests. Edit `.github/scripts/go-conventions.txt`
@@ -192,14 +195,17 @@ their exact key to use the warm plan. A fallback or miss selects the cold
 plan for both. Partial retries reuse the original flags. Missing or
 ambiguous flags stop validation to prevent two different assignments.
 
-Both plans separate codebasefx and legacy-forwarder and assign the longest
-remaining packages to the next available slot. Local and resumed plans keep
-cmd/noskills apart from codebasefx because both build release binaries. Locally
+Both plans keep codebasefx apart from legacy-forwarder and cmd/noskills.
+The latter two share release fixtures on one shard. Cold runs balance
+total package cost across the two runners. Warm runs assign the longest
+remaining packages to the next available test slot. Locally
 set `GO_TEST_PROFILE=cold` or `GO_TEST_PROFILE=warm` (the default) on both
 shards. Each runs `go test -race -count=1 -json` and verifies its package list.
 
 On main pushes preflight publishes an immutable `go-plan` snapshot. Other
-events use the plan job. Each shard records its actual cache result, keeping
+events use the plan job. A retry restores its own previous timing artifact
+only for recording. Assignment always uses the original snapshot so even
+a partial retry keeps the same packages. Each shard records its actual cache result, keeping
 the opposite profile's timings for the same packages. The next run reads
 the two `go-times-v4-` artifacts from the latest successful main push.
 Each window holds up to three samples for one package and cache profile.

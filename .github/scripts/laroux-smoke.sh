@@ -12,7 +12,7 @@ case "${1:-all}" in
     ) &
     bridge=$!
     status=0
-    pnpm -r --filter '!@eserstack/ajan' build || status=1
+    pnpm -r --no-sort --workspace-concurrency=4 --filter '!@eserstack/ajan' build || status=1
     wait "$bridge" || status=1
     if [ "$status" -ne 0 ]; then exit 1; fi
     node etc/scripts/eser-candidate.ts --staged-host

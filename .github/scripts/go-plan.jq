@@ -36,7 +36,10 @@ if $profile != "cold" and $profile != "warm" then error("Unknown Go test profile
       $p.pkg != "github.com/eser/stack/cmd/noskills" or
       all(.value.packages[]; .pkg != "github.com/eser/stack/pkg/ajan/codebasefx")
     )) | min_by(
-      (.value | if .slots[0] == 0 then 0 else .slots[0] + (.delay / 4) end),
+      # Cold builds compete for CPU across all four slots. Balance total
+      # work first. Warm builds mostly wait for the next free test slot.
+      (.value | if $profile == "cold" then .ms + .delay
+                elif .slots[0] == 0 then 0 else .slots[0] + (.delay / 4) end),
       .value.ms, .key) | .key) as $i |
     .[$i] |= (.slots[0] += $p.ms | .slots |= sort |
               .ms += $p.ms | .packages += [$p]))

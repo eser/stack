@@ -249,6 +249,18 @@ jobs:
         if: matrix.group == 'conventions' && inputs.tag == ''
         run: go build -race -ldflags="-s -w" -o "$RUNNER_TEMP/eser" ./cmd/eser
 
+      # Reruns use the same frozen plan. The previous observations are
+      # only for recording, never for assigning packages to a shard.
+      - name: Restore this shard's previous observations
+        if: github.run_attempt > 1 && github.ref == 'refs/heads/main' && github.event_name == 'push' && startsWith(matrix.group, 'go-tests-')
+        uses: actions/download-artifact@v8
+        with:
+          pattern: go-times-v4-${{ matrix.group }}
+          merge-multiple: true
+          path: ${{ runner.temp }}/previous-times
+          github-token: ${{ github.token }}
+          run-id: ${{ github.run_id }}
+
       - name: Run validation
         env:
           GROUP: ${{ matrix.group }}

@@ -13,13 +13,14 @@ nodeTest.test("parseOptions: defaults to node without --require-native", () => {
   assert.assertEquals(preflight.parseOptions([]), {
     runtime: "node",
     requireNative: false,
+    built: false,
   });
 });
 
 nodeTest.test("parseOptions: reads --runtime=node and --require-native", () => {
   assert.assertEquals(
-    preflight.parseOptions(["--runtime=node", "--require-native"]),
-    { runtime: "node", requireNative: true },
+    preflight.parseOptions(["--runtime=node", "--require-native", "--built"]),
+    { runtime: "node", requireNative: true, built: true },
   );
 });
 

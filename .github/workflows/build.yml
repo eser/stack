@@ -265,7 +265,7 @@ jobs:
       - name: Finish building the shared workflow CLI
         if: matrix.group == 'typescript' && needs.validation-plan.result == 'skipped'
         id: cli
-        run: bash .github/scripts/go-test-runner.sh wait
+        run: bash .github/scripts/go-test-runner.sh wait-cli
 
       - name: Share this attempt's workflow CLI
         if: steps.cli.outcome == 'success'
@@ -277,6 +277,8 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
+      # The required go-lint group vets both modules. Keep race detection
+      # and run each suite once without linking unused DWARF data.
       - name: Start cold conventions with the connection suite
         if: matrix.group == 'conventions' && needs.validation-plan.result == 'skipped' && steps.go-cache.outputs.cache-hit != 'true'
         id: connections
@@ -284,7 +286,7 @@ jobs:
           GORACE: atexit_sleep_ms=0
         run: |
           read -ra packages <<< "${ESER_GO_CONVENTIONS_PACKAGES:?}"
-          go test -race -count=1 "${packages[@]}"
+          go test -race -count=1 -vet=off -ldflags=-w "${packages[@]}"
 
       - name: Restore this attempt's workflow CLI
         if: steps.connections.outcome == 'success'
@@ -312,7 +314,6 @@ jobs:
           GROUP: ${{ matrix.group }}
           RESUME_TAG: ${{ inputs.tag }}
           TESTED_CONNECTIONS: ${{ steps.connections.outcome }}
-          CLI_READY: ${{ steps.cli.outcome }}
           GO_TEST_TIMES: ${{ needs.validation-plan.outputs.weights }}
           GO_CACHE_HIT: ${{ steps.go-cache.outputs.cache-hit || 'false' }}
         run: |
@@ -335,10 +336,10 @@ jobs:
                 suite=""
                 if [ "${TESTED_CONNECTIONS:-}" != success ]; then
                   read -ra packages <<< "${ESER_GO_CONVENTIONS_PACKAGES:?}"
-                  go test -race -count=1 "${packages[@]}" &
+                  go test -race -count=1 -vet=off -ldflags=-w "${packages[@]}" &
                   suite=$!
                 fi
-                go -C "${ESER_GO_CONVENTIONS_BRIDGE:?}" test -race -count=1 ./... &
+                go -C "${ESER_GO_CONVENTIONS_BRIDGE:?}" test -race -count=1 -vet=off -ldflags=-w ./... &
                 bridge=$!
                 status=0
                 "$RUNNER_TEMP/eser" workflows run -e precommit --group conventions || status=1
@@ -351,7 +352,7 @@ jobs:
               export ESER_NODE_TEST_CONCURRENCY=4
               export ESER_NODE_TEST_GROUPS=1
               if [ -z "$RESUME_TAG" ]; then
-                if [ "$CLI_READY" != success ]; then bash .github/scripts/go-test-runner.sh wait; fi
+                bash .github/scripts/go-test-runner.sh wait
                 if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ]; then
                   export ESER_NATIVE_BUILD_READY=1
                 fi

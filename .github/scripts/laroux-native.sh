@@ -2,10 +2,16 @@
 # Start before Node setup. Only the native producers write these paths.
 set -euo pipefail
 build() {
-  local host version cli status=0
+  local host version cli status=0 unpack=""
   host="$(go env GOOS)-$(go env GOARCH)"
   host=${host/-amd64/-x64}
   version=$(cat VERSION)
+  # Expand registry files during Node setup, before the library emits.
+  if [ "${CHECK_MACOS_FFI:-}" = true ] && [ -n "${RUNNER_TEMP:-}" ] && [ -f "$RUNNER_TEMP/consumers.tar" ]; then
+    mkdir -p "$RUNNER_TEMP/consumers"
+    COPYFILE_DISABLE=1 tar -xf "$RUNNER_TEMP/consumers.tar" -C "$RUNNER_TEMP/consumers" &
+    unpack=$!
+  fi
   (
     for name in eser noskills; do
       go build -ldflags "-X main.version=$version" -o "pkg/@eserstack/$name-$host/$name" "./cmd/$name" || exit 1
@@ -16,6 +22,7 @@ build() {
   if [ "${CHECK_MACOS_FFI:-}" = true ]; then target=ajan-lib-check; fi
   make -j2 "$target" ajan-wasm || status=1
   wait "$cli" || status=1
+  if [ -n "$unpack" ]; then wait "$unpack" || status=1; fi
   return "$status"
 }
 case "${1:-build}" in

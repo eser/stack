@@ -5,6 +5,12 @@ case "$1" in 1|2) ;; *) echo "Expected shard 1 or 2" >&2; exit 2 ;; esac
 scripts=$(cd "$(dirname "$0")" && pwd)
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
+# The same CI matrix runs go vet ./... for each module. Keep vet on
+# for standalone and recovery runs. Omit DWARF only in CI test binaries.
+test_flags=(-race -count=1)
+if [ "${ESER_GO_RUNNER_LAYOUT:-}" = shared ]; then
+  test_flags+=(-vet=off -ldflags=-w)
+fi
 modules=(.)
 if [ "${ESER_GO_CONVENTIONS_BRIDGE:-}" != pkg/@eserstack/ajan ]; then
   modules+=(pkg/@eserstack/ajan)
@@ -24,7 +30,7 @@ for dir in "${modules[@]}"; do
   while IFS= read -r pkg; do packages+=("$pkg"); done < "$scratch/selected"
   if [ "${#packages[@]}" = 0 ]; then continue; fi
   # Preserve the test exit status even if the JSON stream ends abruptly.
-  if ! (cd "$dir" && go test -race -count=1 -debug-actiongraph="$scratch/build.json" -json "${packages[@]}") > "$scratch/events"; then
+  if ! (cd "$dir" && go test "${test_flags[@]}" -debug-actiongraph="$scratch/build.json" -json "${packages[@]}") > "$scratch/events"; then
     jq -jr 'select(.Action == "output" or .Action == "build-output") | .Output' "$scratch/events" >&2
     exit 1
   fi

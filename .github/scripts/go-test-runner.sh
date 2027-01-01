@@ -14,6 +14,10 @@ case "$1" in
       # Match the setup-go cache used by go run. Only main delegates the
       # Node-dependent WASM size check to its required preflight.
       timeout 180 go build -ldflags="-s -w" -o "$dir/eser" ./cmd/eser || status=$?
+      # Conventions needs only the CLI. Publish its result before building
+      # the native and WASM fixtures needed by the TypeScript tests.
+      echo "$status" > "$dir/cli-status.tmp"
+      mv "$dir/cli-status.tmp" "$dir/cli-status"
       if [ "$status" = 0 ] && [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ]; then
         ESER_PREFLIGHT_CHECKS_WASM=1 "$dir/eser" workflows run -e precommit \
           --group typescript --only build-native-lib || status=$?
@@ -26,8 +30,11 @@ case "$1" in
     echo "$status" > "$dir/status.tmp"
     mv "$dir/status.tmp" "$dir/status"
     ;;
-  wait)
+  wait|wait-cli)
     for ((n=0; n<190; n++)); do
+      if [ "$1" = wait-cli ] && [ -f "$dir/cli-status" ] && [ "$(cat "$dir/cli-status")" = 0 ]; then
+        exit 0
+      fi
       if [ -f "$dir/status" ]; then
         cat "$dir/build.log"
         exit "$(cat "$dir/status")"
@@ -38,5 +45,5 @@ case "$1" in
     echo "Timed out waiting for the Go test runner build" >&2
     exit 1
     ;;
-  *) echo "Expected start, build or wait" >&2; exit 2 ;;
+  *) echo "Expected start, build, wait-cli or wait" >&2; exit 2 ;;
 esac

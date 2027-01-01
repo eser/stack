@@ -35,3 +35,9 @@ standards collections/registry datetimes/format formatters/format-duration forma
 streams span streams untrusted-text
 testing fake-fs fake-server
 workflows builder composition engine function-tools go-workflow-tool loader only-filter registry shell-tool
+ajan ffi/bindings ffi/functions ffi/library ffi/offload makefile-targets
+cache cache xdg
+eser-bin assets dispatch eser skills/installation
+httpclient client-stream errors go-transport interceptors
+shell tui/vterm-snapshots vterm/vterm
+standards cross-runtime/adapters/server-websocket cross-runtime/adapters/trust-proxy cross-runtime/adapters/web-streams cross-runtime/adapters/websocket-frames versions

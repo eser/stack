@@ -246,12 +246,11 @@ done
   mkdir -p "$ESER_PEER_CACHE"/{metadata/v11/metadata,store/v11/{files,projects,file+eser.tgz}}
   touch "$ESER_PEER_CACHE"/{metadata/v11/metadata/peer,store/v11/{index.db,files/content,projects/lock,file+eser.tgz/tarball-integrity}}
   pnpm() { test "$1" = install; }
-  sed -n '/^if .*ESER_PEER_CACHE/,/^fi$/p' "$scripts/../../etc/scripts/check-eser-peers.sh" > pack.sh
+  sed -n '/^if .*ESER_PEER_CACHE/,/^fi$/ { p; /^fi$/q; }' "$scripts/../../etc/scripts/check-eser-peers.sh" > pack.sh
   source pack.sh
   wait "$pack"
   mv "$ESER_PEER_CACHE" "$RUNNER_TEMP/source"
-  native=wait
-  sed -n '/^    if .*consumers.tar/,/^    fi$/p' "$scripts/laroux-smoke.sh" > restore.sh
+  sed -n '/^  if .*consumers.tar/,/^  fi$/p' "$scripts/laroux-native.sh" > restore.sh
   source restore.sh
   wait "$unpack"
   test -f "$ESER_PEER_CACHE/metadata/v11/metadata/peer"
@@ -290,6 +289,11 @@ MOCK
 # Exercise the workflow steps without a network or real credentials.
 (
   workflow="$scripts/../workflows/build.yml"
+  # CI shards rely on the required matrix job to vet both modules.
+  grep -Eq 'group: .*go-lint' "$workflow"
+  sed -n '/group: go-lint/,+4p' "$scripts/../../.eser/manifest.yml" > go-check.txt
+  grep -Fq 'go vet ./... && go build ./...' go-check.txt
+  grep -Fq 'cd pkg/@eserstack/ajan && go vet ./...' go-check.txt
   extract_step() {
     sed -n "/^      - name: $1/,/^$/p" "$workflow" |
       sed '1,/^        run: |$/d; s/^          //'
@@ -301,8 +305,8 @@ MOCK
     cat > go <<'MOCK'
 #!/usr/bin/env bash
 case "$*" in
-  "test -race -count=1 a b") task=suite ;;
-  "-C bridge test -race -count=1 ./...") task=bridge ;;
+  "test -race -count=1 -vet=off -ldflags=-w a b") task=suite ;;
+  "-C bridge test -race -count=1 -vet=off -ldflags=-w ./...") task=bridge ;;
   "workflows run -e precommit --group conventions") task=validators ;;
   *) exit 1 ;;
 esac
@@ -483,6 +487,9 @@ MOCK
         export RUNNER_TEMP="$PWD/ts-$mode"
         mkdir "$RUNNER_TEMP"
         FAIL_TASK="$mode" bash "$scripts/go-test-runner.sh" start typescript
+        cli=pass
+        bash "$scripts/go-test-runner.sh" wait-cli || cli=fail
+        if [[ "$mode" = cli ]]; then test "$cli" = fail; else test "$cli" = pass; fi
         result=pass
         bash "$scripts/go-test-runner.sh" wait || result=fail
         if [[ "$mode" == pass ]]; then test "$result" = pass; else test "$result" = fail; fi
@@ -502,6 +509,16 @@ MOCK
       bash "$scripts/go-test-runner.sh" wait
       grep -Fq 'build -race' race-build
       if grep -q noskills race-build; then exit 1; fi
+    )
+    # A CLI-only handoff must not mark unfinished native work as ready.
+    (
+      export RUNNER_TEMP="$PWD/early-cli"
+      mkdir -p "$RUNNER_TEMP/go-test-runner"
+      echo 0 > "$RUNNER_TEMP/go-test-runner/cli-status"
+      bash "$scripts/go-test-runner.sh" wait-cli
+      touch "$RUNNER_TEMP/go-test-runner/build.log"
+      echo 1 > "$RUNNER_TEMP/go-test-runner/status"
+      if bash "$scripts/go-test-runner.sh" wait; then exit 1; fi
     )
     # Neither native producer may fail silently during Node setup.
     (

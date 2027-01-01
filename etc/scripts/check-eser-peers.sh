@@ -4,7 +4,9 @@ set -eu
 root=$PWD
 scratch=$(mktemp -d)
 pack=""
+types=""
 cleanup() {
+  if [ -n "$types" ]; then wait "$types" || true; fi
   if [ -n "$pack" ]; then wait "$pack" || true; fi
   rm -rf "$scratch"
 }
@@ -188,7 +190,17 @@ for (let key of keys) {
 }
 EOF
 node --conditions=react-server --input-type=module -e "import \"eser/laroux/rsc/flight-edge\";import \"eser/laroux/rsc/flight-node\""
-"$root/node_modules/.bin/tsc" --ignoreConfig --module nodenext --target esnext --noEmit --types node,react,react-dom --strict check.ts extensions.ts
+check_types() {
+  "$root/node_modules/.bin/tsc" --ignoreConfig --module nodenext --target esnext --noEmit --types node,react,react-dom --strict check.ts extensions.ts
+}
+# The type checker reads the installed package and two generated sources.
+# Neither changes while laroux builds and serves the app.
+if [ -n "${ESER_PEER_CACHE:-}" ]; then
+  check_types &
+  types=$!
+else
+  check_types
+fi
 node --input-type=module - "$root" <<\EOF
 import * as a from "eser/cli/assets";
 import * as fs from "node:fs/promises";
@@ -241,4 +253,5 @@ for (const mode of ["serve", "dev"]) {
   }
 }
 EOF
+if [ -n "$types" ]; then wait "$types"; types=""; fi
 if [ -n "$pack" ]; then wait "$pack"; pack=""; fi

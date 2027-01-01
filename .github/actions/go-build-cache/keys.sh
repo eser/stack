@@ -14,7 +14,7 @@ case "$GROUP" in
     ;;
   *) echo "Unknown Go cache group: $GROUP" >&2; exit 1 ;;
 esac
-shared="go-objects-v10-${RUNNER_OS}-${ImageOS:-local}-${RUNNER_ARCH}-$(go env GOVERSION)-"
+shared="go-objects-v11-${RUNNER_OS}-${ImageOS:-local}-${RUNNER_ARCH}-$(go env GOVERSION)-"
 owner="$shared$GROUP-"
 digest=$(sha256sum "${files[@]}" | sha256sum | cut -d' ' -f1)
 {

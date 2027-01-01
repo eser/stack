@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -21,22 +20,17 @@ import (
 // ─── test helpers ────────────────────────────────────────────────────────────
 
 type redirectTransport struct {
-	scheme string
-	host   string
-	base   http.RoundTripper
+	server *httptest.Server
 }
 
 func (t *redirectTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	req = req.Clone(req.Context())
-	req.URL.Scheme = t.scheme
-	req.URL.Host = t.host
+	req.URL.Scheme = "http"
+	req.URL.Host = t.server.Listener.Addr().String()
 
-	rt := t.base
-	if rt == nil {
-		rt = http.DefaultTransport
-	}
-
-	return rt.RoundTrip(req)
+	// Closing a parallel test server also closes idle connections on the
+	// default transport. Keep each test on its own server's connection pool.
+	return t.server.Client().Transport.RoundTrip(req)
 }
 
 func newTestAdapter(t *testing.T, handler http.Handler) *Adapter {
@@ -45,13 +39,9 @@ func newTestAdapter(t *testing.T, handler http.Handler) *Adapter {
 	srv := httptest.NewServer(handler)
 	t.Cleanup(srv.Close)
 
-	srvURL, _ := url.Parse(srv.URL)
 	c := newClient("test-bearer-token")
 	c.http = &http.Client{
-		Transport: &redirectTransport{
-			scheme: srvURL.Scheme,
-			host:   srvURL.Host,
-		},
+		Transport: &redirectTransport{server: srv},
 	}
 
 	return &Adapter{client: c}
@@ -682,10 +672,9 @@ func TestClient_RoundTrip_HTTPError(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	srvURL, _ := url.Parse(srv.URL)
 	c := newClient("token")
 	c.http = &http.Client{
-		Transport: &redirectTransport{scheme: srvURL.Scheme, host: srvURL.Host},
+		Transport: &redirectTransport{server: srv},
 	}
 
 	err := c.get(context.Background(), "/tweets/bad", nil)
@@ -707,10 +696,9 @@ func TestClient_RoundTrip_OversizedBody(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	srvURL, _ := url.Parse(srv.URL)
 	c := newClient("token")
 	c.http = &http.Client{
-		Transport: &redirectTransport{scheme: srvURL.Scheme, host: srvURL.Host},
+		Transport: &redirectTransport{server: srv},
 	}
 
 	err := c.get(t.Context(), "/tweets/huge", nil)
@@ -731,10 +719,9 @@ func TestClient_RoundTrip_RateLimit(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	srvURL, _ := url.Parse(srv.URL)
 	c := newClient("token")
 	c.http = &http.Client{
-		Transport: &redirectTransport{scheme: srvURL.Scheme, host: srvURL.Host},
+		Transport: &redirectTransport{server: srv},
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
@@ -833,10 +820,9 @@ func TestClient_PostForm(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	srvURL, _ := url.Parse(srv.URL)
 	c := newClient("")
 	c.http = &http.Client{
-		Transport: &redirectTransport{scheme: srvURL.Scheme, host: srvURL.Host},
+		Transport: &redirectTransport{server: srv},
 	}
 
 	var dst apiTokenResponse
@@ -869,10 +855,9 @@ func TestClient_Delete(t *testing.T) {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 
-	srvURL, _ := url.Parse(srv.URL)
 	c := newClient("token")
 	c.http = &http.Client{
-		Transport: &redirectTransport{scheme: srvURL.Scheme, host: srvURL.Host},
+		Transport: &redirectTransport{server: srv},
 	}
 
 	err := c.delete(context.Background(), "/tweets/del123")

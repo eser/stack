@@ -93,35 +93,44 @@ Use `pnpm ok` for the full local gate. To run the full TypeScript group, use
 `go run ./cmd/eser workflows run -e precommit --group typescript`. The other
 groups are `conventions`, `go-lint` and `go-tests`. Each step belongs to one
 group. Keep native builds in the TypeScript group before consumers and coverage.
-CI splits the Go and TypeScript groups across two runners each. The local
-gate runs both suites in full. To reproduce a shard from the repository root,
-use the following commands with the pinned toolchains installed.
+CI runs the full TypeScript suite on one runner with four test workers, one
+native and WASM build and one LCOV upload. On main pushes the required
+preflight owns the WASM size and dependency checks. Local validation and PRs
+still check both. The laroux smoke job builds host CLIs alongside the bridge,
+then uses the staged eser binary to create and migrate the consumer project.
+
+To reproduce the jobs locally, use the pinned toolchains from the repository
+root.
 
 ```sh
 # Go shard 1 or 2, with Bash and jq
-GORACE=atexit_sleep_ms=0 ESER_GO_TEST_SHARD=1 go run ./cmd/eser workflows run -e precommit --group go-tests
+GOFLAGS=-p=4 GORACE=atexit_sleep_ms=0 ESER_GO_TEST_SHARD=1 go run ./cmd/eser workflows run -e precommit --group go-tests
 
-# TypeScript shard 1 owns the static checks and WASM size limits
-ESER_NODE_TEST_SHARD=1/2 go run ./cmd/eser workflows run -e precommit --group typescript
+# Full TypeScript job
+ESER_NODE_TEST_CONCURRENCY=4 go run ./cmd/eser workflows run -e precommit --group typescript
 
-# TypeScript shard 2 builds its own test dependencies
-make -j2 ajan-lib ajan-wasm
-ESER_NODE_TEST_SHARD=2/2 go run ./cmd/eser workflows run -e precommit --group typescript --only tests
+# Packed laroux consumer
+bash .github/scripts/laroux-smoke.sh
 ```
 
-Both Node shards upload LCOV under distinct names for the same commit. Both
-Go shards discover packages in the root and bridge modules with `go list -race`.
-They start the longest root package and the sequential bridge on opposite
-runners, assign the longest remaining package to the lighter group and run
-`go test -race -count=1 -json`. The plan job shares a single snapshot of
-package milliseconds from the latest successful main push. On a cache miss,
-`.github/scripts/go-times.json` supplies local race measurements from
-`311c3fd8` on macOS arm64 with `-p 4`. Unknown packages start at 500 ms.
-Only the live package list determines membership. Each runner verifies its
-results against its assignment. The timing artifacts expire after 14 days.
+Both Go shards discover packages in the root and bridge modules with
+`go list -race`. The planner assigns the longest root packages first to
+the next available slot across two four-core runners. The second runner
+runs the bridge after its root packages. The planner reserves that time
+on each of its four slots when scheduling the remaining packages. Each runs
+`go test -race -count=1 -json` and verifies the results against its assignment.
+
+On main pushes the validation runners start alongside preflight. Preflight
+publishes one immutable `go-plan` artifact for both Go shards and retries of
+that run. Other events use the plan job. The snapshot uses package times from
+the latest successful main push. If history is unavailable, both runners use
+`.github/scripts/go-times.json`, measured on macOS arm64 with four slots
+after the streaming fixture change. Unknown packages start at 500 ms.
+Only the live package list determines membership. Timing artifacts use the
+`go-times-v2-` prefix and expire after 14 days.
 
 Tag pushes check for a completed, successful push of the same commit to main in
-the same repository and workflow. The latest attempt must contain all six
+the same repository and workflow. The latest attempt must contain all five
 validation jobs, the mux check and preflight. An incomplete run, a missing
 check or an API error runs those checks on the tag. Manual recovery never uses
 this shortcut. Both native builds start independently. The release gate waits
@@ -129,11 +138,12 @@ for them and the required checks before allowing writes. A failed validation
 can therefore consume extra build minutes. The upload job retries each file
 independently with up to four workers and keeps the draft private on failure.
 
-Read **Pipeline timings** in the Actions summary. The first attempt of a main
-push has a target under five minutes. A new tag has a target under ten minutes.
-The report warns when elapsed time reaches the target or runner time exceeds
-the corresponding v6.0.1 baseline. Retries, manual recovery and incomplete runs
-do not count toward these comparisons.
+Read **Pipeline timings** in the Actions summary. Main targets are at most
+135 seconds elapsed and 840 total runner-seconds. The in-progress report
+excludes itself. Check final job durations and the attempt start and finish
+for the complete totals. Fresh tags retain their ten-minute target and
+v6.0.1 runner budget. Only successful first-attempt pushes trigger budget
+comparisons.
 
 | Baseline                                                          | Elapsed | First runner | Total runner time |
 | ----------------------------------------------------------------- | ------: | -----------: | ----------------: |

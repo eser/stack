@@ -74,12 +74,21 @@ plan() {
   jq -Rn --slurpfile seed seed.json --argjson recent "$1" -f "$scripts/go-plan.jq"
 }
 plan '{}' < packages > cold.json
-jq -e 'map(.ms) == [1200,1200] and
+jq -e 'map(.wall) == [1000,1200] and map(.ms) == [1000,1400] and
   ([.[].packages[].pkg] | sort) == ["a","b","bridge","c"]' cold.json >/dev/null
 plan '{"c":3000}' < packages > warm.json
 jq -e '.[0].packages[0].pkg == "c" and .[0].ms == 3000' warm.json >/dev/null
 sort -r packages | plan '{"c":3000}' > reordered.json
 cmp warm.json reordered.json
+# One long package occupies one slot, not a whole runner.
+printf '. a\n. b\n. c\n. d\n. e\n. f\n. g\n. h\n. i\n' |
+  plan '{"a":5000,"b":500,"c":500}' |
+  jq -e 'map(.wall) == [5000,1000] and map(.packages | length) == [4,5]' >/dev/null
+
+# A serial bridge occupies the whole runner after its root tests.
+printf '. a\n. b\n. c\n. d\n. e\n. f\n. g\n. h\n. i\n. j\nother bridge\n' |
+  plan '{"a":500,"b":500,"c":500,"bridge":500}' |
+  jq -e 'map(.wall) == [1000,1000] and map(.packages | length) == [6,5]' >/dev/null
 
 # Simulate the two timing artifacts from one successful push.
 cat > gh <<'MOCK'
@@ -88,13 +97,13 @@ set -eu
 if [ "$1" = api ]; then echo 42; exit 0; fi
 test "$1 $2 $3" = "run download 42"
 dir=${!#}
-mkdir -p "$dir/go-times-1" "$dir/go-times-2"
-echo '{"a":120}' > "$dir/go-times-1/go-times-1.json"
+mkdir -p "$dir/go-times-v2-1" "$dir/go-times-v2-2"
+echo '{"a":120}' > "$dir/go-times-v2-1/go-times-1.json"
 if [ "$MODE" = missing ]; then exit 0; fi
 if [ "$MODE" = invalid ]; then
-  echo '{"b":"invalid"}' > "$dir/go-times-2/go-times-2.json"
+  echo '{"b":"invalid"}' > "$dir/go-times-v2-2/go-times-2.json"
 else
-  echo '{"b":320}' > "$dir/go-times-2/go-times-2.json"
+  echo '{"b":320}' > "$dir/go-times-v2-2/go-times-2.json"
 fi
 MOCK
 chmod +x gh
@@ -103,6 +112,35 @@ test "$(MODE=valid bash "$scripts/go-history.sh")" = '{"a":120,"b":320}'
 for mode in missing invalid; do
   if MODE="$mode" bash "$scripts/go-history.sh"; then exit 1; fi
 done
+
+# Exercise the main plan handoff without a network or real credentials.
+(
+  workflow="$scripts/../workflows/build.yml"
+  extract_step() {
+    sed -n "/^      - name: $1/,/^$/p" "$workflow" |
+      sed '1,/^        run: |$/d; s/^          //'
+  }
+  extract_step 'Freeze the Go test plan' > freeze.sh
+  extract_step 'Wait for the shared snapshot' > wait.sh
+  test -s freeze.sh && test -s wait.sh
+  export GITHUB_RUN_ID=10 GITHUB_OUTPUT="$PWD/outputs" RUNNER_TEMP="$PWD"
+  export GITHUB_API_URL=https://example.invalid GH_TOKEN=fixture
+  printf '#!/bin/sh\necho "$COUNT"\n' > gh
+  printf '#!/bin/sh\necho "$WEIGHTS"\nexit "$STATUS"\n' > timeout
+  printf '#!/bin/sh\necho "$RESPONSE"\n' > curl
+  chmod +x curl gh timeout
+  GITHUB_RUN_ATTEMPT=1 WEIGHTS='{"a":120}' STATUS=0 bash -e freeze.sh
+  grep -Fxq 'upload=true' outputs
+  test "$(cat weights.json)" = '{"a":120}'
+  : > outputs
+  GITHUB_RUN_ATTEMPT=2 COUNT=1 bash -e freeze.sh
+  test ! -s outputs
+  test "$(cat weights.json)" = '{"a":120}'
+  GITHUB_RUN_ATTEMPT=2 COUNT=0 STATUS=1 bash -e freeze.sh
+  test "$(cat weights.json)" = '{}'
+  RESPONSE='{"artifacts":[{"name":"go-plan","expired":false}]}' bash -e wait.sh
+  if RESPONSE='{"artifacts":[]}' bash -e wait.sh >/dev/null; then exit 1; fi
+)
 
 # Only a successful main push for the exact commit and all required jobs counts.
 export GITHUB_REPOSITORY=example/repo GITHUB_SHA=abc123
@@ -120,7 +158,7 @@ cat > trusted.json <<'JSON'
 "path":".github/workflows/build.yml","repository":{"full_name":"example/repo"},
 "head_repository":{"full_name":"example/repo"},"status":"completed","conclusion":"success"}]}
 JSON
-jq -n '{jobs:(["Validate (conventions)", "Validate (typescript-1)", "Validate (typescript-2)", "Validate (go-lint)",
+jq -n '{jobs:(["Validate (conventions)", "Validate (typescript)", "Validate (go-lint)",
   "Validate (go-tests-1)", "Validate (go-tests-2)", "Release Preflight", "Mux Sessions (no JS runtime)"] |
   map({name:.,head_sha:"abc123",status:"completed",conclusion:"success"}))}' > jobs.json
 cp trusted.json runs.json
@@ -134,7 +172,7 @@ echo '{"workflow_runs":[]}' > runs.json
 if bash "$scripts/trusted-main.sh"; then exit 1; fi
 cp trusted.json runs.json
 cp jobs.json complete.json
-for shard in go-tests-1 go-tests-2 typescript-1 typescript-2; do
+for shard in go-tests-1 go-tests-2 typescript; do
   jq --arg name "Validate ($shard)" '.jobs |= map(select(.name != $name))' complete.json > jobs.json
   if bash "$scripts/trusted-main.sh"; then exit 1; fi
 done
@@ -157,6 +195,20 @@ if grep -Fq '[!WARNING]' <<< "$release"; then exit 1; fi
 sed 's/"run_attempt":1/"run_attempt":2/' sample.json > retry.json
 mv retry.json sample.json
 grep -Fq 'No budget comparison' <<< "$(summary refs/heads/main)"
+
+# Parallel jobs can meet the wall clock budget and exceed runner time.
+for count in 7 8; do
+  jq -nc --argjson n "$count" '
+    {event:"push",created_at:"2026-01-01T00:00:00Z",run_attempt:1},
+    {jobs:[range($n) | {name:"Job \(.)",started_at:"2026-01-01T00:00:00Z",
+      completed_at:"2026-01-01T00:02:00Z",conclusion:"success"}]}' > sample.json
+  result=$(summary refs/heads/main)
+  if [ "$count" = 7 ]; then
+    if grep -Fq '[!WARNING]' <<< "$result"; then exit 1; fi
+  else
+    grep -Fq '[!WARNING]' <<< "$result"
+  fi
+done
 
 # Simulate the compiled runner and check the preflight dependency order.
 cat > go <<'MOCK'

@@ -8,7 +8,7 @@ def display_name: .name | gsub("[|\\r\\n]"; " ") | @html;
 def budget:
   if .run_attempt != 1 or .event != "push" then null
   elif env.GITHUB_REF == "refs/heads/main" then
-    {kind:"main", target:300, elapsed:724, runner:1348, run:52890052661}
+    {kind:"main", target:135, runnerTarget:840, elapsed:724, runner:1348, run:52890052661}
   elif (env.GITHUB_REF // "" | startswith("refs/tags/v")) then
     {kind:"release", target:600, elapsed:1291, runner:1326, run:52890233841}
   else null end;
@@ -28,9 +28,13 @@ def budget:
 (if $budget == null then "No budget comparison for this event or retry."
  elif any($jobs[]; .conclusion != "success") then "Incomplete run. No performance comparison."
  else
-   "Target for \($budget.kind) under \($budget.target)s. Compared with [v6.0.1](https://github.com/eser/stack/actions/runs/\($budget.run)), elapsed change \($elapsed - $budget.elapsed)s and runner change \($runner - $budget.runner)s.",
-   (if $elapsed >= $budget.target or $runner > $budget.runner then
-      "> [!WARNING]\n> Elapsed time exceeded the target or runner usage increased. Review the jobs below."
+   (if $budget.kind == "main" then
+      "Main targets are at most \($budget.target)s elapsed and \($budget.runnerTarget)s total runner time, including reporting. This summary is a lower bound."
+    else "Target for release under \($budget.target)s." end),
+   "Compared with [v6.0.1](https://github.com/eser/stack/actions/runs/\($budget.run)), elapsed change \($elapsed - $budget.elapsed)s and runner change \($runner - $budget.runner)s.",
+   (if (if $budget.kind == "main" then $elapsed > $budget.target or $runner > $budget.runnerTarget
+        else $elapsed >= $budget.target or $runner > $budget.runner end) then
+      "> [!WARNING]\n> Elapsed time or total runner time exceeded the budget. Review the jobs below."
     else empty end)
  end),
 "",

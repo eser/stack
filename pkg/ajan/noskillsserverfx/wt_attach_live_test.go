@@ -52,12 +52,13 @@ func startAttachFixture(t *testing.T, allowedOrigins ...string) *attachFixture {
 		GracefulShutdownTimeout: 2 * time.Second,
 	}, logfx.NewLogger(logfx.WithWriter(io.Discard)))
 
-	const pin = "424242"
-
-	require.NoError(t, srv.AuthManager().SetupPIN(pin))
-
-	token, err := srv.AuthManager().Login("127.0.0.1", pin)
+	// These streaming tests need an authenticated session. The separate
+	// attach authentication test exercises PIN setup and login end to end.
+	token, err := generateToken(time.Now())
 	require.NoError(t, err)
+
+	auth := srv.AuthManager()
+	auth.state.Tokens = append(auth.state.Tokens, *token) // isolated server, before Start
 
 	returned := make(chan struct{}, 1)
 

@@ -2,11 +2,19 @@
 ($seed[0] + $recent) as $weights |
 [inputs | split(" ") | {dir: .[0], pkg: .[1]} |
   .ms = ($weights[.pkg] // 500 | if type == "number" then ([1, ., 420000] | sort | .[1]) else 500 end)]
-# The bridge module runs after the root tests. Place it opposite the longest
-# root package before distributing the remaining work.
-| sort_by(-.ms, .pkg)
-| (map(select(.dir == "."))) as $root
-| ($root[:1] + map(select(.dir != ".")) + $root[1:])
-| reduce .[] as $p ([{ms:0, packages:[]}, {ms:0, packages:[]}];
-    (if .[0].ms <= .[1].ms then 0 else 1 end) as $i |
-    .[$i].ms += $p.ms | .[$i].packages += [$p])
+# Fill the four slots on both runners with the longest root packages.
+# Reserve time for the sequential bridge on runner 2 (opposite the longest
+# package). Once all slots are busy, count that delay on every slot there.
+| sort_by(-.ms, .pkg) as $packages
+| ($packages | map(select(.dir != "."))) as $bridge
+| ($bridge | map(.ms) | add // 0) as $delay
+| reduce ($packages[] | select(.dir == ".")) as $p (
+    [{slots:[0,0,0,0], ms:0, delay:0, packages:[]},
+     {slots:[0,0,0,0], ms:0, delay:$delay, packages:[]}];
+    (to_entries | min_by(
+      (.value | if .slots[0] == 0 then 0 else .slots[0] + .delay end),
+      .value.ms, .key) | .key) as $i |
+    .[$i] |= (.slots[0] += $p.ms | .slots |= sort |
+              .ms += $p.ms | .packages += [$p]))
+| .[1].packages += $bridge
+| map(.wall = (.slots[-1] + .delay) | .ms += .delay | del(.slots, .delay))

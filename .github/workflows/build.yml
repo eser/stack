@@ -56,6 +56,9 @@ concurrency:
 
 jobs:
   validation-plan:
+    # Main always runs every check. Preflight supplies its timing snapshot
+    # while validation runners start, so provisioning needs no plan job.
+    if: github.event_name != 'push' || github.ref != 'refs/heads/main'
     name: Select validation source
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 2
@@ -103,18 +106,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group:
-          [
-            conventions,
-            typescript-1,
-            typescript-2,
-            go-lint,
-            go-tests-1,
-            go-tests-2,
-          ]
+        group: [conventions, typescript, go-lint, go-tests-1, go-tests-2]
     # Skipped when resuming a tag's post-publish stages: that tree was already
     # validated by the run that published it.
     if: >-
+      !cancelled() && !failure() &&
       needs.validation-plan.outputs.reuse != 'true' &&
       !(github.event_name == 'workflow_dispatch' && inputs.tag != '' &&
         inputs.stage == 'post-publish')
@@ -125,6 +121,7 @@ jobs:
 
     permissions:
       contents: read
+      actions: read
 
     steps:
       - name: Checkout repository
@@ -136,19 +133,19 @@ jobs:
       # Only Go tests with Node fixtures and TypeScript need the JS workspace.
       # A resumed tag keeps its original environment.
       - name: Setup pnpm
-        if: inputs.tag != '' || startsWith(matrix.group, 'typescript-') || startsWith(matrix.group, 'go-tests-')
+        if: inputs.tag != '' || matrix.group == 'typescript' || startsWith(matrix.group, 'go-tests-')
         # No version: pnpm/action-setup reads packageManager from package.json.
         uses: pnpm/action-setup@v6
 
       - name: Setup Node.js
-        if: inputs.tag != '' || startsWith(matrix.group, 'typescript-') || startsWith(matrix.group, 'go-tests-')
+        if: inputs.tag != '' || matrix.group == 'typescript' || startsWith(matrix.group, 'go-tests-')
         uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
           cache: "pnpm"
 
       - name: Install dependencies
-        if: inputs.tag != '' || startsWith(matrix.group, 'typescript-') || startsWith(matrix.group, 'go-tests-')
+        if: inputs.tag != '' || matrix.group == 'typescript' || startsWith(matrix.group, 'go-tests-')
         run: pnpm install --frozen-lockfile
 
       - name: Setup Go
@@ -164,7 +161,34 @@ jobs:
           cache-dependency-path: |
             go.sum
             pkg/@eserstack/ajan/go.sum
-            ${{ startsWith(matrix.group, 'go-tests-') && '.github/scripts/go-tests.sh' || startsWith(matrix.group, 'typescript-') && 'Makefile' || matrix.group == 'go-lint' && '.golangci.yaml' || 'go.mod' }}
+            ${{ startsWith(matrix.group, 'go-tests-') && '.github/scripts/go-tests.sh' || matrix.group == 'typescript' && 'Makefile' || matrix.group == 'go-lint' && '.golangci.yaml' || 'go.mod' }}
+
+      # The two shards must agree even on a partial rerun. Read the
+      # immutable snapshot for this run after installing the toolchains.
+      - name: Wait for the shared snapshot if preflight started late
+        if: needs.validation-plan.result == 'skipped' && startsWith(matrix.group, 'go-tests-')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for attempt in {1..30}; do
+            if curl -fsS --max-time 5 -H "Authorization: Bearer $GH_TOKEN" \
+              "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=go-plan" |
+              jq -e 'any(.artifacts[]; .name == "go-plan" and .expired == false)' >/dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::Missing shared Go test timings"
+          exit 1
+
+      - name: Load main Go test timings
+        if: needs.validation-plan.result == 'skipped' && startsWith(matrix.group, 'go-tests-')
+        uses: actions/download-artifact@v8
+        with:
+          name: go-plan
+          path: ${{ runner.temp }}/go-plan
+          github-token: ${{ github.token }}
+          run-id: ${{ github.run_id }}
 
       - name: Run validation
         env:
@@ -176,7 +200,7 @@ jobs:
           # A resumed tag may predate sharding or even workflow groups.
           if [ -n "$RESUME_TAG" ] && [ ! -f .github/scripts/go-tests.sh ]; then
             if ! grep -q 'group: go-tests' .eser/manifest.yml; then
-              if [ "$GROUP" = typescript-1 ]; then pnpm ok; fi
+              if [ "$GROUP" = typescript ]; then pnpm ok; fi
               exit 0
             fi
             case "$GROUP" in
@@ -185,19 +209,20 @@ jobs:
             esac
           fi
           case "$GROUP" in
+            typescript)
+              export ESER_NODE_TEST_CONCURRENCY=4
+              if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ]; then
+                export ESER_PREFLIGHT_CHECKS_WASM=1
+              fi
+              ;;
             go-tests-*)
               export GORACE=atexit_sleep_ms=0 ESER_GO_TEST_SHARD="${GROUP##*-}"
-              GROUP=go-tests
-              ;;
-            typescript-*)
-              export ESER_NODE_TEST_SHARD="${GROUP##*-}/2"
-              if [ "$GROUP" = typescript-2 ]; then
-                # The first shard owns size, graph, lint and type checks.
-                make -j2 ajan-lib ajan-wasm
-                go run ./cmd/eser workflows run -e precommit --group typescript --only tests
-                exit 0
+              if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ]; then
+                GO_TEST_TIMES=$(cat "$RUNNER_TEMP/go-plan/weights.json")
+                export GO_TEST_TIMES
               fi
-              GROUP=typescript
+              export GOFLAGS="-p=4"
+              GROUP=go-tests
               ;;
           esac
           go run ./cmd/eser workflows run -e precommit --group "$GROUP"
@@ -207,7 +232,7 @@ jobs:
         uses: actions/upload-artifact@v7
         continue-on-error: true
         with:
-          name: go-times-${{ matrix.group }}
+          name: go-times-v2-${{ matrix.group }}
           path: ${{ runner.temp }}/go-times-*.json
           if-no-files-found: error
           retention-days: 14
@@ -221,7 +246,7 @@ jobs:
         run: make vuln
 
       - name: Upload coverage
-        if: startsWith(matrix.group, 'typescript-') && hashFiles('etc/coverage.lcov') != ''
+        if: matrix.group == 'typescript' && hashFiles('etc/coverage.lcov') != ''
         uses: codecov/codecov-action@v7
         env:
           CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
@@ -238,6 +263,7 @@ jobs:
     name: Mux Sessions (no JS runtime)
     needs: validation-plan
     if: >-
+      !cancelled() && !failure() &&
       needs.validation-plan.outputs.reuse != 'true' &&
       !(github.event_name == 'workflow_dispatch' && inputs.tag != '' &&
         inputs.stage == 'post-publish')
@@ -305,6 +331,7 @@ jobs:
     name: Release Preflight
     needs: validation-plan
     if: >-
+      !cancelled() && !failure() &&
       needs.validation-plan.outputs.reuse != 'true' &&
       ((inputs.tag == '' &&
         (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))) ||
@@ -315,6 +342,7 @@ jobs:
 
     permissions:
       contents: read
+      actions: read
 
     steps:
       - name: Checkout repository
@@ -322,6 +350,30 @@ jobs:
         with:
           fetch-depth: 1
           ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
+
+      - name: Freeze the Go test plan for main
+        id: snapshot
+        if: needs.validation-plan.result == 'skipped'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_RUN_ATTEMPT" != 1 ]; then
+            count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=go-plan" --jq '.total_count')
+            if [ "$count" -gt 0 ]; then exit 0; fi
+          fi
+          echo "upload=true" >> "$GITHUB_OUTPUT"
+          if ! timeout 12 bash .github/scripts/go-history.sh > "$RUNNER_TEMP/weights.json"; then
+            echo '{}' > "$RUNNER_TEMP/weights.json"
+          fi
+
+      - name: Share the plan across both Go shards and retries
+        if: steps.snapshot.outputs.upload == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: go-plan
+          path: ${{ runner.temp }}/weights.json
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Setup pnpm
         # No version: pnpm/action-setup reads packageManager from package.json.
@@ -1380,5 +1432,5 @@ jobs:
           gh api --paginate "$attempt/jobs?per_page=100" >> "$RUNNER_TEMP/timings.json"
           jq -rsf .github/scripts/pipeline-timings.jq "$RUNNER_TEMP/timings.json" > "$GITHUB_STEP_SUMMARY"
           if grep -Fq '> [!WARNING]' "$GITHUB_STEP_SUMMARY"; then
-            echo "::warning::Pipeline exceeded the elapsed target or the v6.0.1 runner usage baseline"
+            echo "::warning::Pipeline exceeded its elapsed or runner time budget"
           fi

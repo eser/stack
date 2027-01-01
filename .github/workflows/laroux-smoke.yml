@@ -47,7 +47,10 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-          cache-dependency-path: go.sum
+          cache-dependency-path: |
+            go.sum
+            pkg/@eserstack/ajan/go.sum
+            .github/scripts/laroux-smoke.sh
 
       - name: Setup pnpm
         # No version: pnpm/action-setup reads packageManager from package.json.
@@ -64,7 +67,12 @@ jobs:
 
       - name: Build the candidate and verify its public extensions
         run: |
-          make -j2 ajan-lib ajan-wasm
-          pnpm -r build
-          node etc/scripts/eser-candidate.ts
-          sh etc/scripts/check-eser-peers.sh
+          if [ -f .github/scripts/laroux-smoke.sh ]; then
+            bash .github/scripts/laroux-smoke.sh
+          else
+            # Standalone callers may select an older ref.
+            make -j2 ajan-lib ajan-wasm
+            pnpm -r build
+            node etc/scripts/eser-candidate.ts
+            sh etc/scripts/check-eser-peers.sh
+          fi

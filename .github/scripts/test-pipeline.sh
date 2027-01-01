@@ -256,7 +256,13 @@ set -eu
 case "$*" in
   "test -race -count=1 github.com/"*) task=full ;;
   "test -race"*) task=race ;;
-  "build "*) task=server ;;
+  "build "*)
+    if [[ -z "$RESUME_TAG" ]]; then
+      [[ "$*" == *"./cmd/noskills-server ./cmd/noskills" ]]
+    else
+      [[ "$*" == *"./cmd/noskills-server" ]]
+    fi
+    task=server ;;
   *shellfx/pty*) task=pty ;;
   *noskillsserverfx*) task=terminal ;;
   *) exit 1 ;;
@@ -285,6 +291,38 @@ MOCK
     : > completed
     RESUME_TAG=v6.0.0 FAIL_TASK=full bash mux.sh >/dev/null
     test "$(sort completed)" = "$(printf '%s\n' pty race server terminal)"
+  )
+  # Both consumers must complete and either failure must fail the macOS job.
+  (
+    sed -n '/^      - name: Verify packed laroux/,/^          exit /p' "$scripts/../workflows/laroux-smoke.yml" |
+      sed '1,/^        run: |$/d; s/^          //' > consumers.sh
+    export ESER_AJAN_LIB_PATH=/native/lib.dylib
+    mkdir consumers
+    export PATH="$PWD/consumers:$PATH"
+    cat > consumers/node <<'MOCK'
+#!/bin/sh
+set -eu
+test "$ESER_AJAN_WASM" = disabled
+test "$ESER_AJAN_LIB_PATH" = /native/lib.dylib
+test "$*" = "etc/scripts/preflight-npm-consumer.ts --require-native"
+echo ffi >> completed
+test "$FAIL_TASK" != ffi
+MOCK
+    chmod +x consumers/node
+    cat > .github/scripts/laroux-smoke.sh <<'MOCK'
+set -eu
+test -z "${ESER_AJAN_LIB_PATH:-}"
+test "$1" = verify
+echo app >> completed
+test "$FAIL_TASK" != app
+MOCK
+    for task in pass app ffi; do
+      : > completed
+      result=pass
+      FAIL_TASK="$task" bash consumers.sh || result=fail
+      if [[ "$task" == pass ]]; then test "$result" = pass; else test "$result" = fail; fi
+      test "$(sort completed)" = "$(printf '%s\n' app ffi)"
+    done
   )
   # A failure on either side of a parallel pair must fail the step. Use
   # the real shell blocks, including the Windows job's Git Bash steps.

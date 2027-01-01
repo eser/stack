@@ -1,0 +1,53 @@
+name: Set up the pinned Node workspace
+description: Reuse the Node distribution, pnpm installation and store across validation jobs
+inputs:
+  seed:
+    description: Save the prepared tools before executing workspace scripts
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - id: pins
+      shell: bash
+      run: |
+        version=$(cat .node-version)
+        [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+        echo "node=$RUNNER_TOOL_CACHE/node/$version" >> "$GITHUB_OUTPUT"
+    - id: tools
+      uses: actions/cache/restore@v5
+      with:
+        path: |
+          ${{ steps.pins.outputs.node }}
+          ~/setup-pnpm
+        key: js-tools-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.node-version', 'package.json', 'pnpm-lock.yaml') }}
+    - if: steps.tools.outputs.cache-hit != 'true'
+      uses: pnpm/action-setup@v6
+    - if: steps.tools.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        printf '%s\n' "${PNPM_HOME:?}" "$(dirname "$(command -v pnpm)")" > "$HOME/setup-pnpm/ci-paths"
+    - if: steps.tools.outputs.cache-hit == 'true'
+      shell: bash
+      run: |
+        { read -r home; read -r bin; } < "$HOME/setup-pnpm/ci-paths"
+        test -x "$bin/pnpm"
+        echo "PNPM_HOME=$home" >> "$GITHUB_ENV"
+        echo "$bin" >> "$GITHUB_PATH"
+    - uses: actions/setup-node@v7
+      with:
+        node-version-file: .node-version
+        cache: ${{ steps.tools.outputs.cache-hit != 'true' && 'pnpm' || '' }}
+        package-manager-cache: false
+    - shell: bash
+      run: |
+        test "$(node -p 'process.versions.node')" = "$(cat .node-version)"
+        test "pnpm@$(pnpm --version)" = "$(node -p 'require("./package.json").packageManager')"
+    - if: inputs.seed == 'true' && steps.tools.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: |
+          ${{ steps.pins.outputs.node }}
+          ~/setup-pnpm
+        key: ${{ steps.tools.outputs.cache-primary-key }}
+    - shell: bash
+      run: pnpm install --frozen-lockfile

@@ -82,6 +82,14 @@ Once both groups pass, packaging reuses the staged host binaries. Local
 `pnpm preflight` runs the same manifest steps sequentially. On main the
 consumer check covers Linux laroux smoke tests, so the separate smoke job
 runs only on macOS. Pull requests retain both platforms.
+Integrity runs the macOS native size and dependency checks during the
+laroux build. Once the candidate is packed, the fresh app and the separate
+npm FFI consumer run concurrently. Linux retains its own FFI job.
+
+Linux FFI and macOS laroux seed the Node distribution and pnpm cache
+before workspace installation. The key includes OS, architecture, Node pin,
+package manifest and lockfile. Consumers check both tool versions and
+always run a frozen install. A miss uses the standard setup actions.
 
 All validation groups use the same Ubuntu ARM pool.
 Conventions and Go lint skip Node and pnpm setup. The conventions cache
@@ -165,10 +173,11 @@ race suite before repeating the targeted race tests without Node.
 Any failure fails the job.
 The pure Go server, golden CLI and release fixtures share dependencies
 compiled with `CGO_ENABLED=0` and `-trimpath`. Both golden and bridge tests use `-race -count=1`.
-The Mux job also runs the full muxfx, vt, noskillsserverfx, cmd/noskills and
-cmd/noskills-server race suites to reuse the server dependencies.
-Conventions runs acpfx, aifx and the packages sharing the connection stack
-(ajan, appcontext and connfx). Edit `.github/scripts/go-conventions.txt`
+The Mux job builds the CLI and server together and runs the noskillsserverfx,
+cmd/noskills and cmd/noskills-server race suites. Conventions schedules
+connfx first, followed by appcontext and ajan. The two weighted Go groups
+cover acpfx, aifx, muxfx and vt with the race detector. The no-Node job
+also keeps its pure Go muxfx and vt tests. Edit `.github/scripts/go-conventions.txt`
 and `.github/scripts/go-mux.txt` to change assignments. These files also
 identify the corresponding Go caches. The planner excludes only the import
 paths in `ESER_GO_MUX_PACKAGES` and `ESER_GO_CONVENTIONS_PACKAGES` and the

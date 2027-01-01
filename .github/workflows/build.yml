@@ -189,20 +189,24 @@ jobs:
 
       # Only Go tests with Node fixtures and TypeScript need the JS workspace.
       # A resumed tag keeps its original environment.
+      - name: Restore the pinned Node workspace
+        if: inputs.tag == '' && (matrix.group == 'typescript' || startsWith(matrix.group, 'go-tests-'))
+        uses: ./.github/actions/setup-js
+
       - name: Setup pnpm
-        if: inputs.tag != '' || matrix.group == 'typescript' || startsWith(matrix.group, 'go-tests-')
+        if: inputs.tag != ''
         # No version: pnpm/action-setup reads packageManager from package.json.
         uses: pnpm/action-setup@v6
 
       - name: Setup Node.js
-        if: inputs.tag != '' || matrix.group == 'typescript' || startsWith(matrix.group, 'go-tests-')
+        if: inputs.tag != ''
         uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
           cache: "pnpm"
 
       - name: Install dependencies
-        if: inputs.tag != '' || matrix.group == 'typescript' || startsWith(matrix.group, 'go-tests-')
+        if: inputs.tag != ''
         run: pnpm install --frozen-lockfile
 
       # The two shards must agree even on a partial rerun. Read the
@@ -408,7 +412,10 @@ jobs:
 
           pattern='TestMuxSession|TestMuxWorker|TestBrowserTerminal'
           status=0
-          CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$RUNNER_TEMP/noskills-server" ./cmd/noskills-server || status=1
+          # Share one build graph for the server and the CLI used by the golden fixtures.
+          targets=(./cmd/noskills-server)
+          if [ -z "$RESUME_TAG" ]; then targets+=(./cmd/noskills); fi
+          CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o "$RUNNER_TEMP/" "${targets[@]}" || status=1
           CGO_ENABLED=0 go test -trimpath -count=1 ./pkg/ajan/shellfx/pty/ ./pkg/ajan/muxfx/... || status=1
           CGO_ENABLED=0 go test -trimpath -count=1 -run "$pattern" -v ./pkg/ajan/noskillsserverfx/ || status=1
           # Reuse the full suite's race objects without competing for compilation.
@@ -472,17 +479,24 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Restore the pinned Node workspace
+        if: inputs.tag == '' && github.ref == 'refs/heads/main'
+        uses: ./.github/actions/setup-js
+
       - name: Setup pnpm
         # No version: pnpm/action-setup reads packageManager from package.json.
+        if: inputs.tag != '' || github.ref != 'refs/heads/main'
         uses: pnpm/action-setup@v6
 
       - name: Setup Node.js
+        if: inputs.tag != '' || github.ref != 'refs/heads/main'
         uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
           cache: "pnpm"
 
       - name: Install dependencies
+        if: inputs.tag != '' || github.ref != 'refs/heads/main'
         run: pnpm install --frozen-lockfile
 
       - name: Setup Go
@@ -597,65 +611,23 @@ jobs:
 
   # ── Cross-runtime testing ──────────────────────────────────
   cross-runtime-test:
-    name: Cross-Runtime Test (node on ${{ matrix.os }})
-    # Skipped on tags: nothing in the release chain depends on this matrix, and
-    # two more runners per tag is real cost. Note this is a cost trade, not a
-    # guarantee -- the branch run covering this commit may still be running (or
-    # failing) when the tag run publishes. `validate` is the gate that holds.
+    name: Cross-Runtime Test (node on ubuntu-24.04-arm)
+    # The macOS consumer runs alongside the packed laroux app.
     if: "!startsWith(github.ref, 'refs/tags/') && inputs.tag == ''"
-    # One GitHub-hosted image per OS in the matrix: the job exists to prove the
-    # FFI loads on stock Node installs, not on our own setup.
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
-
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04-arm, macos-latest]
-
     permissions:
       contents: read
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-js
         with:
-          fetch-depth: 1
-          ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.ref }}
-
-      - name: Setup pnpm
-        # No version: pnpm/action-setup reads packageManager from package.json.
-        uses: pnpm/action-setup@v6
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
+          seed: "true"
+      - uses: actions/setup-go@v7
         with:
-          node-version-file: .node-version
-          cache: "pnpm"
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Setup Go
-        uses: actions/setup-go@v7
-        with:
-          # go.mod, not "stable": a new Go minor lands on the runner before the
-          # pinned golangci-lint can parse it, and Validate then dies inside
-          # staticcheck on the standard library rather than on our code.
           go-version-file: go.mod
-          cache: true
           cache-dependency-path: go.sum
-
-      # On macOS ajan-lib-check already builds its ajan-lib prerequisite.
-      - name: Build Go shared library (native)
-        if: runner.os != 'macOS'
-        run: make ajan-lib
-
-      # TASK-279: the darwin/arm64 library stays within its 14 MB budget and
-      # links no vendor AI SDK or gRPC. The macOS row runs it.
-      - name: Check the native library's size and links
-        if: runner.os == 'macOS'
-        run: make ajan-lib-check
+      - run: make ajan-lib
 
       # The bridge loads the way a library that depends on it gets it:
       # @eserstack/ajan packed, installed with npm into a scratch project
@@ -666,7 +638,7 @@ jobs:
       - name: Verify FFI — @eserstack/ajan from an npm install
         env:
           ESER_AJAN_WASM: disabled
-          ESER_AJAN_LIB_PATH: ${{ github.workspace }}/pkg/@eserstack/ajan/dist/${{ runner.arch == 'ARM64' && 'aarch64' || 'x86_64' }}-${{ runner.os == 'macOS' && 'darwin' || 'linux' }}/libeser_ajan.${{ runner.os == 'macOS' && 'dylib' || 'so' }}
+          ESER_AJAN_LIB_PATH: ${{ github.workspace }}/pkg/@eserstack/ajan/dist/aarch64-linux/libeser_ajan.so
         run: node etc/scripts/preflight-npm-consumer.ts --require-native
 
   # ── laroux from the packed packages ────────────────────────
@@ -684,6 +656,7 @@ jobs:
     uses: ./.github/workflows/laroux-smoke.yml
     with:
       # The Linux preflight already runs check-eser-peers.sh on this commit.
+      macos-ffi: true
       linux-in-preflight: ${{ github.ref == 'refs/heads/main' }}
 
   # ── Windows ─────────────────────────────────────────────────────

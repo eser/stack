@@ -198,9 +198,9 @@ Developer runs:  eser codebase release patch
 │  ├─ validate            pnpm ok, the Go eser (Node + Go)    │
 │  ├─ preflight           pnpm preflight, on main only        │
 │  ├─ mux-no-js-runtime   mux sessions with no Node on PATH   │
-│  ├─ cross-runtime-test  node × linux / macos                │
+│  ├─ cross-runtime-test  native FFI on Linux                 │
 │  ├─ laroux-smoke        packed laroux app: dev, build and   │
-│  │                      serve × linux / macos               │
+│  │                      serve, plus native FFI on macOS     │
 │  └─ windows-smoke       compiles the Windows artifacts and  │
 │                         runs etc/scripts/install.ps1        │
 └─────────────────────────────────────────────────────────────┘

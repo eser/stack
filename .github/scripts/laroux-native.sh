@@ -12,7 +12,9 @@ build() {
     done
   ) &
   cli=$!
-  make -j2 ajan-lib ajan-wasm || status=1
+  local target=ajan-lib
+  if [ "${CHECK_MACOS_FFI:-}" = true ]; then target=ajan-lib-check; fi
+  make -j2 "$target" ajan-wasm || status=1
   wait "$cli" || status=1
   return "$status"
 }

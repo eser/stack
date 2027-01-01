@@ -4,6 +4,10 @@ name: laroux Smoke Test
 on:
   workflow_call:
     inputs:
+      macos-ffi:
+        description: "Check the native library and npm consumer on macOS."
+        type: boolean
+        default: false
       linux-in-preflight:
         description: "The caller runs the Linux consumer in Release Preflight."
         type: boolean
@@ -26,6 +30,8 @@ jobs:
     # stock Node installs, as cross-runtime-test does for @eserstack/ajan.
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
+    env:
+      CHECK_MACOS_FFI: ${{ inputs.macos-ffi && matrix.os == 'macos-latest' }}
 
     strategy:
       fail-fast: false
@@ -58,17 +64,26 @@ jobs:
         if: hashFiles('.github/scripts/laroux-native.sh') != ''
         run: bash .github/scripts/laroux-native.sh start
 
+      - name: Restore the pinned Node workspace
+        if: env.CHECK_MACOS_FFI == 'true'
+        uses: ./.github/actions/setup-js
+        with:
+          seed: "true"
+
       - name: Setup pnpm
         # No version: pnpm/action-setup reads packageManager from package.json.
+        if: env.CHECK_MACOS_FFI != 'true'
         uses: pnpm/action-setup@v6
 
       - name: Setup Node.js
+        if: env.CHECK_MACOS_FFI != 'true'
         uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
           cache: "pnpm"
 
       - name: Install dependencies
+        if: env.CHECK_MACOS_FFI != 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Build and pack the candidate
@@ -86,5 +101,17 @@ jobs:
           fi
 
       - name: Verify public extensions in a fresh laroux app
-        if: hashFiles('.github/scripts/laroux-native.sh') != ''
+        if: env.CHECK_MACOS_FFI != 'true' && hashFiles('.github/scripts/laroux-native.sh') != ''
         run: bash .github/scripts/laroux-smoke.sh verify
+
+      - name: Verify packed laroux and native FFI consumers on macOS
+        if: env.CHECK_MACOS_FFI == 'true'
+        env:
+          ESER_AJAN_LIB_PATH: ${{ github.workspace }}/pkg/@eserstack/ajan/dist/${{ runner.arch == 'ARM64' && 'aarch64' || 'x86_64' }}-darwin/libeser_ajan.dylib
+        run: |
+          status=0
+          ESER_AJAN_WASM=disabled node etc/scripts/preflight-npm-consumer.ts --require-native &
+          ffi=$!
+          env -u ESER_AJAN_LIB_PATH bash .github/scripts/laroux-smoke.sh verify || status=1
+          wait "$ffi" || status=1
+          exit "$status"

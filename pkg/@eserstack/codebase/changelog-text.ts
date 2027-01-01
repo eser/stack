@@ -1,7 +1,6 @@
 // Copyright 2023-present Eser Ozvataf and other contributors. All rights reserved. Apache-2.0 license.
 /**
- * CHANGELOG.md parsing with no imports, so a release job can extract notes
- * with a bare `node` and nothing installed from a registry.
+ * Dependency-free CHANGELOG.md parsing for JavaScript consumers.
  *
  * @module
  */

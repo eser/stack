@@ -31,7 +31,6 @@
     "apps/",
     "docs/",
     "etc/temp/",
-    "etc/scripts/ffi-client.template.ts",
     "third-party/",
     ".eser/recipes/",
     "**/node_modules/",

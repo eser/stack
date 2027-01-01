@@ -355,15 +355,13 @@ func TestForwardReachesTheWorkspaceCLIs(t *testing.T) {
 // TestForwardReachesThePackedCLIs runs `eser posts --help`, `eser laroux
 // --help` and `eser noskills --help` against the bins that npm installed from
 // the packed packages into the directory ESER_PACKED_BINS names, through
-// ESER_PLUGIN_PATH as the npm launcher passes it. The plugin-bins preflight
-// (etc/scripts/preflight-plugin-bins.ts) installs the packages and sets it;
-// without it the test is skipped.
+// ESER_PLUGIN_PATH as the npm launcher passes it. Set this directory for manual legacy launcher checks.
 func TestForwardReachesThePackedCLIs(t *testing.T) {
 	t.Parallel()
 
 	bins := os.Getenv("ESER_PACKED_BINS")
 	if bins == "" {
-		t.Skip("ESER_PACKED_BINS is not set; the plugin-bins preflight sets it")
+		t.Skip("ESER_PACKED_BINS is not set")
 	}
 
 	cases := []struct {

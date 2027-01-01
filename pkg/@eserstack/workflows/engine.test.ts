@@ -560,3 +560,45 @@ nodeTest.test(
     assert.assert(got.length > 0);
   },
 );
+
+nodeTest.test(
+  "group intersects only and is never passed to a JS callback",
+  async () => {
+    const tools = registry.createRegistry();
+    const calls: string[] = [];
+    tools.registerAll(
+      [passingTool, passingTool2].map((tool) => ({
+        ...tool,
+        run: (
+          options: Record<string, unknown>,
+          context: WorkflowToolContext,
+        ) => {
+          assert.assertEquals(options["group"], undefined);
+          calls.push(tool.name);
+          return tool.run(options, context);
+        },
+      })),
+    );
+    const wf = {
+      id: "groups",
+      on: ["test"],
+      steps: [
+        { "pass-tool-2": { group: "fast" } },
+        { "pass-tool": { group: "slow" } },
+        { "pass-tool": { group: "fast" } },
+      ],
+    } as const;
+    for (const only of [undefined, "pass-tool", "absent"]) {
+      // Compare callback order across runs.
+      // oxlint-disable-next-line no-await-in-loop
+      const answer = await task.runTask(
+        engine.runWorkflow(wf, tools, {
+          group: "fast",
+          ...(only === undefined ? {} : { only }),
+        }),
+      );
+      assert.assertEquals(results.isFail(answer), only === "absent");
+    }
+    assert.assertEquals(calls, ["pass-tool-2", "pass-tool", "pass-tool"]);
+  },
+);

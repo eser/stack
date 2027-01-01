@@ -5,14 +5,12 @@
  * it and parses JSON and JSONC (`pkg/ajan/configfx`), through the
  * `@eserstack/ajan` bridge, the native library or its WASM build; the
  * functions throw or reject with the bridge's load error when neither loads.
- * YAML and TOML text comes back from Go and is decoded here, with `yaml` and
- * `smol-toml`.
+ * Go decodes portable scalar maps. Other YAML and TOML documents load the
+ * host parser on demand to preserve its richer value types.
  *
  * @module
  */
 
-import * as toml from "smol-toml";
-import * as yaml from "yaml";
 import * as crossRuntime from "@eserstack/standards/cross-runtime";
 import * as ffiFile from "../adapters/ffi/file.ts";
 import * as primitives from "./primitives.ts";
@@ -142,13 +140,15 @@ export const parse = async <T>(
     formatFinal === primitives.FileFormats.Yaml ||
     formatFinal === primitives.FileFormats.Toml
   ) {
+    if (parsed.text === undefined && parsed.content !== undefined)
+      return { content: parsed.content as T, filepath, format: formatFinal };
     const text = parsed.text ?? "";
 
     try {
       return {
         content: (formatFinal === primitives.FileFormats.Yaml
-          ? yaml.parse(text)
-          : toml.parse(text)) as T,
+          ? (await import("yaml")).parse(text)
+          : (await import("smol-toml")).parse(text)) as T,
         filepath: filepath,
         format: formatFinal,
       };

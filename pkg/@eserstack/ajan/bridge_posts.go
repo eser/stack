@@ -247,7 +247,40 @@ func postToJSON(p *postsfx.Post) *postsPostJSON {
 	}
 }
 
+// Fetching the parent keeps platform-specific references inside postsfx.
+func bridgePostsByID(requestJSON string, reply bool) string {
+	var req struct {
+		Handle   string
+		ID       string
+		Platform postsfx.Platform
+		Text     string
+	}
+	var res postsPostResponse
+	if err := json.Unmarshal([]byte(requestJSON), &req); err != nil {
+		res.Error = err.Error()
+		return marshalResponse(res)
+	}
+	svc, err := getPostsHandle(req.Handle)
+	if err != nil {
+		res.Error = err.Error()
+		return marshalResponse(res)
+	}
+	ctx := context.Background()
+	post, err := svc.GetPost(ctx, postsfx.PostID(req.ID), req.Platform)
+	if err == nil && reply {
+		post, err = svc.ReplyToPost(ctx, postsfx.ReplyOptions{Text: req.Text, InReplyToPost: post})
+	}
+	if err != nil {
+		res.Error = err.Error()
+	} else {
+		res.Post = postToJSON(post)
+	}
+	return marshalResponse(res)
+}
+
 func init() {
+	register("postsGetPost", func(req string) string { return bridgePostsByID(req, false) })
+	register("postsReply", func(req string) string { return bridgePostsByID(req, true) })
 	registerShutdownDrain(drainPostsHandles)
 	register("postsCreateService", bridgePostsCreateService)
 	register("postsCompose", bridgePostsCompose)

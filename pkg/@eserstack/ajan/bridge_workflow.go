@@ -24,6 +24,7 @@ type workflowRunRequest struct {
 	Root         string             `json:"root"`
 	Event        string             `json:"event,omitempty"`
 	WorkflowID   string             `json:"workflowId,omitempty"`
+	Group        string             `json:"group,omitempty"`
 	Only         string             `json:"only,omitempty"`
 	// Manifest is the text of a .eser/manifest.yml; when set, its workflows
 	// (in the manifest's own step format) replace Workflows.
@@ -46,6 +47,7 @@ type workflowDefInput struct {
 }
 
 type workflowStepInput struct {
+	Group           string          `json:"group,omitempty"`
 	Options         map[string]any  `json:"options,omitempty"`
 	InputSchema     json.RawMessage `json:"inputSchema,omitempty"`
 	Name            string          `json:"name"`
@@ -137,6 +139,7 @@ func bridgeWorkflowRun(requestJSON string) string {
 
 			cfg := workflowfx.StepConfig{ //nolint:exhaustruct
 				Name:            s.Name,
+				Group:           s.Group,
 				Options:         opts,
 				ContinueOnError: s.ContinueOnError,
 				Bypass:          s.Bypass,
@@ -173,6 +176,7 @@ func bridgeWorkflowRun(requestJSON string) string {
 		Fix:            req.Fix,
 		DryRun:         req.DryRun,
 		Args:           req.Args,
+		Group:          req.Group,
 		Only:           req.Only,
 		ChangedFiles:   req.ChangedFiles,
 		DefaultTimeout: defaultTimeout,

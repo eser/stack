@@ -97,12 +97,14 @@ export const newProject = (
     async (ctx: HandlerContext) => {
       try {
         const canUseFfi =
-          input.interactive !== true && input.skipPostInstall !== true;
+          input.interactive !== true &&
+          input.skipPostInstall !== true &&
+          input.local !== true;
 
-        await ffiClient.ensureLib();
+        if (canUseFfi) await ffiClient.ensureLib();
         const lib = canUseFfi ? ffiClient.getLib() : null;
 
-        if (lib !== null) {
+        if (lib?.backend === "native") {
           const goResult = (await lib.call("kitNewProject", {
             templateName: input.templateName,
             projectName: input.projectName,
@@ -118,6 +120,7 @@ export const newProject = (
               postInstallRan: string[];
             }>;
             error?: string;
+            registryError?: boolean;
           };
 
           if (goResult.error === undefined && goResult.recipes !== undefined) {
@@ -165,9 +168,8 @@ export const newProject = (
             });
           }
 
-          // Only the bridge's error for this template means it is absent. Any
-          // other error, such as a registry that cannot be read, falls
-          // through to the TypeScript path, which reports it with its cause.
+          // Only registry reads can be retried to preserve the JS error cause.
+          // Never replay an application that may already have written files.
           if (
             goResult.error?.startsWith(
               `template '${input.templateName}' not found`,
@@ -178,6 +180,8 @@ export const newProject = (
               message: goResult.error,
             });
           }
+          if (!goResult.registryError)
+            throw new Error(goResult.error ?? "Missing kit result");
         }
 
         const registry = await registryFetcher.loadRegistry(

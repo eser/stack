@@ -152,8 +152,8 @@ const stagePackage = async (
 };
 
 const main = async (): Promise<void> => {
-  const workspace = await migration.workspace();
-  const map = migration.inventory(workspace);
+  const map = await migration.inventory();
+  const workspace = map.workspace;
   const version = (
     await fs.readTextFile(path.join(migration.root, "VERSION"))
   ).trim();

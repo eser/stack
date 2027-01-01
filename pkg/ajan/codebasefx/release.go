@@ -318,26 +318,9 @@ func SyncReleaseNotes(ctx context.Context, env *ReleaseEnv, repo, tag string, cr
 		return "", "", fmt.Errorf("read CHANGELOG.md: %w", err)
 	}
 
-	entries := ParseChangelogText(string(data))
-	if len(entries) == 0 {
-		return "", "", errors.New("no release headings found in CHANGELOG.md") //nolint:err113
-	}
-
-	target := entries[0].Tag
-	if tag != "" {
-		target = NormalizeTag(tag)
-	}
-
-	var entry *ChangelogEntry
-
-	for i := range entries {
-		if entries[i].Tag == target {
-			entry = &entries[i]
-		}
-	}
-
-	if entry == nil {
-		return target, "", fmt.Errorf("no matching changelog section found for %s", target) //nolint:err113
+	target, body, err := ReleaseBody(string(data), tag, repo)
+	if err != nil {
+		return target, "", err
 	}
 
 	notes, err := os.CreateTemp("", "eserstack-release-*.md")
@@ -346,7 +329,7 @@ func SyncReleaseNotes(ctx context.Context, env *ReleaseEnv, repo, tag string, cr
 	}
 	defer func() { _ = os.Remove(notes.Name()) }()
 
-	if _, err := notes.WriteString(entry.Notes); err != nil {
+	if _, err := notes.WriteString(body); err != nil {
 		return target, "", fmt.Errorf("write the notes: %w", err)
 	}
 

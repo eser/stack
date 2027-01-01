@@ -119,15 +119,13 @@ workflows:
             # Release tooling: runs from a fresh checkout after publish and must
             # not depend on the workspace it just released.
             - "etc/scripts/preflight-npm-consumer.ts"
-            - "etc/scripts/preflight-npm-launchers.ts"
             # Run on a bare node with built-ins only, so they cannot import the
-            # cross-runtime layer: a Claude Code hook, the skill validator, the
-            # release-notes CI step, and the eser and noskills npm launchers,
+            # cross-runtime layer: a Claude Code hook, the skill validator,
+            # and the eser and noskills npm launchers,
             # which start before every `npx eser` and `npx noskills` hook and
             # depend on nothing but their binary and its plugins.
             - ".agents/hooks/decision-nudge.js"
             - ".agents/skills/eser-rules-manager/scripts/validate-skills.ts"
-            - "etc/scripts/release-notes-from-changelog.ts"
             - "pkg/@eserstack/eser-bin/"
             - "pkg/@eserstack/noskills-bin/"
             # The opt-in leak check of the test seam diffs

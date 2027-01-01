@@ -103,6 +103,7 @@ export type {
 // A tool that runs a workflow on the Go engine as one step
 export {
   createGoWorkflowTool,
+  runGoWorkflow,
   GO_WORKFLOW_TOOL,
   toolResultOfGoWorkflow,
 } from "./go-workflow-tool.ts";

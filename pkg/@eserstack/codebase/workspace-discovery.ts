@@ -23,6 +23,7 @@
  * @module
  */
 
+import * as ffi from "./ffi-client.ts";
 import * as patterns from "@eserstack/standards/patterns";
 import { runtime } from "@eserstack/standards/cross-runtime";
 import * as pkg from "./package/mod.ts";
@@ -173,4 +174,24 @@ export const getWorkspace = (
   root: string = ".",
 ): Promise<[PackageConfig, WorkspaceModule[]]> => {
   return pkg.getWorkspaceModules(root);
+};
+
+/** Raw npm metadata in codebasefx order, including private packages.
+ * Use discoverPackages for JS configuration loaders and extension handling.
+ */
+export const discoverWorkspaceMetadata = async (
+  root: string = ".",
+): Promise<
+  readonly {
+    readonly name: string;
+    readonly path: string;
+    readonly manifest: Readonly<Record<string, unknown>>;
+  }[]
+> => {
+  const lib = await ffi.requireLib();
+  const answer = await lib.call("codebaseWorkspace", {
+    root: runtime.path.resolve(root),
+  });
+  if (answer.error) throw new Error(answer.error);
+  return answer.packages ?? [];
 };

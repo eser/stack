@@ -14,7 +14,7 @@
  * runWorkflow(workflow, registry, options)
  *   │
  *   ├─ For each step:
- *   │   ├─ resolveStep() → { name, options, continueOnError, timeout }
+ *   │   ├─ resolveStep() → { name, options, continueOnError, timeout, group }
  *   │   ├─ Lookup tool in registry
  *   │   ├─ Merge step options + run options
  *   │   ├─ Run tool with { timeoutMs, signal }; on timeout abort the signal,
@@ -140,17 +140,26 @@ const stepDisplayName = (step: ResolvedStep): string | undefined => {
 const stepMatches = (step: ResolvedStep, name: string): boolean =>
   step.name === name || stepDisplayName(step) === name;
 
+const selects = (step: ResolvedStep, options: RunOptions): boolean =>
+  (options.group === undefined ||
+    options.group === "" ||
+    step.group === options.group) &&
+  (options.only === undefined || stepMatches(step, options.only));
+
 /**
- * Fail when `options.only` is set and no step of `workflows` matches it, so a
+ * Fail when a selection is set and no step of `workflows` matches it, so a
  * filter that selects nothing never reads as a passing run. Only the declared
  * steps count; the check runs across every workflow of the run, as one
  * workflow of an event may hold the step and another not.
  */
-const checkOnly = (
+const checkSelection = (
   workflows: readonly WorkflowDefinition[],
   options: RunOptions,
 ): WorkflowError | null => {
-  if (options.only === undefined) {
+  if (
+    options.only === undefined &&
+    (options.group === undefined || options.group === "")
+  ) {
     return null;
   }
 
@@ -158,7 +167,7 @@ const checkOnly = (
   for (const workflow of workflows) {
     for (const stepConfig of workflow.steps) {
       const resolved = resolveStep(stepConfig);
-      if (stepMatches(resolved, options.only)) {
+      if (selects(resolved, options)) {
         return null;
       }
 
@@ -166,6 +175,11 @@ const checkOnly = (
     }
   }
 
+  if (options.group !== undefined && options.group !== "") {
+    return workflowError(
+      `No step matches --group '${options.group}'${options.only === undefined ? "" : " --only " + options.only}. Steps: ${joinOrNone(names, ", ")}`,
+    );
+  }
   return workflowError(
     `No step matches --only '${options.only}': pass a tool name or a shell ` +
       `step's name. Steps: ${joinOrNone(names, ", ")}`,
@@ -282,11 +296,14 @@ export const resolveStep = (step: WorkflowStepConfig): ResolvedStep => {
 
   const [name, rawOptions] = entries[0]!;
   const options: Record<string, unknown> = {};
+  let group: string | undefined;
   let continueOnError = false;
   let timeout: number | undefined;
 
   for (const [key, value] of Object.entries(rawOptions)) {
-    if (key === "continueOnError") {
+    if (key === "group") {
+      if (typeof value === "string" && value !== "") group = value;
+    } else if (key === "continueOnError") {
       continueOnError = value === true;
     } else if (key === "timeout") {
       // The config gives seconds; the engine works in milliseconds.
@@ -296,7 +313,13 @@ export const resolveStep = (step: WorkflowStepConfig): ResolvedStep => {
     }
   }
 
-  return { name, options, continueOnError, timeout };
+  return {
+    name,
+    options,
+    continueOnError,
+    timeout,
+    ...(group === undefined ? {} : { group }),
+  };
 };
 
 /**
@@ -311,6 +334,17 @@ export const resolveStep = (step: WorkflowStepConfig): ResolvedStep => {
  * @returns Task wrapping the workflow execution
  */
 export const runWorkflow = (
+  workflow: WorkflowDefinition,
+  registry: Registry,
+  options: RunOptions = {},
+): task.Task<WorkflowResult, WorkflowError> =>
+  task.task<WorkflowResult, WorkflowError>(async () => {
+    const error = checkSelection([workflow], options);
+    if (error !== null) return results.fail(error);
+    return await task.runTask(runSteps(workflow, registry, options));
+  });
+
+const runSteps = (
   workflow: WorkflowDefinition,
   registry: Registry,
   options: RunOptions = {},
@@ -337,8 +371,7 @@ export const runWorkflow = (
     for (const stepConfig of workflow.steps) {
       const resolved = resolveStep(stepConfig);
 
-      // Filter by --only flag
-      if (options.only !== undefined && !stepMatches(resolved, options.only)) {
+      if (!selects(resolved, options)) {
         continue;
       }
 
@@ -519,12 +552,12 @@ export const runWorkflowWithConfig = (
     }
 
     const resolved = resolveIncludes(workflow, config.workflows);
-    const onlyError = checkOnly([resolved], options);
+    const onlyError = checkSelection([resolved], options);
     if (onlyError !== null) {
       return results.fail(onlyError);
     }
 
-    return await task.runTask(runWorkflow(resolved, registry, options));
+    return await task.runTask(runSteps(resolved, registry, options));
   });
 
 /**
@@ -560,7 +593,7 @@ export const runByEvent = (
     const resolvedWorkflows = matching.map((workflow) =>
       resolveIncludes(workflow, workflows),
     );
-    const onlyError = checkOnly(resolvedWorkflows, options);
+    const onlyError = checkSelection(resolvedWorkflows, options);
     if (onlyError !== null) {
       return results.fail(onlyError);
     }
@@ -570,9 +603,7 @@ export const runByEvent = (
       // Workflows run one at a time on purpose: in fix mode they change the
       // same files, and the first failing workflow stops the run.
       // oxlint-disable-next-line no-await-in-loop
-      const result = await task.runTask(
-        runWorkflow(resolved, registry, options),
-      );
+      const result = await task.runTask(runSteps(resolved, registry, options));
       if (results.isFail(result)) return result;
       workflowResults.push(result.value);
     }

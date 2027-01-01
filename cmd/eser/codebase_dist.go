@@ -7,6 +7,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -288,6 +289,41 @@ func distCommand(e *env) *clifx.Command {
 						_, _ = fmt.Fprintln(e.stderr, note)
 					}
 					_, _ = fmt.Fprint(e.stdout, result)
+					return nil
+				},
+			},
+			{
+				Name: "release-notes", Short: "Render a changelog section as GitHub release notes",
+				Flags: func(fs *flag.FlagSet) {
+					fs.String("file", "CHANGELOG.md", "changelog path")
+					fs.String("tag", "", "release tag")
+					fs.String("repo", "eser/stack", "GitHub owner/repository")
+				},
+				Run: func(c *clifx.Context) error {
+					data, err := fs.ReadFile(os.DirFS(e.cwd), filepath.ToSlash(c.String("file")))
+					if err != nil {
+						return fmt.Errorf("read changelog: %w", err)
+					}
+					_, body, err := codebasefx.ReleaseBody(string(data), c.String("tag"), c.String("repo"))
+					if err != nil {
+						return err
+					}
+					if _, err := fmt.Fprint(e.stdout, body); err != nil {
+						return fmt.Errorf("write release notes: %w", err)
+					}
+					return nil
+				},
+			},
+			{
+				Name: "inventory", Short: "Write the public npm migration map and package metadata",
+				Run: func(_ *clifx.Context) error {
+					metadata, err := codebasefx.DistributionMetadata(os.DirFS(filepath.Join(e.cwd, "pkg/@eserstack")))
+					if err != nil {
+						return err
+					}
+					if err := json.NewEncoder(e.stdout).Encode(metadata); err != nil {
+						return fmt.Errorf("write inventory: %w", err)
+					}
 					return nil
 				},
 			},

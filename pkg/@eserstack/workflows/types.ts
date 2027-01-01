@@ -22,6 +22,7 @@ export type WorkflowStepConfig =
  * extracted from the step config and consumed by the engine, not passed to the tool.
  */
 export type ResolvedStep = {
+  readonly group?: string;
   readonly name: string;
   readonly options: Record<string, unknown>;
   /** If true, tool errors are caught and reported as a failed step instead of crashing the workflow. Default: false. */
@@ -160,6 +161,8 @@ export type RunOptions = {
    * `runByEvent` and `runWorkflowWithConfig` fail and name the filter.
    */
   readonly only?: string;
+  /** Select this group, intersecting it with only when both are set. */
+  readonly group?: string;
   /**
    * Timeout for steps that set none, in milliseconds: above 0 and at most
    * 2147483647. Default: 60000 (60s).

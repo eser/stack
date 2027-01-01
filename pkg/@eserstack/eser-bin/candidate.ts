@@ -5,9 +5,6 @@ import * as child from "node:child_process";
 import * as path from "node:path";
 import * as assets from "./assets.ts";
 import * as process from "node:process";
-import * as loggingConfig from "@eserstack/logging/config";
-import * as loggingSinks from "@eserstack/logging/sinks";
-import * as streams from "@eserstack/streams";
 import * as skills from "./skills/command.ts";
 import * as cli from "./dispatch.ts";
 import * as launcher from "./launcher.ts";
@@ -61,18 +58,8 @@ for (const [name, file] of [
 const forward: cli.Command = async (args) =>
   launch(await fetchAsset("eser"), args);
 
-export const main = async (args: readonly string[]): Promise<number> => {
-  const errors = streams.output({ sink: streams.sinks.stderr() });
-  try {
-    await loggingConfig.configure({
-      sinks: { stderr: loggingSinks.getOutputSink(errors) },
-      loggers: [{ category: "eser.cli", sinks: ["stderr"] }],
-    });
-    return await cli.dispatch(args, commands, forward);
-  } finally {
-    await errors.close();
-  }
-};
+export const main = (args: readonly string[]): Promise<number> =>
+  cli.dispatch(args, commands, forward);
 
 if (import.meta.main) {
   // oxlint-disable-next-line node/no-top-level-await

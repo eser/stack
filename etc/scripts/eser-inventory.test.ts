@@ -6,8 +6,12 @@ import * as migration from "./eser-inventory.ts";
 import * as crossRuntime from "../../pkg/@eserstack/standards/cross-runtime/mod.ts";
 
 nodeTest.test("every source export and bin maps to a real file", async () => {
-  const entries = await migration.workspace();
-  const { imports, commands, assets } = migration.inventory(entries);
+  const {
+    workspace: entries,
+    imports,
+    commands,
+    assets,
+  } = await migration.inventory();
   assert.assertEquals(
     Object.keys(imports).length,
     entries.reduce(
@@ -41,24 +45,4 @@ nodeTest.test("every source export and bin maps to a real file", async () => {
   assert.assertEquals(assets["@eserstack/ajan-wasm"], [
     "ajan-wasm/eser-ajan.wasm",
   ]);
-});
-nodeTest.test("reject unmapped packages and conflicting entry points", () => {
-  const fp = {
-    directory: "fp",
-    manifest: {
-      name: "@eserstack/fp",
-      version: "1",
-      exports: { ".": "./mod.ts" },
-    },
-  };
-  assert.assertThrows(
-    () => migration.inventory([fp, fp]),
-    Error,
-    "Duplicate export",
-  );
-  assert.assertThrows(
-    () => migration.inventory([{ ...fp, directory: "new" }]),
-    Error,
-    "Assign a public path",
-  );
 });

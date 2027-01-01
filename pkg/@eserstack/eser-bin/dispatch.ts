@@ -1,9 +1,9 @@
 // Copyright 2023-present Eser Ozvataf and other contributors. All rights reserved. Apache-2.0 license.
 
 import * as events from "@eserstack/events";
-import * as functions from "@eserstack/functions";
-import * as logging from "@eserstack/logging/logger";
-import * as primitives from "@eserstack/primitives";
+import * as task from "@eserstack/functions/task";
+import * as logging from "@eserstack/logging/sinks";
+import * as results from "@eserstack/primitives/results";
 import * as flags from "@eserstack/shell/args/flags";
 import * as streams from "@eserstack/streams";
 
@@ -28,7 +28,7 @@ export const dispatch = async (
   const bus = (options.registry ?? new events.Registry()).build();
   const output =
     options.output ?? streams.output({ sink: streams.sinks.stdout() });
-  const operation = functions.task.fromPromise(
+  const operation = task.fromPromise(
     () =>
       command === undefined
         ? fallback(args, output)
@@ -38,10 +38,19 @@ export const dispatch = async (
   let code = 1;
   try {
     bus.dispatch("command:start", { detail: { name } });
-    const result = await functions.task.runTask(operation);
-    if (primitives.results.isFail(result)) {
+    const result = await task.runTask(operation);
+    if (results.isFail(result)) {
       if (options.report !== undefined) options.report(result.error);
-      else logging.getLogger("eser.cli").error(result.error.message);
+      else {
+        const errors = streams.output({ sink: streams.sinks.stderr() });
+        try {
+          await logging.getOutputSink(errors)(
+            logging.errorRecord(["eser.cli"], result.error.message),
+          );
+        } finally {
+          await errors.close();
+        }
+      }
     } else code = result.value;
     return code;
   } finally {

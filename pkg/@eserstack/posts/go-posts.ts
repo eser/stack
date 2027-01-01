@@ -29,6 +29,34 @@ export type GoPost = {
   readonly authorHandle?: string;
 };
 
+export type GoPostActions = {
+  getPost(id: string, platform: GoPlatform): Promise<GoPost>;
+  reply(id: string, text: string, platform: GoPlatform): Promise<GoPost>;
+};
+
+export const postActions = (
+  run: (
+    id: string,
+    platform: GoPlatform,
+    text?: string,
+  ) => Promise<{ post?: GoPost; error?: string }>,
+): GoPostActions => {
+  const request = async (
+    id: string,
+    platform: GoPlatform,
+    text?: string,
+  ): Promise<GoPost> => {
+    const response = await run(id, platform, text);
+    if (response.error || !response.post)
+      throw new Error(response.error ?? "Missing post");
+    return response.post;
+  };
+  return {
+    getPost: (id, platform) => request(id, platform),
+    reply: (id, text, platform) => request(id, platform, text),
+  };
+};
+
 /** A Go-backed service handle; call `close` to release it. */
 export type GoPostService = {
   /** Post text to one or all configured platforms. */
@@ -69,7 +97,7 @@ export type GoPostService = {
  */
 export const createGoPostService = async (
   credentials: GoPostCredentials,
-): Promise<GoPostService> => {
+): Promise<GoPostService & GoPostActions> => {
   await ffiClient.ensureLib();
   const lib = ffiClient.getLib();
 
@@ -86,7 +114,12 @@ export const createGoPostService = async (
   const handle = result.handle ?? "";
 
   return {
-    // The three calls reach the network, so the library runs them in a
+    ...postActions((id, platform, text) =>
+      text === undefined
+        ? lib.call("postsGetPost", { handle, id, platform })
+        : lib.call("postsReply", { handle, id, platform, text }),
+    ),
+    // The calls reach the network, so the library runs them in a
     // worker thread and the event loop keeps running while they wait.
     async compose(text: string, platform?: GoPlatform): Promise<GoPost> {
       const lib2 = ffiClient.getLib();

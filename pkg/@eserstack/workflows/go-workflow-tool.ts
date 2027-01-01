@@ -42,6 +42,7 @@ export type GoWorkflowRequest = {
   readonly changedFiles?: readonly string[];
   /** Runs only the steps this names. */
   readonly only?: string;
+  readonly group?: string;
   /** The Go engine's timeout for a step that sets none, in milliseconds. */
   readonly timeoutMs: number;
 };
@@ -76,6 +77,19 @@ export type GoWorkflowRunner = (
   request: GoWorkflowRequest,
   signal: AbortSignal,
 ) => Promise<GoWorkflowAnswer>;
+
+/** Execute a declarative manifest once, leaving JS callbacks in the local engine. */
+export const runGoWorkflow = async (
+  run: GoWorkflowRunner,
+  request: GoWorkflowRequest,
+  signal: AbortSignal,
+): Promise<GoWorkflowAnswer> => {
+  signal.throwIfAborted();
+  const answer = await run(request, signal);
+  if (answer.error !== undefined && answer.error !== "")
+    throw new Error(`go-workflow ${request.workflowId}: ${answer.error}`);
+  return answer;
+};
 
 /** The name of the tool `createGoWorkflowTool` makes. */
 export const GO_WORKFLOW_TOOL = "go-workflow";
@@ -168,6 +182,7 @@ export const toolResultOfGoWorkflow = (
  * - `manifest` (string): the text of the manifest; wins over `manifestFile`
  * - `manifestFile` (string): the manifest to read, relative to `root`
  *   (default `.eser/manifest.yml`)
+ * - `targetGroup` (string): group within the nested workflow
  * - `only` (string): run only the steps this names
  * - `root`, `fix`, `dryRun`, `_args` and `_changedFiles`: from the run, and
  *   passed on to the Go engine
@@ -214,7 +229,9 @@ export const createGoWorkflowTool = (run: GoWorkflowRunner): WorkflowTool => ({
     const changedFiles = stringListOption(options, "_changedFiles");
     const only = stringOption(options, "only");
 
-    const answer = await run(
+    const group = stringOption(options, "targetGroup");
+    const answer = await runGoWorkflow(
+      run,
       {
         manifest,
         workflowId,
@@ -223,15 +240,12 @@ export const createGoWorkflowTool = (run: GoWorkflowRunner): WorkflowTool => ({
         dryRun: options["dryRun"] === true,
         args: stringListOption(options, "_args") ?? [],
         ...(changedFiles === undefined ? {} : { changedFiles }),
+        ...(group === undefined ? {} : { group }),
         ...(only === undefined ? {} : { only }),
         timeoutMs: context.timeoutMs,
       },
       context.signal,
     );
-
-    if (answer.error !== undefined && answer.error !== "") {
-      throw new Error(`go-workflow ${workflowId}: ${answer.error}`);
-    }
 
     return toolResultOfGoWorkflow(answer);
   },

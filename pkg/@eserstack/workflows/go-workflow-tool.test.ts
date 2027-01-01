@@ -103,6 +103,7 @@ nodeTest.test(
         workflow: "check",
         manifest: MANIFEST,
         only: "validate-eof",
+        targetGroup: "lint",
         root: "/work",
         fix: true,
         dryRun: true,
@@ -123,6 +124,7 @@ nodeTest.test(
       args: ["msg.txt"],
       changedFiles: ["a.txt"],
       only: "validate-eof",
+      group: "lint",
       timeoutMs: 5000,
     });
     assert.assertEquals(result.passed, false);
@@ -270,3 +272,36 @@ nodeTest.test("a workflow runs a Go workflow as one of its steps", async () => {
   );
   assert.assertEquals(step?.stats["failedSteps"], 1);
 });
+
+nodeTest.test(
+  "a declarative run cannot replay a failed or cancelled operation",
+  async () => {
+    let calls = 0;
+    const run: goWorkflow.GoWorkflowRunner = () => {
+      calls++;
+      return Promise.resolve({ error: "unavailable" });
+    };
+    const request = {
+      manifest: "workflows: []",
+      workflowId: "ci",
+      root: ".",
+      fix: false,
+      dryRun: false,
+      args: [],
+      timeoutMs: 5000,
+    };
+    const controller = new AbortController();
+    await assert.assertRejects(
+      () => goWorkflow.runGoWorkflow(run, request, controller.signal),
+      Error,
+      "unavailable",
+    );
+    controller.abort(new Error("cancelled"));
+    await assert.assertRejects(
+      () => goWorkflow.runGoWorkflow(run, request, controller.signal),
+      Error,
+      "cancelled",
+    );
+    assert.assertEquals(calls, 1);
+  },
+);

@@ -40,6 +40,19 @@ for (const name of Object.keys(manifest.peerDependencies)) {
   assert.assertEquals(manifest.peerDependenciesMeta[name].optional, true);
   assert.assert(!fs.existsSync("node_modules/" + name));
 }
+const functions = await import("eser/core/functions");
+const primitives = await import("eser/core/primitives");
+const failure = new Error("offline");
+let continued = false;
+const result = await functions.run(async function* () {
+  yield* primitives.results.fail(failure);
+  continued = true;
+});
+assert.assertEquals(primitives.results.match(result, {
+  ok: () => false,
+  fail: (error) => error === failure,
+}), true);
+assert.assertEquals(continued, false);
 const catalog = skills.bundled();
 assert.assertEquals(catalog.version, manifest.version);
 assert.assertEquals(
@@ -126,21 +139,75 @@ assert.assert(!fs.existsSync("node_modules/eser/dist/eser-bin/assets.pem"));
 assert.assert(manifest.eserAssetPublicKey.startsWith("-----BEGIN PUBLIC KEY-----"));
 const m = assets.packaged();
 for (const component of ["ajan", "wasm", "eser", "noskills"]) {
-  await assets.acquire(m, component, {
+  const file = await assets.acquire(m, component, {
     download: (a) => fs.promises.readFile(process.env.ASSET_DIR + "/" + a.name),
   });
+  if (component === "eser") fs.writeFileSync("native-path", file);
 }
 JS
+native=$(cat native-path)
+mkdir parity
+(
+  cd parity
+  "$native" skills list --json > go-list.json
+  "$native" skills read open-source > go-human.md
+  "$native" skills read workflow-practices --view agent --json > go-agent.json
+  "$native" skills install workflow-practices --dry-run --json > go-plan.json
+  test ! -e .agents
+  "$native" skills install workflow-practices --yes --json > go-install.json
+  "$native" skills install workflow-practices --yes --json > go-repeated.json
+  cmp go-human.md ../human.md
+  cmp .agents/skills/workflow-practices/SKILL.md ../.agents/skills/workflow-practices/SKILL.md
+  node --input-type=module <<'JS'
+import * as fs from "node:fs";
+import * as assert from "eser/core/test-kit/assert";
+for (const key of ["list", "agent", "plan", "install", "repeated"]) {
+  const js = JSON.parse(fs.readFileSync("../" + key + ".json", "utf8"));
+  const go = JSON.parse(fs.readFileSync("go-" + key + ".json", "utf8"));
+  if (key === "list") {
+    assert.assertEquals(go.skills.map(s => [s.slug, s.status]), js.skills.map(s => [s.slug, s.status]));
+  } else if (key === "agent") {
+    assert.assertEquals(go.text, js.text);
+  } else {
+    assert.assertEquals(go.changes.map(c => [c.slug, c.action]), js.changes.map(c => [c.slug, c.action]));
+  }
+}
+JS
+)
 node --experimental-ffi --input-type=module <<'JS'
 import * as ajan from "eser/ajan";
 import * as assert from "eser/core/test-kit/assert";
 import * as vt from "eser/shell/vterm";
+import * as workflows from "eser/workflows";
+import * as fs from "node:fs";
+import * as discovery from "eser/codebase/workspace-discovery";
+import * as kit from "eser/kit";
 let formats;
 for (const options of [{ wasm: false }, { native: false }]) {
   const lib = await ajan.loadEserAjan(options);
   const answer = lib
     .call("formatList")
     .formats.toSorted((a, b) => a.name.localeCompare(b.name));
+  if (!formats) {
+    const request = {
+      root: process.cwd(), dryRun: true, fix: false, args: [], timeoutMs: 5000,
+      workflowId: "ci", group: "fast", only: "shell",
+      manifest: "workflows:\n  - id: ci\n    on: [test]\n    steps:\n      - shell: {group: fast, command: 'true'}\n      - shell: {group: slow, command: 'false'}\n",
+    };
+    const response = await workflows.runGoWorkflow(
+      (input, signal) => lib.call("workflowRun", input, { signal }),
+      request, AbortSignal.timeout(5000),
+    );
+    assert.assertEquals(response.results[0].steps.length, 1);
+    const plan = lib.call("csSyncPlan", {
+      resource: { type: "secret", name: "app" }, values: { NAME: "Ada" }, stringOnly: true,
+    });
+    assert.assertEquals(JSON.parse(plan.result), {data: { NAME: "QWRh" }});
+    for (const call of ["postsGetPost", "postsReply"]) {
+      const res = await lib.call(call, {handle: "missing", platform: "twitter", id: "1", text: "Hi"});
+      assert.assert(res.error);
+    }
+  }
   if (formats) {
     assert.assertEquals(answer, formats);
     assert.assertThrows(
@@ -152,6 +219,29 @@ for (const options of [{ wasm: false }, { native: false }]) {
   formats = answer;
   lib.close();
 }
+fs.mkdirSync("workspace");
+fs.writeFileSync("workspace/package.json", JSON.stringify({workspaces:["z","a"]}));
+for (const name of ["z","a"]) {
+  fs.mkdirSync("workspace/" + name);
+  fs.writeFileSync("workspace/" + name + "/package.json", JSON.stringify({name, private: name==="z", extra: true}));
+}
+const members = await discovery.discoverWorkspaceMetadata("workspace");
+assert.assertEquals(members.map(m => m.name), ["a", "z"]);
+assert.assert(members[0].manifest.extra);
+assert.assertEquals((await discovery.discoverPackages("workspace")).map(m => m.name), ["a"]);
+const recipes = kit.stock.createRecipes();
+const registryUrl = process.cwd() + "/workspace/recipes.json";
+fs.writeFileSync("workspace/example.txt", "hello");
+fs.writeFileSync(registryUrl, JSON.stringify({
+  name: "example", description: "offline", author: "test", registryUrl,
+  recipes: [{ name: "demo", description: "fixture", language: "go", scale: "project",
+    files: [{source: "example.txt", target: "result.txt"}] }],
+}));
+const listed = await recipes.list({registryUrl, language: "go"});
+assert.assertEquals(listed.recipes.map(r => r.name), ["demo"]);
+const applied = await recipes.apply({registryUrl, cwd: process.cwd(), recipeName: "demo", dryRun: true});
+assert.assertEquals(applied.recipes[0].name, "demo");
+assert.assert(!fs.existsSync("result.txt"));
 using term = new vt.VTerminal(2, 20);
 term.write("Hello");
 assert.assertEquals(
@@ -159,8 +249,10 @@ assert.assertEquals(
   "Hello",
 );
 JS
+test -x "$eser"
 "$eser" version
 "$eser" noskills --help > noskills.txt
+grep -q "state-machine orchestrator" noskills.txt
 "$eser" prefetch > assets.txt
 node --input-type=module <<'JS'
 import * as exec from "eser/shell/exec";

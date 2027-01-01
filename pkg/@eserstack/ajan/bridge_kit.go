@@ -59,7 +59,8 @@ type kitApplyRecipeRequest struct {
 
 // kitApplyRecipeResponse is the JSON response for EserAjanKitApplyRecipe.
 type kitApplyRecipeResponse struct {
-	Recipes []kitApplyRecipeResult `json:"recipes,omitempty"`
+	RegistryError bool                   `json:"registryError,omitempty"`
+	Recipes       []kitApplyRecipeResult `json:"recipes,omitempty"`
 	// DepInfo is the install commands for the applied recipe's dependencies
 	// and the warnings about them; only kitApplyRecipe answers it.
 	DepInfo *kitDependencyInfo `json:"depInfo,omitempty"`
@@ -338,7 +339,7 @@ func bridgeKitNewProject(requestJSON string) string {
 	cwd := req.TargetDir
 	manifest, err := kitfx.FetchRegistry(context.Background(), cwd, req.RegistrySource)
 	if err != nil {
-		return marshalResponse(kitApplyRecipeResponse{Error: err.Error()}) //nolint:exhaustruct
+		return marshalResponse(kitApplyRecipeResponse{RegistryError: true, Error: err.Error()}) //nolint:exhaustruct
 	}
 
 	found := false

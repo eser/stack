@@ -2,8 +2,20 @@
 
 import * as logging from "@eserstack/standards/logging";
 import type * as streams from "@eserstack/streams";
+import * as records from "./types.ts";
 import type { Filter, LogRecord, Sink } from "./types.ts";
 import * as formatters from "./formatters.ts";
+
+/** Create an error record without configuring a process-wide logger. */
+export const errorRecord = (
+  category: LogRecord["category"],
+  message: string,
+): LogRecord =>
+  records.createLogRecord({
+    category,
+    message,
+    severity: logging.Severities.Error,
+  });
 
 /**
  * Creates a sink that writes log records to a @eserstack/streams Output.

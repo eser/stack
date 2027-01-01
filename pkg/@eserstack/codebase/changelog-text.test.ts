@@ -29,25 +29,6 @@ nodeTest.test("changelog-text.ts imports nothing", async () => {
   assert.assertEquals(importSpecifiers(source), []);
 });
 
-nodeTest.test(
-  "release notes extractor imports only node built-ins and the parser",
-  async () => {
-    const source = await runtime.fs.readTextFile(
-      runtime.path.join(
-        repoRoot,
-        "etc/scripts/release-notes-from-changelog.ts",
-      ),
-    );
-    for (const spec of importSpecifiers(source)) {
-      assert.assert(
-        spec.startsWith("node:") ||
-          spec === "../../pkg/@eserstack/codebase/changelog-text.ts",
-        `unexpected import ${spec}`,
-      );
-    }
-  },
-);
-
 // The release-notes job holds contents: write. It must not resolve and run
 // registry packages, and must not leave the token in .git/config.
 nodeTest.test(
@@ -65,7 +46,14 @@ nodeTest.test(
     assert.assert(!/\b(npm|pnpm|yarn)\s+(install|add|i|ci)\b/.test(job));
     assert.assert(!/\bnpx\b/.test(job));
     assert.assert(/persist-credentials:\s*false/.test(job));
-    assert.assert(job.includes("etc/scripts/release-notes-from-changelog.ts"));
+    assert.assert(job.includes("needs.prepare-notes.outputs.artifact"));
+    assert.assert(!job.includes("go run"));
+    const renderer = workflow.slice(
+      workflow.indexOf("\n  prepare-notes:"),
+      start,
+    );
+    assert.assert(renderer.includes("contents: read"));
+    assert.assert(renderer.includes("codebase dist release-notes"));
   },
 );
 

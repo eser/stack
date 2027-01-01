@@ -64,3 +64,15 @@ func TestBridgeWorkflowRun_ManifestDryRunAndValidators(t *testing.T) {
 		t.Errorf("validate-eof should find the missing newline: %+v", result.Steps[1])
 	}
 }
+
+func TestGroupAndOnlyBridge(t *testing.T) {
+	t.Parallel()
+	var answer workflowRunResponse
+	request := `{"workflowId":"ci","group":"fast","only":"shell","dryRun":true,"workflows":[{"id":"ci","on":["ci"],"steps":[{"name":"shell","group":"fast","options":{"command":"true"}},{"name":"shell","group":"slow","options":{"command":"false"}}]}]}`
+	if err := json.Unmarshal([]byte(bridgeWorkflowRun(request)), &answer); err != nil {
+		t.Fatal(err)
+	}
+	if answer.Error != "" || len(answer.Results) != 1 || len(answer.Results[0].Steps) != 1 {
+		t.Fatalf("%+v", answer)
+	}
+}

@@ -1,5 +1,6 @@
 // Copyright 2023-present Eser Ozvataf and other contributors. All rights reserved. Apache-2.0 license.
 
+import * as ffiClient from "./ffi-client.ts";
 import * as formats from "@eserstack/formats";
 import * as dotenv from "@eserstack/config/dotenv";
 import * as shellExec from "@eserstack/shell/exec";
@@ -270,10 +271,6 @@ export const buildConfigMapFromContext = (
  * ```
  */
 export const sync = async (options: SyncOptions): Promise<string> => {
-  // This stays in TypeScript when the Go library is loaded. The Go csfx.Sync
-  // reads one env file by path and no process environment, while `env` here is
-  // an environment name that selects layered .env files, and Go can neither
-  // report missing keys nor use getResourceKeys.
   try {
     // Validate resource reference early (defense in depth)
     // executeKubectl also validates, but we validate here for early failure
@@ -308,6 +305,23 @@ export const sync = async (options: SyncOptions): Promise<string> => {
       return `# No matching environment variables found for ${options.resource.type}/${options.resource.name}`;
     }
 
+    // Only pass selected values. Never repeat kubectl, dotenv or missing-key hooks.
+    if (options.format !== "yaml") {
+      await ffiClient.ensureLib();
+      const lib = ffiClient.getLib();
+      if (lib?.backend === "native") {
+        try {
+          const plan = lib.call("csSyncPlan", {
+            resource: options.resource,
+            values: envData,
+            stringOnly: options.stringOnly ?? false,
+          });
+          if (!plan.error && plan.result !== undefined) return plan.result;
+        } catch {
+          // Older bridges lack this pure renderer.
+        }
+      }
+    }
     // Prepare data for patch
     let patchData: Record<string, string>;
 

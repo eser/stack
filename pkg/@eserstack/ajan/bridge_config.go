@@ -349,9 +349,10 @@ func bridgeConfigFileFormat(requestJSON string) string {
 }
 
 type configParseFileRequest struct {
-	Format  *int   `json:"format"`
-	Path    string `json:"path"`
-	Windows bool   `json:"windows"`
+	Documents bool   `json:"documents,omitempty"`
+	Format    *int   `json:"format"`
+	Path      string `json:"path"`
+	Windows   bool   `json:"windows"`
 }
 
 type configParseFileResponse struct {
@@ -364,7 +365,7 @@ type configParseFileResponse struct {
 }
 
 // bridgeConfigParseFile reads a configuration file and parses JSON and JSONC;
-// YAML and TOML come back as text for the caller to decode. Returns JSON:
+// YAML and TOML default to text unless the caller opts into portable maps.
 // { format, content? | text? } | { format, error, code? }.
 func bridgeConfigParseFile(requestJSON string) string {
 	var req configParseFileRequest
@@ -392,7 +393,12 @@ func bridgeConfigParseFile(requestJSON string) string {
 
 	response := configParseFileResponse{Content: parsed.Content, Format: int(parsed.Format)} //nolint:exhaustruct
 	if parsed.Format == configfx.FileFormatTOML || parsed.Format == configfx.FileFormatYAML {
-		response.Text = &parsed.Text
+		if req.Documents {
+			response.Content = configfx.DecodeSimpleDocument(parsed.Format, parsed.Text)
+		}
+		if response.Content == nil {
+			response.Text = &parsed.Text
+		}
 	}
 
 	return marshalResponse(response)

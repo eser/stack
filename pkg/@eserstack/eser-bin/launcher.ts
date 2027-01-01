@@ -11,8 +11,7 @@
  * It runs only under Node, as an npm bin, so it uses the node: builtins
  * directly and imports nothing else: it starts before every hook that calls
  * `npx noskills` or `npx eser`, and stays small. pkg/@eserstack/noskills-bin
- * and pkg/@eserstack/eser-bin carry the same file; a test in each keeps them
- * equal.
+ * links to this file so both launchers use the same signal handling.
  *
  * @module
  */

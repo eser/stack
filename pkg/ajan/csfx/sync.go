@@ -81,8 +81,6 @@ func RunKubectl(ref ResourceReference) ([]string, error) {
 // When opts.StringOnly is true, only the raw patch data string is returned
 // (no kubectl command wrapper).
 func Sync(opts SyncOptions) (string, error) { //nolint:gocritic // hugeParam: existing public signature; a pointer would break callers
-	formatfx.RegisterBuiltinFormats()
-
 	if err := ValidateResourceReference(opts.Resource); err != nil {
 		return "", err
 	}
@@ -126,10 +124,19 @@ func Sync(opts SyncOptions) (string, error) { //nolint:gocritic // hugeParam: ex
 		return fmt.Sprintf("# No matching environment variables found for %s/%s", opts.Resource.Type, opts.Resource.Name), nil
 	}
 
+	return PlanSync(opts.Resource, filtered, opts.Format, opts.StringOnly)
+}
+
+// PlanSync renders already selected values without accessing files or kubectl.
+func PlanSync(resource ResourceReference, filtered map[string]string, format string, stringOnly bool) (string, error) {
+	if err := ValidateResourceReference(resource); err != nil {
+		return "", err
+	}
+	formatfx.RegisterBuiltinFormats()
 	// Secrets require Base64-encoded values in the data field.
 	patchData := filtered
 
-	if opts.Resource.Type == ResourceTypeSecret {
+	if resource.Type == ResourceTypeSecret {
 		patchData = make(map[string]string, len(filtered))
 
 		for k, v := range filtered {
@@ -137,7 +144,6 @@ func Sync(opts SyncOptions) (string, error) { //nolint:gocritic // hugeParam: ex
 		}
 	}
 
-	format := opts.Format
 	if format == "" {
 		format = "json"
 	}
@@ -169,11 +175,11 @@ func Sync(opts SyncOptions) (string, error) { //nolint:gocritic // hugeParam: ex
 		patchString = string(b)
 	}
 
-	if opts.StringOnly {
+	if stringOnly {
 		return patchString, nil
 	}
 
-	return kubectlPatchCommand(opts.Resource, patchString), nil
+	return kubectlPatchCommand(resource, patchString), nil
 }
 
 // SyncApply is a convenience wrapper that validates the resource reference and

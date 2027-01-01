@@ -148,6 +148,7 @@ func TestBridgeConfigFiles(t *testing.T) {
 		want    string
 	}{
 		{map[string]any{"path": filepath.Join(dir, "a.jsonc")}, `{"content":{"z":1,"a":[2]},"format":3}`},
+		{map[string]any{"path": filepath.Join(dir, "c.yaml"), "documents": true}, `{"content":{"a":1},"format":5}`},
 		{map[string]any{"path": filepath.Join(dir, "c.yaml")}, `{"text":"a: 1\n","format":5}`},
 		{map[string]any{"path": filepath.Join(dir, "c.yaml"), "format": 0}, `{"format":0}`},
 		{map[string]any{"path": filepath.Join(dir, "absent.json")}, `"code":"not_found"`},

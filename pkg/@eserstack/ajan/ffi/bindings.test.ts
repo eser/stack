@@ -24,6 +24,7 @@ nodeTest.test("the blocking names are the ones that wait on I/O", () => {
     "aiGenerateText",
     "aiTextStream",
     // functions: the call that runs a function, which may do any I/O
+    "codebaseWorkspace",
     "functionCall",
     "functionStream",
     // HTTP
@@ -36,7 +37,9 @@ nodeTest.test("the blocking names are the ones that wait on I/O", () => {
     "kitNewProject",
     "kitUpdateRecipe",
     "postsCompose",
+    "postsGetPost",
     "postsGetTimeline",
+    "postsReply",
     "postsSearch",
     // shell: the one-shot exec, the exec and PTY readers and the keypress
     // reader

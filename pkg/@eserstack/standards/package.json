@@ -19,6 +19,7 @@
     "./http-error": "./http-error.ts",
     "./i18n": "./i18n/mod.ts",
     "./logging": "./logging.ts",
+    "./directive-analysis": "./directive-analysis.ts",
     "./patterns": "./patterns.ts",
     "./collections": "./collections/mod.ts",
     "./routes": "./routes/mod.ts",
@@ -56,6 +57,10 @@
       "./logging": {
         "types": "./dist/logging.d.ts",
         "import": "./dist/logging.js"
+      },
+      "./directive-analysis": {
+        "types": "./dist/directive-analysis.d.ts",
+        "import": "./dist/directive-analysis.js"
       },
       "./patterns": {
         "types": "./dist/patterns.d.ts",

@@ -7,7 +7,6 @@ package codebasefx_test
 import (
 	"context"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -315,17 +314,8 @@ func TestGenerateChangelogMovesUnreleased(t *testing.T) {
 	}
 }
 
-// TestReleasedChangelogReachesTheReleaseNotes runs the script the release-notes
-// job runs on what a release plans, so the two cannot drift apart.
 func TestReleasedChangelogReachesTheReleaseNotes(t *testing.T) {
 	t.Parallel()
-
-	node := nodeOrSkip(t)
-
-	repo, err := filepath.Abs(repoRootFromCodebasefx)
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	root := unreleasedRepo(t)
 
@@ -334,31 +324,32 @@ func TestReleasedChangelogReachesTheReleaseNotes(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	writeFiles(t, root, map[string]string{"CHANGELOG.md": plannedChangelog(t, plan)})
-
-	outFile := filepath.Join(t.TempDir(), "notes.md")
-
-	cmd := exec.Command(node, filepath.Join(repo, "etc/scripts/release-notes-from-changelog.ts"), "v2.0.0", outFile) //nolint:gosec,noctx
-	cmd.Dir = root
-
-	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("release-notes-from-changelog: %v: %s", err, out)
-	}
-
-	notes, err := os.ReadFile(outFile) //nolint:gosec // the test's own file
+	_, notes, err := codebasefx.ReleaseBody(plannedChangelog(t, plan), "v2.0.0", "eser/stack")
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	for _, want := range []string{"## 2.0.0 - ", "### Fixed", "### Migration", "Upgrade with these steps.", "old-command"} {
-		if !strings.Contains(string(notes), want) {
+		if !strings.Contains(notes, want) {
 			t.Errorf("the release notes should contain %q:\n%s", want, notes)
 		}
 	}
 
 	for _, unwanted := range []string{"## Unreleased", "## 1.2.3", "the first release"} {
-		if strings.Contains(string(notes), unwanted) {
+		if strings.Contains(notes, unwanted) {
 			t.Errorf("the release notes should not contain %q:\n%s", unwanted, notes)
 		}
+	}
+}
+
+func TestReleaseBodyLimit(t *testing.T) {
+	t.Parallel()
+	notes := "## 1.0.0 - 2026-01-01\n\n### Keep\n\n~~~\n### Example\n~~~\n\n### Last\n" + strings.Repeat("🌊", 120)
+	got := codebasefx.FitReleaseNotes(notes, "eser/stack", 240)
+	if !strings.Contains(got, "### Example") || !strings.Contains(got, "_Last did not fit") || !strings.Contains(got, "/blob/v1.0.0/CHANGELOG.md#100---2026-01-01") {
+		t.Fatal(got)
+	}
+	if _, _, err := codebasefx.ReleaseBody(notes, "v2", "eser/stack"); err == nil {
+		t.Fatal("missing version accepted")
 	}
 }

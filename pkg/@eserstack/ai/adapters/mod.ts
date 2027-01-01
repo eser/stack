@@ -166,21 +166,15 @@ export const factoryFor = async (
 };
 
 const loadFactories = async (): Promise<readonly model.ProviderFactory[]> => {
-  const tsFactories = await Promise.all(
-    [...TS_FACTORY_LOADERS.values()].map((load) => load()),
+  const available = new Map(
+    (await bridgeFactories()).map((factory) => [factory.provider, factory]),
   );
-
-  const byProvider = new Map<string, model.ProviderFactory>();
-
-  // TS first, bridge second: the bridge wins where it has an entry, and the TS
-  // adapter remains for every provider it does not.
-  for (const factory of tsFactories) {
-    byProvider.set(factory.provider, factory);
-  }
-
-  for (const factory of await bridgeFactories()) {
-    byProvider.set(factory.provider, factory);
-  }
-
-  return [...byProvider.values()];
+  const factories = await Promise.all(
+    [...TS_FACTORY_LOADERS].map(async ([name, load]) => {
+      const factory = available.get(name);
+      available.delete(name);
+      return factory ?? (await load());
+    }),
+  );
+  return [...factories, ...available.values()];
 };

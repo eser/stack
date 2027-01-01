@@ -724,6 +724,7 @@ export const BINDINGS = {
     {
       readonly path: string;
       readonly format?: number;
+      readonly documents?: boolean;
       readonly windows?: boolean;
     },
     ConfigFailureAnswer & {
@@ -981,6 +982,12 @@ export const BINDINGS = {
     wasm: "fs",
     async: false,
   } as Call<BridgeRequest, ErrorAnswer & { readonly result?: string }>,
+  csSyncPlan: {
+    kind: "call",
+    blocking: false,
+    wasm: "no",
+    async: false,
+  } as Call<BridgeRequest, ErrorAnswer & { readonly result?: string }>,
   csSync: { kind: "call", blocking: false, wasm: "no", async: false } as Call<
     BridgeRequest,
     ErrorAnswer & { readonly result?: string }
@@ -1048,6 +1055,44 @@ export const BINDINGS = {
     wasm: "no",
     async: false,
   } as Call<BridgeRequest, HandleAnswer>,
+  postsGetPost: {
+    kind: "call",
+    blocking: true,
+    wasm: "no",
+    async: true,
+  } as Call<
+    {
+      readonly id: string;
+      readonly handle: string;
+      readonly platform: "twitter" | "bluesky";
+    },
+    ErrorAnswer & {
+      readonly post?: {
+        readonly id: string;
+        readonly platform: "twitter" | "bluesky";
+        readonly text: string;
+        readonly authorHandle?: string;
+      };
+    },
+    true
+  >,
+  postsReply: { kind: "call", blocking: true, wasm: "no", async: true } as Call<
+    {
+      readonly id: string;
+      readonly handle: string;
+      readonly platform: "twitter" | "bluesky";
+      readonly text: string;
+    },
+    ErrorAnswer & {
+      readonly post?: {
+        readonly id: string;
+        readonly platform: "twitter" | "bluesky";
+        readonly text: string;
+        readonly authorHandle?: string;
+      };
+    },
+    true
+  >,
   postsCompose: {
     kind: "call",
     blocking: true,
@@ -1074,6 +1119,22 @@ export const BINDINGS = {
   } as Call<HandleRequest, BridgeAnswer>,
 
   // Codebase (codebasefx)
+  codebaseWorkspace: {
+    kind: "call",
+    blocking: true,
+    wasm: "no",
+    async: true,
+  } as Call<
+    { readonly root: string },
+    ErrorAnswer & {
+      readonly packages?: readonly {
+        readonly name: string;
+        readonly path: string;
+        readonly manifest: Readonly<Record<string, unknown>>;
+      }[];
+    },
+    true
+  >,
   codebaseGitCurrentBranch: {
     kind: "call",
     blocking: false,

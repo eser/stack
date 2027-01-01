@@ -42,6 +42,27 @@ func bridgeCsSync(requestJSON string) string {
 	return marshalResponse(csResultResponse{Result: result}) //nolint:exhaustruct
 }
 
+func bridgeCsSyncPlan(requestJSON string) string {
+	var req struct {
+		Resource   csResourceJSON    `json:"resource"`
+		Values     map[string]string `json:"values"`
+		StringOnly bool              `json:"stringOnly"`
+	}
+	var response csResultResponse
+	if err := json.Unmarshal([]byte(requestJSON), &req); err != nil {
+		response.Error = err.Error()
+	} else {
+		result, err := csfx.PlanSync(csfx.ResourceReference{Type: csfx.ResourceType(req.Resource.Type), Name: req.Resource.Name, Namespace: req.Resource.Namespace}, req.Values, "json", req.StringOnly)
+		if err != nil {
+			response.Error = err.Error()
+		} else {
+			response.Result = result
+		}
+	}
+	return marshalResponse(response)
+}
+
 func init() {
+	register("csSyncPlan", bridgeCsSyncPlan)
 	register("csSync", bridgeCsSync)
 }

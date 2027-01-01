@@ -3,8 +3,8 @@
 /**
  * The bridge calls behind `@eserstack/config/file`. Go finds files, picks
  * their format, reads them and parses JSON and JSONC
- * (`pkg/ajan/configfx/file.go`); YAML and TOML come back as text, which
- * `file/loader.ts` decodes. Not exported from the package.
+ * (`pkg/ajan/configfx/file.go`). YAML and TOML outside the portable scalar
+ * subset come back as text for `file/loader.ts`.
  *
  * @module
  */
@@ -91,6 +91,7 @@ export const parseFile = async (
   const lib = await client.requireLib();
   const answer = lib.call("configParseFile", {
     path,
+    documents: true,
     format,
     windows: windows(),
   });

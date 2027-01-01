@@ -37,3 +37,5 @@ export * as resolver from "./dependency-resolver.ts";
 export * as requires from "./requires-resolver.ts";
 /** Resolving template variables and substituting `{{.name}}` placeholders. */
 export * as variables from "./variable-processor.ts";
+/** Noninteractive built-in recipes. Custom loaders and writers remain independent. */
+export * as stock from "./stock.ts";

@@ -39,6 +39,23 @@ import * as assert from "eser/core/test-kit/assert";
 import * as bundler from "eser/bundler";
 import * as laroux from "eser/laroux/bundler";
 import * as workflows from "eser/workflows/registry";
+import * as functions from "eser/core/functions";
+import * as primitives from "eser/core/primitives";
+type User = { readonly id: number; readonly name: string };
+type Post = { readonly userId: number; readonly title: string };
+const fetchUser = (id: number): primitives.results.Result<User, Error> =>
+  primitives.results.ok({ id, name: "Ada" });
+const fetchPosts = (userId: number): primitives.results.Result<Post[], Error> =>
+  primitives.results.ok([{ userId, title: "Hello" }]);
+const result = await functions.run(async function* () {
+  const user = yield* fetchUser(1);
+  const posts = yield* fetchPosts(user.id);
+  return { user, posts };
+});
+assert.assertEquals(primitives.results.match(result, {
+  ok: (value) => value.posts.length,
+  fail: () => -1,
+}), 1);
 const plugin: bundler.BundlerPlugin = {
   name: "external",
   setup(build) {

@@ -19,8 +19,6 @@ import (
 	"github.com/eser/stack/pkg/ajan/codebasefx"
 )
 
-const repoRootFromCodebasefx = "../../.."
-
 // git runs git in dir with a fixed identity.
 func git(t *testing.T, dir string, args ...string) string {
 	t.Helper()
@@ -95,19 +93,6 @@ func readTree(t *testing.T, root string) map[string]string {
 	}
 
 	return files
-}
-
-// nodeOrSkip returns the node binary that runs a TypeScript script of the
-// repository; the repository's Node strips the types itself.
-func nodeOrSkip(t *testing.T) string {
-	t.Helper()
-
-	node, err := exec.LookPath("node")
-	if err != nil {
-		t.Skip("node is not installed; the TypeScript script needs it")
-	}
-
-	return node
 }
 
 // readGolden reads a file of testdata/release, which holds what the

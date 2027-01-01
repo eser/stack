@@ -14,6 +14,8 @@ jq -ces '
   select(length == 2 and all(.[];
     keys == ["cold","warm"] and (.cold | valid) and (.warm | valid) and
     ((.cold + .warm) | length > 0))) |
-  select(((.[0].cold + .[0].warm) | keys) as $first |
-    all((.[1].cold + .[1].warm) | keys[]; . as $key | $first | index($key) == null)) |
+  # A package may move between runners, but never overlap within a profile.
+  . as $shards |
+  select(all("cold","warm"; . as $mode |
+    all($shards[1][$mode] | keys[]; . as $pkg | $shards[0][$mode] | has($pkg) | not))) |
   (.[0] * .[1]) | select((tojson | length) < 60000)' "$scratch"/go-times-v4-*/go-times-*.json

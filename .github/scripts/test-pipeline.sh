@@ -168,7 +168,12 @@ dir=${!#}
 mkdir -p "$dir/go-times-v4-1" "$dir/go-times-v4-2"
 echo '{"cold":{"a":[120]},"warm":{"a":[90]}}' > "$dir/go-times-v4-1/go-times-1.json"
 if [ "$MODE" = missing ]; then exit 0; fi
-if [ "$MODE" = invalid ]; then
+if [ "$MODE" = moved ]; then
+  echo '{"cold":{"a":[120]},"warm":{"b":[90]}}' > "$dir/go-times-v4-1/go-times-1.json"
+  echo '{"cold":{"b":[300]},"warm":{"a":[70]}}' > "$dir/go-times-v4-2/go-times-2.json"
+elif [ "$MODE" = overlap ]; then
+  echo '{"cold":{"a":[310]},"warm":{}}' > "$dir/go-times-v4-2/go-times-2.json"
+elif [ "$MODE" = invalid ]; then
   echo '{"cold":{"b":"invalid"},"warm":{}}' > "$dir/go-times-v4-2/go-times-2.json"
 else
   echo '{"cold":{},"warm":{"b":[320]}}' > "$dir/go-times-v4-2/go-times-2.json"
@@ -177,7 +182,9 @@ MOCK
 chmod +x gh
 export GITHUB_REPOSITORY=example/repo
 test "$(MODE=valid bash "$scripts/go-history.sh")" = '{"cold":{"a":[120]},"warm":{"a":[90],"b":[320]}}'
-for mode in missing invalid; do
+MODE=moved bash "$scripts/go-history.sh" |
+  jq -e '. == {"cold":{"a":[120],"b":[300]},"warm":{"a":[70],"b":[90]}}' >/dev/null
+for mode in missing invalid overlap; do
   if MODE="$mode" bash "$scripts/go-history.sh"; then exit 1; fi
 done
 
@@ -201,8 +208,7 @@ done
   if bash "$scripts/go-cache-profile.sh" select 2>/dev/null; then exit 1; fi
 )
 
-# Exercise the production recorder with a synthetic test result. Only
-# packages measured by this shard carry forward the opposite profile.
+# Exercise fresh observations, same-run retries and a changed warm assignment.
 (
   export recent='{"cold":{"a":[120],"b":[140]},"warm":{"a":[70,80,90],"b":[60]}}'
   export scratch="$PWD" output="$PWD/record.json"
@@ -215,6 +221,9 @@ done
   GO_CACHE_HIT=false bash -e record.sh 1
   jq -e '. == {"cold":{"b":[140,130]},"warm":{"b":[60]}}' record.json >/dev/null
   cmp record.json go-cold-times/123-1.json
+  echo '{"a":95}' > record.json
+  GO_CACHE_HIT=true bash -e record.sh 1
+  jq -e '. == {"cold":{"b":[140,130]},"warm":{"a":[80,90,95]}}' record.json >/dev/null
   echo '{"b":55}' > record.json
   GITHUB_RUN_ID=124 GO_CACHE_HIT=true bash -e record.sh 1
   jq -e '.cold.b == [140]' record.json >/dev/null

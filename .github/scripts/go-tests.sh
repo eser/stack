@@ -44,17 +44,20 @@ if [ -n "${GO_CACHE_HIT:-}" ]; then
   # from this run's cache only after planning, even if shards changed.
   history="${RUNNER_TEMP:-$scratch}/go-cold-times"
   previous="$history/${GITHUB_RUN_ID:-local}-$1.json"
+  cold=null
   if [ "$GO_CACHE_HIT" = true ] && [ -s "$previous" ]; then
-    recent=$(jq -ce --argjson recent "$recent" '$recent * {cold:.cold}' "$previous")
+    # The warm assignment can differ. Keep the entire cold partition,
+    # including packages now measured on the other runner.
+    cold=$(jq -ce '.cold' "$previous")
   fi
-  jq --argjson recent "$recent" --arg hit "$GO_CACHE_HIT" '
+  jq --argjson cold "$cold" --argjson recent "$recent" --arg hit "$GO_CACHE_HIT" '
     . as $measured |
     def samples($mode; $update):
       reduce ($measured | keys[]) as $pkg ({};
         (($recent[$mode][$pkg] // []) +
           (if $update then [$measured[$pkg]] else [] end))[-3:] as $window |
         if ($window|length) > 0 then .[$pkg] = $window else . end);
-    {cold:samples("cold"; $hit != "true"),warm:samples("warm"; $hit == "true")}' \
+    {cold:($cold // samples("cold"; $hit != "true")),warm:samples("warm"; $hit == "true")}' \
     "$output" > "$scratch/profiles"
   mv "$scratch/profiles" "$output"
   if [ "$GO_CACHE_HIT" = false ]; then

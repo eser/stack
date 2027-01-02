@@ -8,6 +8,56 @@ and this project adheres to
 
 ## Unreleased
 
+## 6.1.0 - 2027-01-02
+
+### Added
+
+- **docs**: add public API discovery, runnable examples and documentation checks (094b9c7)
+- **ajan**: add planning, resumable transfers and HTTP policies to Eser and Ajan (7cf15a0)
+- **ajan**: add scheduling, strict JSON and resilience APIs and refresh dependencies (c958a19)
+- **ajan**: consolidate Go operations and preserve JavaScript extension points (311c3fd)
+- **workflowfx**: add execution groups and parallelize CI and release checks (f84fb49)
+
+### Fixed
+
+- **ci**: preserve the selected Go patch when bootstrapping validation caches (614cc5a)
+- **ci**: seed release objects with the resolved Go toolchain (a5212bb)
+- **ci**: preserve timings when packages switch Go test groups (135a552)
+- **ci**: keep cold Go timings across full reruns and update the noskills estimate (f1b1bc2)
+- **noskills**: capture SSE events at connect and batch compatible TypeScript tests in CI (03b08c5)
+
+### Changed
+
+- **ci**: overlap macOS and TypeScript setup, reuse preflight builds and stream DLL checks (25cbfa4)
+- **ci**: reuse build caches across upgrades and synchronize Mux startup checks (8b546b6)
+- **postsfx**: isolate HTTP transports for parallel Twitter tests (1f875f3)
+- **ci**: reduce macOS and Windows setup work and rebalance Go validation (0ba6c7e)
+- **ci**: overlap laroux downloads and conventions checks and seed Mux builds (bd1fdb3)
+- **ci**: deduplicate Go vet and overlap TypeScript and macOS checks (38c419c)
+- **ci**: streamline Windows cache I/O and reuse macOS consumer downloads (a4a0dc7)
+- **ci**: batch library builds for the macOS laroux smoke test (69ba2cb)
+- **ci**: reuse preflight objects and overlap Windows installer compilation (53617b5)
+- **ci**: reuse workflow builds and group Go release fixtures (0fab6ef)
+- **ci**: balance cold Go builds and reuse macOS consumer outputs (eab3776)
+- **ci**: share macOS and Node setup and rebalance Go race tests (c06c995)
+- **ci**: overlap mux suites and prepare TypeScript builds during Node setup (ae56941)
+- **ci**: report pipeline timings asynchronously and parallelize conventions (ebaa36c)
+- **ci**: share Go build caches and overlap conventions and mux checks (e78e122)
+- **ci**: balance Go dependencies, overlap Windows builds and prepare timings earlier (e13762f)
+- **ci**: balance Go builds by median cost and streamline laroux and Windows smoke tests (7a03835)
+- **ci**: overlap Windows smoke checks and balance Go race tests across existing jobs (a530f10)
+- **ci**: share noskills builds with mux tests and start conventions on Ubuntu ARM (5d7d906)
+- **ci**: isolate the conventions cache and reuse CLI builds in Go test helpers (d8cbae1)
+- **ci**: balance Go test shards with separate cold and warm timings (8a6a432)
+- **ci**: start Go lint sooner and overlap test builds with Node setup (55f939d)
+- **ci**: parallelize smoke tests and separate Go shard caches (9a693a1)
+- **ci**: balance Go tests, stabilize the legacy forwarder fixture and speed up reporting (478458c)
+- **ci**: run golden tests with conventions and start TypeScript on Ubuntu ARM (2681bab)
+- **ci**: balance Go test slots, consolidate TypeScript checks and start validation earlier (a22162a)
+- **ci**: parallelize release preflight and remove redundant setup and smoke checks (60117be)
+- **ci**: balance Go tests by package timings and split TypeScript validation (a68a3bf)
+- **nix**: update binary hashes for v6.0.1 (6df5473)
+
 ## 6.0.1 - 2026-12-31
 
 ### Added

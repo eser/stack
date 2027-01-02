@@ -1,6 +1,6 @@
 {
   "name": "@eserstack/laroux-server",
-  "version": "6.0.1",
+  "version": "6.1.0",
   "description": "Server runtime for the laroux.js framework",
   "license": "Apache-2.0",
   "type": "module",

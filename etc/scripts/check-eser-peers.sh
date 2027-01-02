@@ -40,8 +40,15 @@ cd "$scratch"
 # Keep the project, lockfile and installed modules fresh. Only the macOS
 # smoke job supplies persistent registry metadata and a content store.
 if [ -n "${ESER_PEER_CACHE:-}" ]; then
-  pnpm install --ignore-scripts --prefer-offline \
-    --store-dir "$ESER_PEER_CACHE/store" --cache-dir "$ESER_PEER_CACHE/metadata"
+  install_peers() {
+    pnpm install --ignore-scripts "$1" \
+      --store-dir "$ESER_PEER_CACHE/store" --cache-dir "$ESER_PEER_CACHE/metadata"
+  }
+  # The weekly archive includes metadata for floating ranges. Keep the
+  # generated app and the local candidate fresh even on an offline hit.
+  if [ ! -f "$ESER_PEER_CACHE.tar" ] || ! install_peers --offline; then
+    install_peers --prefer-offline
+  fi
   if [ ! -f "$ESER_PEER_CACHE.tar" ]; then
     # Pack while the app is tested. Exclude per-project data and local
     # tarball paths so replacing eser at the same version is always safe.
@@ -205,11 +212,12 @@ node --input-type=module - "$root" <<\EOF
 import * as a from "eser/cli/assets";
 import * as fs from "node:fs/promises";
 const m = a.packaged();
-for (let component of ["ajan", "wasm", "eser", "noskills"])
-  await a.acquire(m, component, {
+await Promise.all(["ajan", "wasm", "eser", "noskills"].map((component) =>
+  a.acquire(m, component, {
     download: (asset) =>
       fs.readFile(process.argv[2] + "/etc/temp/eser-assets/" + asset.name),
-  });
+  }),
+));
 EOF
 node --run build
 test -d dist/client

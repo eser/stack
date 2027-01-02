@@ -10,7 +10,7 @@ case "$1" in
     ;;
   build)
     status=0
-    if [ "$2" = typescript ]; then
+    if [ "$2" = typescript ] || [ "$2" = preflight ]; then
       # Match the setup-go cache used by go run. Only main delegates the
       # Node-dependent WASM size check to its required preflight.
       timeout 180 go build -ldflags="-s -w" -o "$dir/eser" ./cmd/eser || status=$?
@@ -18,7 +18,7 @@ case "$1" in
       # the native and WASM fixtures needed by the TypeScript tests.
       echo "$status" > "$dir/cli-status.tmp"
       mv "$dir/cli-status.tmp" "$dir/cli-status"
-      if [ "$status" = 0 ] && [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ]; then
+      if [ "$2" = typescript ] && [ "$status" = 0 ] && [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ]; then
         ESER_PREFLIGHT_CHECKS_WASM=1 "$dir/eser" workflows run -e precommit \
           --group typescript --only build-native-lib || status=$?
       fi

@@ -254,6 +254,12 @@ done
   sed -n '/^if .*ESER_PEER_CACHE/,/^fi$/ { p; /^fi$/q; }' "$scripts/../../etc/scripts/check-eser-peers.sh" > pack.sh
   source pack.sh
   wait "$pack"
+  pnpm() {
+    echo "$3" >> peer-calls
+    test "$3" = --prefer-offline
+  }
+  source pack.sh
+  test "$(cat peer-calls)" = "$(printf '%s\n' --offline --prefer-offline)"
   mv "$ESER_PEER_CACHE" "$RUNNER_TEMP/source"
   sed -n '/^  if .*consumers.tar/,/^  fi$/p' "$scripts/laroux-native.sh" > restore.sh
   source restore.sh
@@ -412,19 +418,20 @@ MOCK
   )
   # A complete macOS store needs no network. On a miss the lockfile stays frozen.
   (
-    sed -n '/^        if .*RESTORED.*true/,$p' "$scripts/../actions/setup-js/action.yml" > install-workspace.sh
+    export RUNNER_TEMP="$scratch/workspace"
     pnpm() {
       echo "$*" >> calls
-      test "$*" = "install --frozen-lockfile" || test "$offline" = hit
+      [[ "$*" == *--prefer-offline ]] || test "$offline" = hit
     }
     for offline in hit miss; do
       : > calls
-      (export RESTORED=true; source install-workspace.sh)
-      test "$(head -1 calls)" = "install --frozen-lockfile --offline --frozen-store"
+      (export RESTORED=true SAVE=true; source "$scripts/../actions/setup-js/install.sh")
+      test -s "$RUNNER_TEMP/workspace-store.tar"
+      grep -q 'install --frozen-lockfile .* --offline --frozen-store' calls
       if [ "$offline" = hit ]; then
         test "$(wc -l < calls)" -eq 1
       else
-        test "$(tail -1 calls)" = "install --frozen-lockfile"
+        grep -q -- '--prefer-offline' calls
       fi
     done
   )
@@ -469,7 +476,12 @@ MOCK
 set -eu
 case "$1" in
   -C) test "$CGO_ENABLED" = 1; task="bridge-$3" ;;
-  build) if [ "$2" = -race ]; then task=cli; else task=server; fi ;;
+  build)
+    if [ "$2" = -race ]; then task=cli; else
+      test "$CGO_ENABLED" = 0
+      [[ "$GOFLAGS" == *-trimpath* ]]
+      task=server
+    fi ;;
   test)
     test "$2" = -c && test "$3" = -o || exit 1
     task=installer-build
@@ -534,6 +546,11 @@ MOCK
         bash "$scripts/go-test-runner.sh" wait || result=fail
         if [[ "$mode" == pass ]]; then test "$result" = pass; else test "$result" = fail; fi
       done
+      # Preflight needs the CLI but must not build TypeScript fixtures.
+      export RUNNER_TEMP="$PWD/preflight-cli"
+      mkdir "$RUNNER_TEMP"
+      FAIL_TASK=native bash "$scripts/go-test-runner.sh" start preflight
+      bash "$scripts/go-test-runner.sh" wait
       export RUNNER_TEMP="$PWD/ts-pr"
       mkdir "$RUNNER_TEMP"
       GITHUB_EVENT_NAME=pull_request FAIL_TASK=native bash "$scripts/go-test-runner.sh" start typescript
@@ -559,6 +576,15 @@ MOCK
       touch "$RUNNER_TEMP/go-test-runner/build.log"
       echo 1 > "$RUNNER_TEMP/go-test-runner/status"
       if bash "$scripts/go-test-runner.sh" wait; then exit 1; fi
+    )
+    # A failed background build must never fall through to a fresh build.
+    (
+      export RUNNER_TEMP="$PWD/preflight-failed"
+      mkdir -p "$RUNNER_TEMP/go-test-runner" .github/scripts
+      cp "$scripts/go-test-runner.sh" .github/scripts/
+      touch "$RUNNER_TEMP/go-test-runner/build.log"
+      echo 1 > "$RUNNER_TEMP/go-test-runner/status"
+      if ESER_PREFLIGHT_CLI=true bash "$scripts/preflight.sh"; then exit 1; fi
     )
     # Neither native producer may fail silently during Node setup.
     (
@@ -599,8 +625,12 @@ MOCK
     printf '#!/bin/sh\ntest "$FAIL_TASK" != install && touch installed\n' > pwsh
     chmod +x pwsh
     extract_step 'Build and test Windows binaries' > windows.sh
+    touch unpack.log
+    echo 1 > unpack.status
+    if UNPACK_STARTED=true bash windows.sh >/dev/null; then exit 1; fi
+    echo 0 > unpack.status
     : > completed
-    bash windows.sh >/dev/null
+    UNPACK_STARTED=true bash windows.sh >/dev/null
     test "$(sort completed)" = "$(printf '%s\n' bridge-build bridge-test installer installer-build server)"
     for task in server bridge-build bridge-test install installer-build installer; do
       rm -f installed

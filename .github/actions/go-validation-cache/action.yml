@@ -1,0 +1,53 @@
+name: Restore Go validation dependencies
+description: Reuse Go build objects across dependency updates within one toolchain and job profile
+inputs:
+  profile:
+    description: The compiler workload that owns the cache
+    default: preflight
+  seed-only:
+    description: Seed a race shard without writing its objects into the preflight cache
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - id: plan
+      shell: bash
+      env:
+        PROFILE: ${{ inputs.profile }}
+      run: |
+        set -euo pipefail
+        case "$PROFILE" in lint|preflight) ;; *) exit 2 ;; esac
+        prefix="validation-go-v1-$RUNNER_OS-${ImageOS:-linux}-$RUNNER_ARCH-$(go env GOVERSION)-$PROFILE-"
+        echo "prefix=$prefix" >> "$GITHUB_OUTPUT"
+        go env -json GOCACHE GOMODCACHE | jq -r '"objects=\(.GOCACHE)","modules=\(.GOMODCACHE)"' >> "$GITHUB_OUTPUT"
+    - id: owner
+      if: inputs.seed-only != 'true'
+      uses: actions/cache@v5
+      with:
+        path: |
+          ${{ steps.plan.outputs.modules }}
+          ${{ steps.plan.outputs.objects }}
+        key: ${{ steps.plan.outputs.prefix }}${{ hashFiles('go.mod', 'go.sum', 'pkg/@eserstack/ajan/go.mod', 'pkg/@eserstack/ajan/go.sum') }}
+        restore-keys: |
+          ${{ steps.plan.outputs.prefix }}
+    - id: seed
+      if: inputs.seed-only == 'true'
+      uses: actions/cache/restore@v5
+      with:
+        path: |
+          ${{ steps.plan.outputs.modules }}
+          ${{ steps.plan.outputs.objects }}
+        key: ${{ steps.plan.outputs.prefix }}${{ hashFiles('go.mod', 'go.sum', 'pkg/@eserstack/ajan/go.mod', 'pkg/@eserstack/ajan/go.sum') }}
+        restore-keys: |
+          ${{ steps.plan.outputs.prefix }}
+    # Only bootstrap an empty profile. Partial hits already contain useful
+    # objects, and must not be overwritten with a second archive.
+    - if: steps.owner.outputs.cache-hit == '' && steps.seed.outputs.cache-matched-key == ''
+      uses: actions/setup-go@v7
+      with:
+        go-version-file: go.mod
+        cache: true
+        cache-dependency-path: |
+          go.sum
+          pkg/@eserstack/ajan/go.sum
+          ${{ inputs.profile == 'lint' && '.golangci.yaml' || '.github/scripts/preflight.sh' }}

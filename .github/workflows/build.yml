@@ -142,7 +142,6 @@ jobs:
           done
 
       - name: Setup Go
-        id: validation-go
         uses: actions/setup-go@v7
         with:
           # go.mod, not "stable": a new Go minor lands on the runner before the
@@ -150,7 +149,7 @@ jobs:
           # staticcheck on the standard library rather than on our code.
           go-version-file: go.mod
           # Releases resumed from an older tree may lack the local action.
-          cache: ${{ inputs.tag != '' || matrix.group == 'typescript' || matrix.group == 'go-lint' }}
+          cache: ${{ inputs.tag != '' }}
           cache-dependency-path: |
             go.sum
             pkg/@eserstack/ajan/go.sum
@@ -164,19 +163,17 @@ jobs:
         with:
           group: ${{ matrix.group }}
 
-      # Match preflight's setup-go key. A warm shard already has the
-      # release objects and should not download a second cache.
+      - name: Restore dependencies for lint and TypeScript
+        if: inputs.tag == '' && (matrix.group == 'go-lint' || matrix.group == 'typescript')
+        uses: ./.github/actions/go-validation-cache
+        with:
+          profile: ${{ matrix.group == 'go-lint' && 'lint' || 'preflight' }}
+
       - name: Seed release fixtures from the preflight cache
         if: inputs.tag == '' && matrix.group == 'go-tests-1' && steps.go-cache.outputs.cache-hit != 'true'
-        uses: actions/setup-go@v7
+        uses: ./.github/actions/go-validation-cache
         with:
-          # Reuse the resolved toolchain, never the module's minimum version.
-          go-version: ${{ steps.validation-go.outputs.go-version }}
-          cache: true
-          cache-dependency-path: |
-            go.sum
-            pkg/@eserstack/ajan/go.sum
-            .github/scripts/preflight.sh
+          seed-only: "true"
 
       - name: Start building the TypeScript workflow CLI and native fixtures
         if: inputs.tag == '' && matrix.group == 'typescript'
@@ -427,7 +424,6 @@ jobs:
           ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || github.sha }}
 
       - name: Setup Go
-        id: mux-go
         uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
@@ -443,15 +439,9 @@ jobs:
 
       - name: Seed pure Go Mux binaries from the preflight cache
         if: inputs.tag == '' && steps.mux-cache.outputs.cache-hit != 'true'
-        uses: actions/setup-go@v7
+        uses: ./.github/actions/go-validation-cache
         with:
-          # Reuse the resolved toolchain, never the module's minimum version.
-          go-version: ${{ steps.mux-go.outputs.go-version }}
-          cache: true
-          cache-dependency-path: |
-            go.sum
-            pkg/@eserstack/ajan/go.sum
-            .github/scripts/preflight.sh
+          seed-only: "true"
 
       - name: Run Mux Sessions with and without a JavaScript runtime
         env:
@@ -556,6 +546,25 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Setup Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+          cache: ${{ inputs.tag != '' }}
+          cache-dependency-path: |
+            go.sum
+            pkg/@eserstack/ajan/go.sum
+            .github/scripts/preflight.sh
+
+      - name: Restore preflight dependencies
+        if: inputs.tag == ''
+        uses: ./.github/actions/go-validation-cache
+
+      - name: Build preflight CLI during Node setup
+        id: preflight-cli
+        if: inputs.tag == '' && github.ref == 'refs/heads/main'
+        run: bash .github/scripts/go-test-runner.sh start preflight
+
       - name: Restore the pinned Node workspace
         if: inputs.tag == '' && github.ref == 'refs/heads/main'
         uses: ./.github/actions/setup-js
@@ -576,17 +585,9 @@ jobs:
         if: inputs.tag != '' || github.ref != 'refs/heads/main'
         run: pnpm install --frozen-lockfile
 
-      - name: Setup Go
-        uses: actions/setup-go@v7
-        with:
-          go-version-file: go.mod
-          cache: true
-          cache-dependency-path: |
-            go.sum
-            pkg/@eserstack/ajan/go.sum
-            .github/scripts/preflight.sh
-
       - name: Run release preflight and offline pipeline checks
+        env:
+          CLI_STARTED: ${{ steps.preflight-cli.outcome == 'success' }}
         run: |
           status=0
           checks=""
@@ -595,7 +596,7 @@ jobs:
             checks=$!
           fi
           if [ -f .github/scripts/preflight.sh ]; then
-            bash .github/scripts/preflight.sh || status=1
+            ESER_PREFLIGHT_CLI="${CLI_STARTED:-false}" bash .github/scripts/preflight.sh || status=1
           else
             # Older tags have only the sequential manifest.
             pnpm preflight || status=1
@@ -807,38 +808,52 @@ jobs:
         uses: actions/cache@v5
         with:
           path: ${{ runner.temp }}/windows-go.tar
-          key: windows-go-v1-${{ runner.arch }}-${{ hashFiles('go.mod', 'go.sum', 'pkg/@eserstack/ajan/go.mod', 'pkg/@eserstack/ajan/go.sum') }}
+          key: windows-go-v1-${{ runner.arch }}-trim-${{ hashFiles('go.mod', 'go.sum', 'pkg/@eserstack/ajan/go.mod', 'pkg/@eserstack/ajan/go.sum') }}
+          restore-keys: |
+            windows-go-v1-${{ runner.arch }}-trim-
+            windows-go-v1-${{ runner.arch }}-
 
+      # The action reports a miss on both partial matches and empty restores.
+      # Use the actual tar file and overlap extraction with toolchain setup.
       - name: Expand Windows Go archive
-        if: steps.windows-archive.outputs.cache-hit == 'true'
+        id: unpack
+        shell: bash
         run: |
-          # Skip per-file timestamp and ownership restoration in the disposable cache.
-          & "$env:SystemRoot/System32/tar.exe" -xm --no-same-owner --no-same-permissions -f "$env:RUNNER_TEMP/windows-go.tar" -C "$env:USERPROFILE" AppData/Local/go-build go/pkg/mod/cache/download
-          if ($LASTEXITCODE -ne 0) { throw "Cannot restore Windows Go objects" }
-
-      - name: Seed the Windows archive from the previous cache
-        if: steps.windows-archive.outputs.cache-hit != 'true'
-        id: windows-go-cache
-        uses: actions/cache/restore@v5
-        with:
-          path: |
-            ~/AppData/Local/go-build
-            ~/go/pkg/mod/cache/download
-          key: windows-smoke-${{ runner.arch }}-${{ hashFiles('go.mod', 'go.sum', 'pkg/@eserstack/ajan/go.mod', 'pkg/@eserstack/ajan/go.sum') }}
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          if [[ -s windows-go.tar ]]; then
+            echo "started=true" >> "$GITHUB_OUTPUT"
+            nohup bash -c '
+              status=0
+              "${SystemRoot:-${SYSTEMROOT:-C:/Windows}}/System32/tar.exe" -xm --no-same-owner --no-same-permissions -f windows-go.tar -C "$USERPROFILE" AppData/Local/go-build go/pkg/mod/cache/download || status=$?
+              echo "$status" > unpack.tmp
+              mv unpack.tmp unpack.status
+            ' </dev/null >unpack.log 2>&1 &
+          fi
 
       - name: Setup Go
         uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-          cache: ${{ steps.windows-archive.outputs.cache-hit != 'true' && steps.windows-go-cache.outputs.cache-hit != 'true' }}
-          cache-dependency-path: go.sum
+          # The archive owns both directories. Avoid a second full save.
+          cache: false
 
       # The bridge suite can spend longer compiling than running tests.
       # Start it alongside both binaries. Only the foreground writes user PATH.
       - name: Build and test Windows binaries
         shell: bash
+        env:
+          UNPACK_STARTED: ${{ steps.unpack.outputs.started }}
         run: |
           set -euo pipefail
+          if [[ "${UNPACK_STARTED:-}" == true ]]; then
+            for ((i=0; i<120; i++)); do
+              [[ -f "$RUNNER_TEMP/unpack.status" ]] && break
+              sleep 1
+            done
+            cat "$RUNNER_TEMP/unpack.log"
+            test "$(cat "$RUNNER_TEMP/unpack.status")" = 0
+          fi
           # Smoke artifacts are local. Avoid rescanning the sparse Git tree for VCS stamps.
           export GOFLAGS="-buildvcs=false"
           mkdir -p dist-windows
@@ -854,6 +869,8 @@ jobs:
           CGO_ENABLED=1 timed dll go -C pkg/@eserstack/ajan build -buildmode=c-shared -o eser_ajan.dll . &
           dll=$!
           status=0
+          # Use the same object cache as the installer release builds.
+          export CGO_ENABLED=0 GOFLAGS="$GOFLAGS -trimpath"
           timed server go build -ldflags="-s -w" -o dist-windows/ ./cmd/noskills-server || status=1
           if [ "$status" = 0 ]; then
             # Compile while PowerShell installs the server. Only the test

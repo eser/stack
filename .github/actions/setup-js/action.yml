@@ -12,6 +12,8 @@ runs:
       run: |
         version=$(cat .node-version)
         [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+        manager=$(jq -er '.packageManager | select(test("^pnpm@[0-9]+[.][0-9]+[.][0-9]+$"))' package.json)
+        echo "pins=$version-$manager" >> "$GITHUB_OUTPUT"
         echo "node=$RUNNER_TOOL_CACHE/node/$version" >> "$GITHUB_OUTPUT"
     - id: tools
       uses: actions/cache/restore@v5
@@ -19,14 +21,16 @@ runs:
         path: |
           ${{ steps.pins.outputs.node }}
           ~/setup-pnpm
-        key: js-tools-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.node-version', 'package.json', 'pnpm-lock.yaml') }}
-    - if: steps.tools.outputs.cache-hit != 'true'
+        key: js-tools-v2-${{ runner.os }}-${{ runner.arch }}-${{ steps.pins.outputs.pins }}
+        restore-keys: |
+          js-tools-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('.node-version', 'package.json', 'pnpm-lock.yaml') }}
+    - if: steps.tools.outputs.cache-matched-key == ''
       uses: pnpm/action-setup@v6
-    - if: steps.tools.outputs.cache-hit != 'true'
+    - if: steps.tools.outputs.cache-matched-key == ''
       shell: bash
       run: |
         printf '%s\n' "${PNPM_HOME:?}" "$(dirname "$(command -v pnpm)")" > "$HOME/setup-pnpm/ci-paths"
-    - if: steps.tools.outputs.cache-hit == 'true'
+    - if: steps.tools.outputs.cache-matched-key != ''
       id: restored
       shell: bash
       env:
@@ -49,7 +53,6 @@ runs:
       uses: actions/setup-node@v7
       with:
         node-version-file: .node-version
-        cache: ${{ steps.tools.outputs.cache-hit != 'true' && 'pnpm' || '' }}
         package-manager-cache: false
     - shell: bash
       run: |
@@ -62,12 +65,22 @@ runs:
           ${{ steps.pins.outputs.node }}
           ~/setup-pnpm
         key: ${{ steps.tools.outputs.cache-primary-key }}
+    # Tools and the content store have different lifetimes. Keep node_modules
+    # fresh and run the frozen lockfile check even on an exact store hit.
+    - uses: actions/cache/restore@v5
+      id: store
+      with:
+        path: ${{ runner.temp }}/workspace-store.tar
+        key: workspace-store-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.pins.outputs.pins }}-${{ hashFiles('pnpm-lock.yaml') }}
+        restore-keys: |
+          workspace-store-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.pins.outputs.pins }}-
     - shell: bash
       env:
-        RESTORED: ${{ steps.restored.outputs.ready }}
-      run: |
-        if [ "$RESTORED" = true ]; then
-          # Avoid store writes on a complete hit. A partial store can still fetch.
-          pnpm install --frozen-lockfile --offline --frozen-store && exit 0
-        fi
-        pnpm install --frozen-lockfile
+        RESTORED: ${{ steps.store.outputs.cache-hit }}
+        SAVE: ${{ inputs.seed == 'true' && steps.store.outputs.cache-hit != 'true' }}
+      run: bash "$GITHUB_ACTION_PATH/install.sh"
+    - if: inputs.seed == 'true' && steps.store.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v5
+      with:
+        path: ${{ runner.temp }}/workspace-store.tar
+        key: ${{ steps.store.outputs.cache-primary-key }}

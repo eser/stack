@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -101,9 +102,10 @@ func TestMuxSessionRunsWithoutAJavaScriptRuntime(t *testing.T) {
 	scanner.Buffer(make([]byte, 0, 64*1024), 1<<20)
 
 	var (
-		lastSeq int64
-		painter = newScreenPainter()
-		stages  []string
+		lastSeq   int64
+		painter   = newScreenPainter()
+		stages    []string
+		sceneSeen bool
 	)
 
 	// readUntil reads daemon lines until done holds, checking the envelope of
@@ -128,6 +130,9 @@ func TestMuxSessionRunsWithoutAJavaScriptRuntime(t *testing.T) {
 			switch msg.Type {
 			case "spawn_progress":
 				stages = append(stages, msg.Stage)
+				if done(nil) {
+					return
+				}
 			case "mux":
 				require.Equal(t, 1, msg.V, "line %q", scanner.Text())
 
@@ -153,16 +158,17 @@ func TestMuxSessionRunsWithoutAJavaScriptRuntime(t *testing.T) {
 
 	send(`{"type":"mux","frame":{"t":"attach","viewport":{"cols":100,"rows":30}}}`)
 
-	readUntil("a full scene with the first tab", func(frame map[string]any) bool {
+	// The scene and the worker ledger are independent producers. Keep the
+	// original stream deadline and require all three observations.
+	readUntil("starting, ready and a full scene with the first tab", func(frame map[string]any) bool {
 		delta, _ := frame["delta"].(map[string]any)
 		tabs, _ := delta["tabs"].([]any)
 
-		return frame["t"] == "scene" && frame["full"] == true && len(tabs) == 1
+		if frame["t"] == "scene" && frame["full"] == true && len(tabs) == 1 {
+			sceneSeen = true
+		}
+		return sceneSeen && slices.Contains(stages, "starting") && slices.Contains(stages, "ready")
 	})
-
-	// Replayed from the ledger or live, depending on when the pump ran.
-	assert.Contains(t, stages, "starting")
-	assert.Contains(t, stages, "ready")
 
 	send(`{"type":"mux","frame":{"t":"action","action":{"type":"writeInput","data":"hello\r"}}}`)
 

@@ -4,7 +4,12 @@
 set -euo pipefail
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-go build -o "$tmp/eser" ./cmd/eser
+if [ "${ESER_PREFLIGHT_CLI:-}" = true ]; then
+  bash .github/scripts/go-test-runner.sh wait
+  cp "$RUNNER_TEMP/go-test-runner/eser" "$tmp/eser"
+else
+  go build -o "$tmp/eser" ./cmd/eser
+fi
 run_group() {
   "$tmp/eser" workflows run -e preflight --group "$1"
 }

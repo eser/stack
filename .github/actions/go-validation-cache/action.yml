@@ -17,7 +17,9 @@ runs:
       run: |
         set -euo pipefail
         case "$PROFILE" in lint|preflight) ;; *) exit 2 ;; esac
-        prefix="validation-go-v1-$RUNNER_OS-${ImageOS:-linux}-$RUNNER_ARCH-$(go env GOVERSION)-$PROFILE-"
+        version=$(go env GOVERSION)
+        echo "version=${version#go}" >> "$GITHUB_OUTPUT"
+        prefix="validation-go-v2-$RUNNER_OS-${ImageOS:-linux}-$RUNNER_ARCH-$version-$PROFILE-"
         echo "prefix=$prefix" >> "$GITHUB_OUTPUT"
         go env -json GOCACHE GOMODCACHE | jq -r '"objects=\(.GOCACHE)","modules=\(.GOMODCACHE)"' >> "$GITHUB_OUTPUT"
     - id: owner
@@ -45,7 +47,8 @@ runs:
     - if: steps.owner.outputs.cache-hit == '' && steps.seed.outputs.cache-matched-key == ''
       uses: actions/setup-go@v7
       with:
-        go-version-file: go.mod
+        # With GOTOOLCHAIN=local, reading go.mod again selects its minimum.
+        go-version: ${{ steps.plan.outputs.version }}
         cache: true
         cache-dependency-path: |
           go.sum

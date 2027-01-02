@@ -34,6 +34,7 @@ type Timer interface{ Stop() bool }
 // have queued its callback.
 type AfterFunc func(time.Duration, func()) Timer
 
+// ProgressConfig supplies the idle budget, operation label and optional timer factory.
 type ProgressConfig struct {
 	Idle      time.Duration
 	Operation string

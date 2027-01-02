@@ -74,6 +74,12 @@ Usage: hello <command> [flags]
 Run 'hello --help' for usage.
 ```
 
+## Translate output and collect flags
+
+Set App.Translate to translate help and diagnostic messages. Register a pointer to Repeated with flag.FlagSet.Var to preserve each occurrence in order, including embedded commas. Use CommaList for comma-separated items. Keep machine-facing flag names stable.
+
+[Go guide and examples](../../../docs/guides/go.md)
+
 ## Commands and exit codes
 
 A `Command` selects by `Name` or any of its `Aliases`. `Flags` defines its flags

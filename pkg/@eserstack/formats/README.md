@@ -1,17 +1,17 @@
-# 🔄 [@eserstack/formats](./)
+# 🔄 [eser/core/formats](./)
 
-> **Note:** JSR is frozen at 4.5.x. From 5.0.0, `@eserstack/formats` is
-> published on npm under the same name (`pnpm add @eserstack/formats`); the JSR
-> versions stay available but get no updates.
+> Install `eser` for v6. See the [v5 migration guide](../../../docs/migration/v5-to-v6.md).
 
-`@eserstack/formats` converts data to and from JSON, JSONL, YAML, CSV and TOML
+`eser/core/formats` converts data to and from JSON, JSONL, YAML, CSV and TOML
 through one API. Each format is a plain object with a writer and a streaming
 reader, kept in a registry you can extend with your own formats. When the
-`@eserstack/ajan` native library is available, `serialize` and `deserialize` use
+`eser/ajan` native library is available, `serialize` and `deserialize` use
 its Go encoders and fall back to the TypeScript formats otherwise. The CSV
 reader always runs in Go, through the native library or its WASM build.
 
-Install it with `pnpm add @eserstack/formats`.
+Install it with `pnpm add eser`.
+
+[Strict JSON and retry budgets](../../../docs/guides/validation.md) in the Eser 6 source tree.
 
 ## Quick Start
 
@@ -19,7 +19,7 @@ Register the built-in formats once, then serialize and deserialize by format
 name or file extension:
 
 ```typescript
-import * as formats from "@eserstack/formats";
+import * as formats from "eser/core/formats";
 
 formats.registerBuiltinFormats();
 
@@ -43,7 +43,7 @@ same call with `"yaml"` returns the mapping `name: app`, and with `"toml"` the
 table `name = "app"`.
 
 ```typescript
-import * as formats from "@eserstack/formats";
+import * as formats from "eser/core/formats";
 
 formats.registerBuiltinFormats();
 
@@ -60,7 +60,7 @@ const json = await formats.serialize(rows, "json", { pretty: true });
 reads the first row as headers unless you pass `headers`:
 
 ```typescript
-import * as formats from "@eserstack/formats";
+import * as formats from "eser/core/formats";
 
 formats.registerBuiltinFormats();
 
@@ -105,7 +105,7 @@ The package keeps one global registry. A format is found by its name or by any
 of its extensions (`yml` finds `yaml`, `ndjson` finds `jsonl`):
 
 ```typescript
-import * as formats from "@eserstack/formats";
+import * as formats from "eser/core/formats";
 
 formats.registerBuiltinFormats();
 
@@ -118,7 +118,7 @@ To register only some formats, pass the format objects yourself, and use
 `createRegistry()` for a registry of your own:
 
 ```typescript
-import * as formats from "@eserstack/formats";
+import * as formats from "eser/core/formats";
 
 formats.registerFormat(formats.jsonFormat);
 
@@ -151,7 +151,7 @@ A format implements `Format`: a name, its extensions, `writeItem` for output and
 `createReader` for input. `writeStart` and `writeEnd` are optional:
 
 ```typescript
-import * as formats from "@eserstack/formats";
+import * as formats from "eser/core/formats";
 
 const linesFormat: formats.Format = {
   name: "lines",
@@ -177,14 +177,14 @@ formats.registerFormat(linesFormat);
 
 ## Stream Layers
 
-`formats.streamLayers` turns a format into a `@eserstack/streams` layer:
+`formats.streamLayers` turns a format into a `eser/core/streams` layer:
 `writerLayer(format)` serializes each chunk, and `readerLayer(format)` parses
 string chunks into items as they arrive. A layer calls the format's own writer
 and reader, so `readerLayer("csv")` reads in Go like `csvFormat` does.
 
 ```typescript
-import * as formats from "@eserstack/formats";
-import * as streams from "@eserstack/streams";
+import * as formats from "eser/core/formats";
+import * as streams from "eser/core/streams";
 
 formats.registerBuiltinFormats();
 
@@ -198,13 +198,13 @@ const lines = await streams
 
 ## Native Adapter
 
-`ffiFormats` calls the Go encoders in `@eserstack/ajan` directly, with no
+`ffiFormats` calls the Go encoders in `eser/ajan` directly, with no
 TypeScript fallback, behind the `Loader` port. Its errors are `FormatFfiError`
 with a `code` of `FORMAT_ENCODE_FAILED`, `FORMAT_DECODE_FAILED`,
 `FORMAT_NOT_FOUND` or `FORMAT_LIST_FAILED`.
 
 ```typescript
-import * as formats from "@eserstack/formats";
+import * as formats from "eser/core/formats";
 
 const toml = await formats.encodeDocumentWith(formats.ffiFormats, "toml", [
   { name: "app" },
@@ -228,7 +228,7 @@ lists the changes in every package.
   longer escaped, as in the TypeScript formats. Update golden files that compare
   exact text.
 - The CSV reader (`csvFormat.createReader()`, `deserialize` of CSV,
-  `streamLayers.readerLayer("csv")`) runs in Go and needs `@eserstack/ajan`'s
+  `streamLayers.readerLayer("csv")`) runs in Go and needs `eser/ajan`'s
   native library or its WASM build; without either it throws the bridge's load
   error. Its items and messages are the same, but the `cause` of its
   `DeserializationError` is now a plain `Error` with the message instead of a
@@ -238,5 +238,5 @@ lists the changes in every package.
 
 ## 🔗 Links
 
-- [npm package](https://www.npmjs.com/package/@eserstack/formats)
+- [npm package](https://www.npmjs.com/package/eser)
 - [eser/stack on GitHub](https://github.com/eser/stack)

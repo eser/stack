@@ -701,12 +701,14 @@ export const resilienceAdapter =
   (input) =>
     lib.call("retryDelay", input);
 
+/** Bind workingTime to a caller-owned native or WASM handle. */
 export const availabilityAdapter =
   (lib: types.FFILibrary) =>
   (
     input: bindings.RequestOf<"calendarWork">,
   ): bindings.ResponseOf<"calendarWork"> =>
     lib.call("calendarWork", input);
+/** Bind graph scheduling to a caller-owned native or WASM handle. */
 export const scheduleAdapter =
   (lib: types.FFILibrary) =>
   (

@@ -1,20 +1,24 @@
 // Copyright 2023-present Eser Ozvataf and other contributors. All rights reserved. Apache-2.0 license.
 
+/** Unique task ID, nonnegative duration and optional single-capacity resource. */
 export type Node = {
   readonly id: string;
   readonly duration: number;
   readonly resource?: string;
 };
+/** Precedence constraint with lag in duration units. Defaults to finish-to-start. */
 export type Edge = {
   readonly from: string;
   readonly to: string;
   readonly kind?: "FS" | "SS" | "FF" | "SF";
   readonly lag?: number;
 };
+/** Input for scheduling up to 10000 tasks and 100000 constraints. */
 export type Graph = {
   readonly nodes: readonly Node[];
   readonly edges: readonly Edge[];
 };
+/** Dependency timing, slack and separate resource-adjusted start. */
 export type Timing = {
   readonly id: string;
   readonly start: number;
@@ -25,6 +29,7 @@ export type Timing = {
   readonly critical: boolean;
   readonly leveledStart: number;
 };
+/** Compute timings synchronously or return a diagnostic with a null value. */
 export type ScheduleAdapter = (g: Graph) => {
   readonly value: readonly Timing[] | null;
   readonly error?: string;
@@ -55,6 +60,7 @@ const weightOf = (edge: Edge, source: Node, target: Node) => {
   }
 };
 // Slack uses the unconstrained graph. Resource queues follow FIFO topological order.
+/** Schedule a DAG in input order. Slack excludes resource delays. Invalid graphs throw RangeError. */
 export const schedule = (
   graph: Graph,
   adapter?: ScheduleAdapter,
@@ -135,7 +141,9 @@ export const schedule = (
   });
 };
 
+/** Stable ID and time offsets for one version of a plan. */
 export type Baseline = Pick<Timing, "id" | "start" | "finish">;
+/** IDs added or removed and signed time deltas for retained tasks. */
 export type Variance = {
   readonly added: readonly string[];
   readonly removed: readonly string[];
@@ -145,6 +153,7 @@ export type Variance = {
     finishDelta: number;
   }[];
 };
+/** Compare matching IDs. Positive deltas indicate later dates. Duplicate IDs throw. */
 export const variance = (
   before: readonly Baseline[],
   after: readonly Baseline[],

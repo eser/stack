@@ -23,6 +23,7 @@ type CalendarTrigger struct {
 	Sleep    func(context.Context, time.Duration) error
 }
 
+// Serve schedules callbacks serially until cancellation or failure.
 func (c CalendarTrigger) Serve(ctx context.Context) error {
 	if c.Schedule == nil || c.Run == nil {
 		return errors.New("calendar trigger requires schedule and handler")

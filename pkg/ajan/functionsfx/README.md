@@ -29,6 +29,12 @@ the decisions are in
   `pkg/ajan/results`, with `KindOf`, `MessageOf` and the wire form `WireError`
 - Shared conformance fixtures that a Go test and a TypeScript test both run
 
+## Schedule recurring callbacks
+
+Use triggers/crontrigger.CalendarTrigger with a compiled workerfx.Calendar and a Run callback. Serve dispatches serially and skips missed ticks. Pass a cancellable context and inject Now and Sleep together when simulating time.
+
+[Go guide and examples](../../../docs/guides/go.md)
+
 ## Quick Start
 
 This registers a function that greets by name, then calls it with JSON the way

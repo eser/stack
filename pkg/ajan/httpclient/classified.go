@@ -15,6 +15,7 @@ import (
 	"github.com/eser/stack/pkg/ajan/clockfx"
 )
 
+// ResponsePolicy controls bounded response inspection and retry timing.
 type ResponsePolicy struct {
 	Attempts int
 	MaxDelay time.Duration

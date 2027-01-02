@@ -1,14 +1,14 @@
-# 🌐 [@eserstack/http](./)
+# 🌐 [eser/core/http](./)
 
-> **Note:** JSR is frozen at 4.5.x. From 5.0.0, `@eserstack/http` is published
-> on npm under the same name (`pnpm add @eserstack/http`); the JSR versions stay
-> available but get no updates.
+> Install `eser` for v6. See the [v5 migration guide](../../../docs/migration/v5-to-v6.md).
 
 > **eserstack Library** — [eser/stack on GitHub](https://github.com/eser/stack)
-> **Install:** `pnpm add @eserstack/http`
+> **Install:** `pnpm add eser`
 
 HTTP utilities with security middleware for CORS, CSP, CSRF protection, and rate
 limiting.
+
+[Static assets and browser violation reports](../../../docs/guides/http.md) in the Eser 6 source tree.
 
 ## Features
 
@@ -26,8 +26,8 @@ Each middleware is a `MiddlewareFn`: it takes the request and a `next` function
 that produces the response.
 
 ```typescript
-import * as crossRuntime from "@eserstack/standards/cross-runtime";
-import * as http from "@eserstack/http";
+import * as crossRuntime from "eser/core/standards/cross-runtime";
+import * as http from "eser/core/http";
 
 const cors = http.middlewares.cors.cors({
   origin: ["https://example.com"],
@@ -42,8 +42,8 @@ await crossRuntime.runtime.http.serve({ port: 8000 }, (req) =>
 ## Middleware Stack
 
 ```typescript
-import * as crossRuntime from "@eserstack/standards/cross-runtime";
-import * as http from "@eserstack/http";
+import * as crossRuntime from "eser/core/standards/cross-runtime";
+import * as http from "eser/core/http";
 
 // Create your middleware stack
 const corsMiddleware = http.middlewares.cors.cors({
@@ -80,7 +80,7 @@ await crossRuntime.runtime.http.serve({ port: 8000 }, app);
 ## CORS Middleware
 
 ```typescript
-import * as http from "@eserstack/http";
+import * as http from "eser/core/http";
 
 // Allow all origins
 const allowAll = http.middlewares.cors.cors();
@@ -101,7 +101,7 @@ const allowSubdomains = http.middlewares.cors.cors({
 ## CSP Middleware
 
 ```typescript
-import * as http from "@eserstack/http";
+import * as http from "eser/core/http";
 
 // Use default secure policy
 const defaultPolicy = http.middlewares.csp.csp();
@@ -122,7 +122,7 @@ const reportOnly = http.middlewares.csp.csp({ reportOnly: true });
 ## CSRF Middleware
 
 ```typescript
-import * as http from "@eserstack/http";
+import * as http from "eser/core/http";
 
 // Basic usage
 const csrf = http.middlewares.csrf.csrf();
@@ -144,8 +144,8 @@ Instance-based rate limiting with automatic cleanup, keyed on the connection's
 peer address.
 
 ```typescript
-import * as crossRuntime from "@eserstack/standards/cross-runtime";
-import * as http from "@eserstack/http";
+import * as crossRuntime from "eser/core/standards/cross-runtime";
+import * as http from "eser/core/http";
 
 // Create a rate limiter instance
 const limiter = http.middlewares.rateLimiter.createRateLimiter({
@@ -215,11 +215,11 @@ The rate limiter adds these headers to responses:
 
 ## Handler Adapter
 
-Bridge between Web `Request`/`Response` and `@eserstack/functions` handler
+Bridge between Web `Request`/`Response` and `eser/core/functions` handler
 pattern (`HttpEvent`/`HttpResponse`):
 
 ```typescript
-import * as http from "@eserstack/http";
+import * as http from "eser/core/http";
 
 const request = new Request("https://example.com/api/items?page=2");
 
@@ -243,9 +243,9 @@ as soon as the bytes read pass the limit, and the rest is not read. Both fail
 with `RequestBodyTooLargeError`, whose `status` is 413:
 
 ```typescript
-import * as crossRuntime from "@eserstack/standards/cross-runtime";
-import * as http from "@eserstack/http";
-import * as primitives from "@eserstack/primitives";
+import * as crossRuntime from "eser/core/standards/cross-runtime";
+import * as http from "eser/core/http";
+import * as primitives from "eser/core/primitives";
 
 await crossRuntime.runtime.http.serve({ port: 8000 }, async (req) => {
   const event = await http.adapter.fromRequest(req, { maxBodyBytes: 65_536 });
@@ -336,7 +336,7 @@ lists the changes in every package.
   yourself for uploads:
 
   ```typescript
-  import * as http from "@eserstack/http";
+  import * as http from "eser/core/http";
 
   // Before
   const request = await http.adapter.fromRequest(req);

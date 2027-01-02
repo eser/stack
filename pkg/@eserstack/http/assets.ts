@@ -3,8 +3,10 @@
 // Read only the most preferred available representation.
 /* oxlint-disable no-await-in-loop */
 
+/** Representation names ordered by client preference. */
 export type Encoding = "br" | "gzip" | "identity";
 // Highest quality first. Identity is the implicit fallback.
+/** Rank acceptable representations by quality with identity as the implicit fallback. */
 export const encodings = (header: string | null): readonly Encoding[] => {
   const qualities = new Map<string, number>();
   for (const token of (header ?? "").toLowerCase().split(",")) {
@@ -25,6 +27,7 @@ export const encodings = (header: string | null): readonly Encoding[] => {
   const candidates: Encoding[] = ["br", "gzip", "identity"];
   return candidates.filter((name) => q(name) > 0).sort((a, b) => q(b) - q(a));
 };
+/** Read the preferred available bytes, handle conditional requests and return 406 if none match. */
 export const assetResponse = async (
   request: Request,
   headers: HeadersInit,

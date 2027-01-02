@@ -22,6 +22,12 @@ lives in an `http.RoundTripper`.
 - Support for HTTP request body retries (when `GetBody` is implemented)
 - An HTTP/3 round tripper with certificate pinning
 
+## Classify retries and bound probes
+
+ResponsePolicy.DoClassified builds fresh requests and inspects a bounded prefix. Only retry operations safe to replay. Close the final body. In the resilience subpackage, ProbeCircuit.Acquire returns nil on refusal. Call each granted completion once with the outcome. DelaySchedule.Delay uses one-based indices. Zero retries gives no count limit.
+
+[Go guide and examples](../../../docs/guides/go.md)
+
 ## Quick Start
 
 A test server fails twice with 503 and then answers; the default client retries

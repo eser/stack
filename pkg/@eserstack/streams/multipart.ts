@@ -3,12 +3,15 @@
 // Each worker owns one part at a time and repairs follow completion.
 /* oxlint-disable no-await-in-loop */
 
+/** One-based part number and half-open byte range. */
 export type Part = {
   readonly number: number;
   readonly start: number;
   readonly end: number;
 };
+/** Destination acknowledgement scoped to one source version. */
 export type Receipt = { readonly number: number; readonly tag: string };
+/** Split positive byte sizes into at most 10000 ordered ranges. */
 export const planParts = (size: number, partSize: number): readonly Part[] => {
   if (
     !Number.isSafeInteger(size) ||
@@ -24,6 +27,7 @@ export const planParts = (size: number, partSize: number): readonly Part[] => {
     end: Math.min(size, (i + 1) * partSize),
   }));
 };
+/** Caller-owned storage, signing, cancellation, retry and progress hooks. */
 export type Transfer = {
   readonly size: number;
   readonly partSize: number;
@@ -73,6 +77,7 @@ const send = async (
   }
 };
 // Held receipts belong to this immutable source version. A retry always obtains a new URL.
+/** Skip acknowledged parts and sign each attempt afresh. Allow two incomplete-upload repairs. */
 export const resumeUpload = async (t: Transfer): Promise<void> => {
   const plan = planParts(t.size, t.partSize);
   const limit = t.concurrency ?? 2;

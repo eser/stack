@@ -1,13 +1,17 @@
 // Copyright 2023-present Eser Ozvataf and other contributors. All rights reserved. Apache-2.0 license.
 
+/** Local start minute inclusive and end minute exclusive, between 0 and 1440. */
 export type Shift = { readonly start: number; readonly end: number };
+/** Inclusive civil dates, seven Sunday-first shift lists and dated exclusions. */
 export type WorkWindow = {
   readonly from: string;
   readonly to: string;
   readonly week: readonly (readonly Shift[])[];
   readonly exclusions?: Readonly<Record<string, readonly Shift[]>>;
 };
+/** Count of dates with work and the sum of available wall-clock minutes. */
 export type Availability = { readonly days: number; readonly minutes: number };
+/** Synchronous working-time implementation provided by the caller. */
 export type AvailabilityAdapter = (input: WorkWindow) => {
   readonly value: Availability | null;
   readonly error?: string;
@@ -36,6 +40,7 @@ const mark = (mask: Uint8Array, shifts: readonly Shift[], flag: number) => {
   return mask;
 };
 // Input dates are already in the caller's local calendar. Count wall-clock minutes.
+/** Union shifts and subtract exclusions over at most 3660 dates, without DST conversions. */
 export const workingTime = (
   input: WorkWindow,
   adapter?: AvailabilityAdapter,

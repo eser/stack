@@ -1,14 +1,14 @@
-# 📡 [@eserstack/events](./)
+# 📡 [eser/core/events](./)
 
-> **Note:** JSR is frozen at 4.5.x. From 5.0.0, `@eserstack/events` is published
-> on npm under the same name (`pnpm add @eserstack/events`); the JSR versions
-> stay available but get no updates.
+> Install `eser` for v6. See the [v5 migration guide](../../../docs/migration/v5-to-v6.md).
 
 > **eserstack Foundation** —
 > [eser/stack on GitHub](https://github.com/eser/stack) **Install:**
-> `pnpm add @eserstack/events`
+> `pnpm add eser`
 
 Type-safe event handling with a fluent API built on top of the DOM EventTarget.
+
+[Reconciliation and projection replay](../../../docs/guides/events.md) in the Eser 6 source tree.
 
 ## Features
 
@@ -20,7 +20,7 @@ Type-safe event handling with a fluent API built on top of the DOM EventTarget.
 ## Quick Start
 
 ```typescript
-import * as events from "@eserstack/events";
+import * as events from "eser/core/events";
 
 // Register event listeners
 events.registry
@@ -39,7 +39,7 @@ events.registry.add("init", () => console.log("Initialized"), { once: true });
 ## Custom Event Registry
 
 ```typescript
-import * as events from "@eserstack/events";
+import * as events from "eser/core/events";
 
 // Create an isolated event system
 const myEvents = new events.Registry();
@@ -55,7 +55,7 @@ dispatcher.dispatch("data:update", { detail: { id: 1, value: "new" } });
 ## Removing Listeners
 
 ```typescript
-import * as events from "@eserstack/events";
+import * as events from "eser/core/events";
 
 const registry = new events.Registry();
 
@@ -95,13 +95,13 @@ package. The [changelog](https://github.com/eser/stack/blob/main/CHANGELOG.md)
 lists the changes in every package.
 
 - The `default` export (the global `events` factory) is removed from the package
-  root and from `@eserstack/events/events`. Use the namespace import:
+  root and from `eser/core/events/events`. Use the namespace import:
 
   ```typescript
   // Before
-  import events from "@eserstack/events";
+  import events from "eser/core/events";
   // After
-  import * as events from "@eserstack/events";
+  import * as events from "eser/core/events";
 
   events.events; // the factory that was the default export
   ```

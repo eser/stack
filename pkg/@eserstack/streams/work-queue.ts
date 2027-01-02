@@ -3,11 +3,14 @@
 // A worker must persist its acknowledgement before taking another job.
 /* oxlint-disable no-await-in-loop */
 
+/** Persistable payload with a stable idempotency key. */
 export type Job<T> = { readonly id: string; readonly data: T };
+/** Load pending work and atomically replace it with each serialized snapshot. */
 export type QueueStore<T> = {
   readonly load: () => Promise<readonly Job<T>[]>;
   readonly save: (pending: readonly Job<T>[]) => Promise<void>;
 };
+/** Bound pending jobs and concurrent executions for one queue owner. */
 export type QueueOptions<T> = {
   readonly store: QueueStore<T>;
   readonly limit: number;
@@ -16,6 +19,7 @@ export type QueueOptions<T> = {
 };
 // One owner per store. Pending jobs include in-flight work until acknowledged.
 // An interruption may replay a job, so executors use id as an idempotency key.
+/** Run or resume pending jobs. Failed acknowledgements can replay completed work. */
 export const workQueue = <T>(
   options: QueueOptions<T>,
 ): {

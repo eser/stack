@@ -1,24 +1,24 @@
-# 📨 [@eserstack/httpclient](./)
+# 📨 [eser/core/httpclient](./)
 
-> **Note:** JSR is frozen at 4.5.x. From 5.0.0, `@eserstack/httpclient` is
-> published on npm under the same name (`pnpm add @eserstack/httpclient`); the
-> JSR versions stay available but get no updates.
+> Install `eser` for v6. See the [v5 migration guide](../../../docs/migration/v5-to-v6.md).
 
-`@eserstack/httpclient` is an HTTP client for services and CLIs that talk to
+`eser/core/httpclient` is an HTTP client for services and CLIs that talk to
 remote APIs. It wraps `fetch` with a base URL, a timeout on every request,
 retries with exponential backoff, rate-limit headers, request and response
 interceptors, and a typed error for each way a request can fail. Every method
 comes in two styles: one that throws, and one that returns a `Result` for
-`@eserstack/functions` pipelines.
+`eser/core/functions` pipelines.
 
-Install it with `pnpm add @eserstack/httpclient`.
+Install it with `pnpm add eser`.
+
+[Bounded response classification](../../../docs/guides/http.md) in the Eser 6 source tree.
 
 ## Quick Start
 
 Create a client once and call it with paths relative to its base URL:
 
 ```typescript
-import * as httpclient from "@eserstack/httpclient";
+import * as httpclient from "eser/core/httpclient";
 
 type User = { id: number; name: string };
 
@@ -42,7 +42,7 @@ the `raw` `Response` and, when the server sent rate-limit headers, `rateLimit`.
 `request(method, path, options)` takes the method as well.
 
 ```typescript
-import * as httpclient from "@eserstack/httpclient";
+import * as httpclient from "eser/core/httpclient";
 
 const client = httpclient.createHttpClient({
   baseUrl: "https://api.example.com",
@@ -87,7 +87,7 @@ requests are retried with exponential backoff:
 | `respectRetryAfter` | `true`                           | Wait for the `Retry-After` header on a 429   |
 
 ```typescript
-import * as httpclient from "@eserstack/httpclient";
+import * as httpclient from "eser/core/httpclient";
 
 const client = httpclient.createHttpClient({
   baseUrl: "https://api.example.com",
@@ -102,7 +102,7 @@ const health = await client.get("/health", { retry: false });
 A request whose body is a `ReadableStream` is sent once and never retried,
 because the first attempt consumes the stream.
 
-The retry policy runs in Go, in the `@eserstack/ajan` library this package
+The retry policy runs in Go, in the `eser/ajan` library this package
 depends on: the client asks it how many attempts a request gets and, after each
 failed attempt, whether and how long to wait. That holds for both transports.
 When the library cannot be loaded, every request throws an `HttpClientError`
@@ -123,7 +123,7 @@ and `response` (or `null` when not known), and a `code`:
 | `HttpNetworkError`   | `NETWORK_ERROR`  | DNS or the connection failed, no response |
 
 ```typescript
-import * as httpclient from "@eserstack/httpclient";
+import * as httpclient from "eser/core/httpclient";
 
 const client = httpclient.createHttpClient({
   baseUrl: "https://api.example.com",
@@ -152,8 +152,8 @@ Each method has a `Result` twin (`getResult`, `postResult`, `putResult`,
 `Result<HttpResponse<T>, HttpClientError>`:
 
 ```typescript
-import * as httpclient from "@eserstack/httpclient";
-import * as primitives from "@eserstack/primitives";
+import * as httpclient from "eser/core/httpclient";
+import * as primitives from "eser/core/primitives";
 
 const client = httpclient.createHttpClient({
   baseUrl: "https://api.example.com",
@@ -178,7 +178,7 @@ response interceptors do not run. You own the stream and must read it to the end
 or cancel it.
 
 ```typescript
-import * as httpclient from "@eserstack/httpclient";
+import * as httpclient from "eser/core/httpclient";
 
 const client = httpclient.createHttpClient({
   baseUrl: "https://api.example.com",
@@ -203,7 +203,7 @@ interceptors receive the `HttpResponse` after it is parsed. Each runs in order
 and passes its output to the next.
 
 ```typescript
-import * as httpclient from "@eserstack/httpclient";
+import * as httpclient from "eser/core/httpclient";
 
 const client = httpclient.createHttpClient({
   baseUrl: "https://api.example.com",
@@ -230,10 +230,10 @@ outside the client.
 
 By default every request goes through `fetch`, or through `fetchFn` when you
 pass one. Set `transport: "native"` to send the requests through the Go HTTP
-client of `@eserstack/ajan` instead:
+client of `eser/ajan` instead:
 
 ```typescript
-import * as httpclient from "@eserstack/httpclient";
+import * as httpclient from "eser/core/httpclient";
 
 const client = httpclient.createHttpClient({
   baseUrl: "https://api.example.com",
@@ -260,7 +260,7 @@ errors. Only the exchange itself differs:
   worker until it ends, and an abort while a streamed body is read closes the
   stream. On the WASM fallback (no native library for the platform), the
   requests wait on the runtime's `fetch`, and a `signal` stops one in flight;
-  see the `@eserstack/ajan` README, "Network on the WASM fallback".
+  see the `eser/ajan` README, "Network on the WASM fallback".
 - Request bodies must be text: a string, `URLSearchParams`, or an object sent as
   JSON. A binary, `FormData`, `Blob` or stream body throws an `HttpClientError`;
   send those with the default transport.
@@ -273,7 +273,7 @@ errors. Only the exchange itself differs:
 - `transport: "native"` cannot be combined with `fetchFn`.
 
 Call `client.close()` to release the Go client when you are done with a client.
-The `@eserstack/httpclient/go-client` module calls the Go client directly; its
+The `eser/core/httpclient/go-client` module calls the Go client directly; its
 options use the Go bridge's field names, such as `timeoutMs`, `retryEnabled` and
 `maxAttempts`.
 
@@ -286,12 +286,12 @@ package. The [changelog](https://github.com/eser/stack/blob/main/CHANGELOG.md)
 lists the changes in every package.
 
 - `request()` and `requestStream()` use `fetch` like the other methods instead
-  of switching to the Go client when `@eserstack/ajan` loads. Pass
+  of switching to the Go client when `eser/ajan` loads. Pass
   `transport: "native"` in `HttpClientConfig` to use the Go client; passing it
   together with `fetchFn` throws `TypeError`.
 - A request whose body is a `ReadableStream` is not retried. Buffer the body
   yourself if you need retries.
-- The retry policy runs in Go through `@eserstack/ajan`, on the default `fetch`
+- The retry policy runs in Go through `eser/ajan`, on the default `fetch`
   transport too, so a request throws an `HttpClientError` when that library
   cannot be loaded (for example with `ESER_AJAN=disabled`).
 - A `RetryConfig` field set to `undefined` or `null` takes its default, and a
@@ -300,5 +300,5 @@ lists the changes in every package.
 
 ## 🔗 Links
 
-- [npm package](https://www.npmjs.com/package/@eserstack/httpclient)
+- [npm package](https://www.npmjs.com/package/eser)
 - [eser/stack on GitHub](https://github.com/eser/stack)

@@ -3,6 +3,7 @@
 // A decision depends on the previous response and delay.
 /* oxlint-disable no-await-in-loop */
 
+/** Replayable request factory, bounded attempts, response classifier and clock hooks. */
 export type ResponsePolicy = {
   readonly request: (attempt: number, signal: AbortSignal) => Promise<Response>;
   readonly classify: (
@@ -34,6 +35,7 @@ const inspect = async (response: Response) => {
   }
 };
 // Opt in only when the factory can safely replay the operation.
+/** Inspect up to 4096 bytes before retrying. The caller owns the returned response body. */
 export const requestWithPolicy = async (
   p: ResponsePolicy,
 ): Promise<Response> => {

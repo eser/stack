@@ -12,6 +12,7 @@ export ESER_CACHE_DIR="$scratch/cache" ESER_OFFLINE=1
 export ASSET_DIR="${1:-$root/etc/temp/eser-assets}"
 cd "$scratch"
 npm install --ignore-scripts --offline --no-audit --no-fund "$root/etc/temp/eser-$version.tgz"
+cp "$root/docs/api/index.json" .
 eser=node_modules/.bin/eser
 "$eser" skills list --json > list.json
 "$eser" skills read open-source > human.md
@@ -42,6 +43,10 @@ import * as assets from "eser/cli/assets";
 const read = (path) => fs.readFileSync(path, "utf8");
 const json = (path) => JSON.parse(read(path));
 const manifest = json("node_modules/eser/package.json");
+const docsIndex = json("index.json");
+assert.assertEquals(Object.keys(manifest.exports).map(key=>"eser"+key.slice(1)).sort(), Object.keys(docsIndex.modules).sort());
+import * as bindings from "eser/ajan/ffi/bindings";
+assert.assertEquals(Object.fromEntries(Object.entries(bindings.BINDINGS).map(([key,value])=>[key,value.wasm])), docsIndex.bindings);
 assert.assertEquals(Object.keys(manifest.dependencies ?? {}), []);
 for (const path of ["./ajan/portable", "./core/primitives/calendar", "./core/primitives/resilience", "./core/formats/json"]) {
   assert.assertEquals(manifest.exports[path], undefined);
@@ -295,6 +300,16 @@ assert.assertEquals(
   "Hello",
 );
 JS
+mkdir examples
+printf %s '{"type":"module"}' > examples/package.json
+cp "$root"/docs/examples/typescript/*.ts examples/
+"$root/node_modules/.bin/tsc" --ignoreConfig --noEmit --strict --skipLibCheck --module nodenext --target esnext examples/*.ts
+for example in examples/*.ts; do
+  case "$example" in
+    examples/workspace.ts) (cd workspace && node --experimental-ffi "../$example") ;;
+    *) node --experimental-ffi "$example" ;;
+  esac
+done
 test -x "$eser"
 "$eser" version
 "$eser" noskills --help > noskills.txt

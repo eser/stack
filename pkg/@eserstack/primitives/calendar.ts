@@ -6,11 +6,14 @@ export interface UTCInput {
   readonly afterMs: number;
   readonly minimumMs?: number;
 }
+/** Cron request with an optional IANA zone. UTC is the default. */
 export type CalendarInput = UTCInput & { readonly timeZone?: string };
+/** Synchronous implementation returning epoch milliseconds, null or an error. */
 export type CalendarAdapter = (input: UTCInput) => {
   readonly value: number | null;
   readonly error?: string;
 };
+/** Invalid schedule, unavailable Temporal support or an adapter failure. */
 export class CalendarError extends Error {
   override name = "CalendarError";
 }

@@ -1,27 +1,27 @@
-# ⚡ [@eserstack/functions](./)
+# ⚡ [eser/core/functions](./)
 
-> **Note:** JSR is frozen at 4.5.x. From 5.0.0, `@eserstack/functions` is
-> published on npm under the same name (`pnpm add @eserstack/functions`); the
-> JSR versions stay available but get no updates.
+> Install `eser` for v6. See the [v5 migration guide](../../../docs/migration/v5-to-v6.md).
 
 > **eserstack Foundation** —
 > [eser/stack on GitHub](https://github.com/eser/stack) **Install:**
-> `pnpm add @eserstack/functions`
+> `pnpm add eser`
 
 Higher-level workflow compositions for the eserstack ecosystem.
 
+[Reactors and ordered effects](../../../docs/guides/events.md) in the Eser 6 source tree.
+
 ## Vision
 
-`@eserstack/functions` provides the **orchestration patterns** that compose
-primitive operations into real-world workflows. Where `@eserstack/fp` gives you
-individual steps, `@eserstack/functions` gives you the choreography — multi-step
+`eser/core/functions` provides the **orchestration patterns** that compose
+primitive operations into real-world workflows. Where `eser/core/fp` gives you
+individual steps, `eser/core/functions` gives you the choreography — multi-step
 operations, middleware pipelines, lazy computation, and resource lifecycle
 management.
 
 ## Design Philosophy
 
 - **Workflows, not primitives.** Types and combinators live in
-  `@eserstack/primitives`. This package provides the patterns that tie them
+  `eser/core/primitives`. This package provides the patterns that tie them
   together.
 - **Generator-based composition.** `run()` uses generators for monadic
   do-notation — `yield*` unwraps Results, short-circuiting on failure.
@@ -39,13 +39,13 @@ management.
 ## How It Fits
 
 ```
-@eserstack/primitives  →  @eserstack/fp  →  @eserstack/functions
+eser/core/primitives  →  eser/core/fp  →  eser/core/functions
    (types +           (pure FP      (this package)
     constructors)      combinators)   higher-level
                                       compositions)
 ```
 
-- **vs `@eserstack/fp`**: fp is `map(result, fn)` — one step. Functions is
+- **vs `eser/core/fp`**: fp is `map(result, fn)` — one step. Functions is
   `run(function*() { ... })` — many steps composed into workflows.
 - **vs Effect.ts**: Lightweight, no runtime, no fibers. Our `Task<T, E, R>`
   mirrors Effect's `Effect<A, E, R>` three-parameter design for context
@@ -58,8 +58,8 @@ management.
 `Result`, which `yield*` unwraps inside `functions.run()`:
 
 ```typescript
-import * as functions from "@eserstack/functions";
-import * as primitives from "@eserstack/primitives";
+import * as functions from "eser/core/functions";
+import * as primitives from "eser/core/primitives";
 
 type User = { readonly id: number; readonly name: string };
 type Post = { readonly userId: number; readonly title: string };
@@ -89,8 +89,8 @@ Use when you need **sequential operations with access to intermediate values**.
 When a step is async, `yield* await` unwraps the `Promise` of a `Result`:
 
 ```typescript
-import * as functions from "@eserstack/functions";
-import * as primitives from "@eserstack/primitives";
+import * as functions from "eser/core/functions";
+import * as primitives from "eser/core/primitives";
 
 type User = { readonly id: number; readonly name: string };
 type Post = { readonly userId: number; readonly title: string };
@@ -117,8 +117,8 @@ const result = await fetchUserWithPosts(1);
 returns it:
 
 ```typescript
-import * as functions from "@eserstack/functions";
-import * as primitives from "@eserstack/primitives";
+import * as functions from "eser/core/functions";
+import * as primitives from "eser/core/primitives";
 
 type Json = { readonly port?: unknown; readonly host?: string };
 type Checked<T> = primitives.results.Result<T, string>;
@@ -158,8 +158,8 @@ middleware receives a context and the arguments the pipeline runs with;
 `ctx.state` is shared by the middleware of one run:
 
 ```typescript
-import * as functions from "@eserstack/functions";
-import * as primitives from "@eserstack/primitives";
+import * as functions from "eser/core/functions";
+import * as primitives from "eser/core/primitives";
 
 const pipeline = functions
   .collect<string, Error>()
@@ -188,8 +188,8 @@ for await (const item of pipeline.iterate("World")) {
 including failures that pass up through `ctx.next()`:
 
 ```typescript
-import * as functions from "@eserstack/functions";
-import * as primitives from "@eserstack/primitives";
+import * as functions from "eser/core/functions";
+import * as primitives from "eser/core/primitives";
 
 // Error handling in pipelines
 const withRecovery = functions
@@ -213,7 +213,7 @@ injection and cancellation.
 runs:
 
 ```typescript
-import * as functions from "@eserstack/functions";
+import * as functions from "eser/core/functions";
 
 type Item = { readonly id: number; readonly tags: readonly string[] };
 type ParseError = { readonly _tag: "ParseError"; readonly id: number };
@@ -245,7 +245,7 @@ Retry, timeout and parallel execution wrap a task without running it;
 `runTask()` runs it:
 
 ```typescript
-import * as functions from "@eserstack/functions";
+import * as functions from "eser/core/functions";
 
 const fetchItem = (id: number) =>
   functions.task.fromPromise(() => fetch(`/api/items/${id}`));
@@ -296,8 +296,8 @@ in-memory user table and a logger; `console` fits `functions.task.Logger`:
 
 ```typescript
 // ✅ Context threading — clean, composable
-import * as functions from "@eserstack/functions";
-import * as primitives from "@eserstack/primitives";
+import * as functions from "eser/core/functions";
+import * as primitives from "eser/core/primitives";
 
 type User = { readonly id: string; readonly name: string };
 type AppError = { readonly _tag: "NotFound"; readonly id: string };
@@ -331,8 +331,8 @@ A task that needs `functions.task.Cancellable` reads the abort signal from its
 context:
 
 ```typescript
-import * as functions from "@eserstack/functions";
-import * as primitives from "@eserstack/primitives";
+import * as functions from "eser/core/functions";
+import * as primitives from "eser/core/primitives";
 
 type Data = { readonly items: readonly string[] };
 type FetchError = { readonly _tag: "FetchError"; readonly status: number };
@@ -362,7 +362,7 @@ const result = await functions.task.runTask(fetchData, {
 the logger comes from the context:
 
 ```typescript
-import * as functions from "@eserstack/functions";
+import * as functions from "eser/core/functions";
 
 const fetchData = functions.task.fromPromise(() => fetch("/api/data"));
 
@@ -378,8 +378,8 @@ await functions.task.runTask(traced, { logger: console });
 the context:
 
 ```typescript
-import * as functions from "@eserstack/functions";
-import * as primitives from "@eserstack/primitives";
+import * as functions from "eser/core/functions";
+import * as primitives from "eser/core/primitives";
 
 type GreetCtx = { readonly greeting: string };
 
@@ -416,8 +416,8 @@ A `Handler<I, O, E, R>` is a function from typed input to a context-aware Task.
 `AppCtx` here holds an in-memory order list and a logger:
 
 ```typescript
-import * as functions from "@eserstack/functions";
-import * as primitives from "@eserstack/primitives";
+import * as functions from "eser/core/functions";
+import * as primitives from "eser/core/primitives";
 
 type OrderInput = { readonly customerId: string };
 type Order = { readonly id: string; readonly customerId: string };
@@ -447,8 +447,8 @@ Each adapter turns one trigger's event into `OrderInput`, or fails with an
 `AdaptError`:
 
 ```typescript
-import * as functions from "@eserstack/functions";
-import * as primitives from "@eserstack/primitives";
+import * as functions from "eser/core/functions";
+import * as primitives from "eser/core/primitives";
 
 type OrderInput = { readonly customerId: string };
 type OrderAdapter<Event> = functions.handler.Adapter<Event, OrderInput>;
@@ -478,8 +478,8 @@ const fromCli: OrderAdapter<functions.triggers.CliEvent> = (event) =>
 event. The handler and adapters here are short versions of the ones above:
 
 ```typescript
-import * as functions from "@eserstack/functions";
-import * as primitives from "@eserstack/primitives";
+import * as functions from "eser/core/functions";
+import * as primitives from "eser/core/primitives";
 
 type OrderInput = { readonly customerId: string };
 type AppCtx = { readonly logger: functions.task.Logger };
@@ -527,8 +527,8 @@ context-aware handler, `handleToolCall` takes the context as its second
 argument:
 
 ```typescript
-import * as functions from "@eserstack/functions";
-import * as primitives from "@eserstack/primitives";
+import * as functions from "eser/core/functions";
+import * as primitives from "eser/core/primitives";
 
 type OrderInput = { readonly customerId: string };
 type Order = { readonly id: string; readonly customerId: string };
@@ -596,15 +596,15 @@ turns a function registered in the Go package
 any other: with `flatMapW`, `bind`, `createTrigger` and `collect`.
 
 The call goes through a `NativeCaller`, a port this package defines and does not
-implement. `@eserstack/ajan/ffi/functions` implements it on the native bridge
+implement. `eser/ajan/ffi/functions` implements it on the native bridge
 (`functionCaller()`), and a test passes a fake. This package imports no native
 library, so code that never calls `fromNative` loads none and your dependencies
 do not change.
 
 ```typescript
-import * as functions from "@eserstack/functions";
+import * as functions from "eser/core/functions";
 
-// In an application, use functionCaller() from "@eserstack/ajan/ffi/functions".
+// In an application, use functionCaller() from "eser/ajan/ffi/functions".
 const caller: functions.native.NativeCaller = (call) =>
   call.name === "require-email" && !String(call.input).includes("@")
     ? Promise.resolve({
@@ -633,13 +633,13 @@ const bad = await functions.task.runTask(requireEmail("nope"), context);
 
 You do not have to write the types by hand. `eser codebase native-types`
 generates a `NativeFunctions` map into the package that owns the functions (for
-example `@eserstack/codebase/native-functions`), and `fromNativeOf` reads the
+example `eser/codebase/native-functions`), and `fromNativeOf` reads the
 input and output of a function from it. Give it the map and the port, then the
 name; a name the map lacks, the name of a function that streams, and an input of
 the wrong shape fail to compile:
 
 ```typescript
-import * as functions from "@eserstack/functions";
+import * as functions from "eser/core/functions";
 
 // Generated from the Go types; here written out for the example.
 type NativeFunctions = {
@@ -670,7 +670,7 @@ A Go function that streams is turned into a function of its input with
 arrive, a failure of the function is the last item, and a loop that stops early
 stops the Go function. A `collect` pipeline takes it with `yield*`, and the
 `NativeStreamCaller` port is implemented by `functionStreamCaller()` of
-`@eserstack/ajan/ffi/functions`.
+`eser/ajan/ffi/functions`.
 
 The kind of a Go error becomes the `_tag` of the TypeScript error:
 `ValidationError`, `AbortError` and `AdaptError` are the types of the same names
@@ -696,8 +696,8 @@ Safe acquire-use-release patterns with guaranteed cleanup. `openFile` and
 `openConnection` stand in for resources that need closing:
 
 ```typescript
-import * as functions from "@eserstack/functions";
-import * as primitives from "@eserstack/primitives";
+import * as functions from "eser/core/functions";
+import * as primitives from "eser/core/primitives";
 
 const openFile = (path: string) => ({ read: () => path, close: () => {} });
 const openConnection = () => ({
@@ -736,8 +736,8 @@ const processed = await functions.resources.scoped(async (scope) => {
 `Promise` of a `Result`. `fetchData` and `slowOperation` stand in for yours:
 
 ```typescript
-import * as functions from "@eserstack/functions";
-import * as primitives from "@eserstack/primitives";
+import * as functions from "eser/core/functions";
+import * as primitives from "eser/core/primitives";
 
 const fetchData = () =>
   functions.task.runTask(functions.task.fromPromise(() => fetch("/api/data")));

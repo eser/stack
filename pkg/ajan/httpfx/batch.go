@@ -15,6 +15,7 @@ type BatchPolicy[K comparable, F any] struct {
 	Allow func(K, F) bool
 }
 
+// Decide loads unique keys once and denies missing facts.
 func (p BatchPolicy[K, F]) Decide(ctx context.Context, keys []K) (map[K]bool, error) {
 	if p.Limit < 1 || len(keys) > p.Limit || p.Load == nil || p.Allow == nil {
 		return nil, errors.New("invalid authorization batch")

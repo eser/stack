@@ -51,7 +51,7 @@ func writeCodeConventionsBaseline(c *clifx.Context, root string) error {
 func validatorCommands(e *env) []*clifx.Command {
 	registry := newWorkflowRegistry()
 
-	var commands []*clifx.Command
+	commands := []*clifx.Command{docsCommand(e)}
 
 	for _, name := range registry.Names() {
 		if !strings.HasPrefix(name, "validate-") {

@@ -36,6 +36,7 @@ var errNoManifest = errors.New("no .eser/manifest.yml found")
 func newWorkflowRegistry() *workflowfx.Registry {
 	registry := workflowfx.NewDefaultRegistry()
 	validatortools.RegisterManifestTools(registry)
+	registry.Register(docsTool{})
 
 	return registry
 }

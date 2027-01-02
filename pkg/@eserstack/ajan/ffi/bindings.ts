@@ -1646,4 +1646,5 @@ export const bindingOf = (name: string): BindingSpec | undefined =>
     ? (BINDINGS as Readonly<Record<string, BindingSpec>>)[name]
     : undefined;
 
+/** Half-open interval in local minutes used by calendarWork. */
 export type WorkShift = { readonly start: number; readonly end: number };

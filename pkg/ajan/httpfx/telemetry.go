@@ -10,6 +10,7 @@ import (
 	"time"
 )
 
+// TelemetrySink consumes bounded bytes and must respect context cancellation.
 type TelemetrySink func(context.Context, []byte) error
 
 // TelemetryHandler forwards bounded POST bodies to a fixed, caller-owned sink.

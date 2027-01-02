@@ -1,14 +1,14 @@
-# 🌊 [@eserstack/streams](./)
+# 🌊 [eser/core/streams](./)
 
-> **Note:** JSR is frozen at 4.5.x. From 5.0.0, `@eserstack/streams` is
-> published on npm under the same name (`pnpm add @eserstack/streams`); the JSR
-> versions stay available but get no updates.
+> Install `eser` for v6. See the [v5 migration guide](../../../docs/migration/v5-to-v6.md).
 
 > **eserstack Library** — [eser/stack on GitHub](https://github.com/eser/stack)
-> **Install:** `pnpm add @eserstack/streams`
+> **Install:** `pnpm add eser`
 
 Composable stream primitives for eser stack. Built on the Web Streams API with a
 Span-based formatting model that makes output adapter-agnostic.
+
+[Multipart transfers and persistent queues](../../../docs/guides/transfers.md) in the Eser 6 source tree.
 
 ## Core Concepts
 
@@ -28,7 +28,7 @@ Instead of baking ANSI codes into output strings, formatting is declared as a
 lightweight **Span tree**. Renderers serialize Spans per target:
 
 ```typescript
-import * as streams from "@eserstack/streams";
+import * as streams from "eser/core/streams";
 
 const out = streams.output({ renderer: streams.renderers.ansi() });
 const recipe = { name: "fp-pipe", language: "typescript" };
@@ -52,7 +52,7 @@ Same Span tree, different output:
 The `output()` function is the console.log replacement:
 
 ```typescript
-import * as streams from "@eserstack/streams";
+import * as streams from "eser/core/streams";
 
 // CLI: colored terminal output
 const cliOut = streams.output({
@@ -83,7 +83,7 @@ await cliOut.close();
 ### Inline Spans
 
 ```typescript
-import * as streams from "@eserstack/streams";
+import * as streams from "eser/core/streams";
 
 streams.span.text("plain text"); // { kind: "text", value: "plain text" }
 streams.span.bold("important"); // { kind: "bold", children: [...] }
@@ -101,7 +101,7 @@ streams.span.nl(); // { kind: "newline" }
 ### Block-Level Spans
 
 ```typescript
-import * as streams from "@eserstack/streams";
+import * as streams from "eser/core/streams";
 
 streams.span.table(
   ["Name", "Language", "Scale"],
@@ -124,7 +124,7 @@ streams.span.list([
 Spans compose naturally:
 
 ```typescript
-import * as streams from "@eserstack/streams";
+import * as streams from "eser/core/streams";
 
 const recipe = { name: "my-recipe" };
 
@@ -151,7 +151,7 @@ external packages can implement renderers that return any type.
 | `plain()`    | `streams.renderers.plain()`    | Tests, log files                |
 
 ```typescript
-import * as streams from "@eserstack/streams";
+import * as streams from "eser/core/streams";
 
 const renderer = streams.renderers.ansi();
 const text = renderer.render([
@@ -164,11 +164,11 @@ const text = renderer.render([
 ### External Renderers
 
 Any package can implement `Renderer<T>` to produce a different output type. For
-example, `@eserstack/laroux-react` provides a React renderer:
+example, `eser/laroux/react` provides a React renderer:
 
 ```typescript
-import * as larouxReact from "@eserstack/laroux-react";
-import * as streams from "@eserstack/streams";
+import * as larouxReact from "eser/laroux/react";
+import * as streams from "eser/core/streams";
 
 const renderer = larouxReact.reactRenderer(); // Renderer<React.ReactElement>
 const element = renderer.render([streams.span.bold("hello")]);
@@ -178,7 +178,7 @@ const element = renderer.render([streams.span.bold("hello")]);
 ### Creating Your Own Renderer
 
 ```typescript
-import type * as streams from "@eserstack/streams";
+import type * as streams from "eser/core/streams";
 
 type MyOutputType = string;
 
@@ -196,7 +196,7 @@ const myRenderer = (): streams.renderers.Renderer<MyOutputType> => ({
 For stream processing pipelines:
 
 ```typescript
-import * as streams from "@eserstack/streams";
+import * as streams from "eser/core/streams";
 
 // Transform pipeline
 const items = await streams
@@ -226,7 +226,7 @@ once the event loop runs. Before long synchronous work such as a native FFI
 call, `await out.flush()` so the lines already written appear first:
 
 ```typescript
-import * as streams from "@eserstack/streams";
+import * as streams from "eser/core/streams";
 
 const out = streams.output({ sink: streams.sinks.stdout() });
 
@@ -241,16 +241,16 @@ out.writeln("Done");
 await out.close();
 ```
 
-## Integration with @eserstack/functions
+## Integration with eser/core/functions
 
 Handlers use `ctx.out` (an `Output` instance) injected via the Task context.
 Each adapter passes `myHandler` an Output with the renderer and sink its target
 needs:
 
 ```typescript
-import * as functions from "@eserstack/functions";
-import * as primitives from "@eserstack/primitives";
-import * as streams from "@eserstack/streams";
+import * as functions from "eser/core/functions";
+import * as primitives from "eser/core/primitives";
+import * as streams from "eser/core/streams";
 
 type HandlerContext = { readonly out: streams.Output };
 
@@ -290,9 +290,9 @@ Apache-2.0
 
 ## 🔗 Links
 
-- [@eserstack/functions](https://www.npmjs.com/package/@eserstack/functions):
+- [eser/core/functions](../functions/README.md):
   tasks whose handlers write through an `Output`
-- [@eserstack/laroux-react](https://www.npmjs.com/package/@eserstack/laroux-react):
+- [eser/laroux/react](../laroux-react/README.md):
   the React renderer for Span trees
-- [npm package](https://www.npmjs.com/package/@eserstack/streams)
+- [npm package](https://www.npmjs.com/package/eser)
 - [eser/stack on GitHub](https://github.com/eser/stack)

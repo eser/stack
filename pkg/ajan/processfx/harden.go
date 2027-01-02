@@ -36,6 +36,7 @@ func HardenCommand(cmd *exec.Cmd) { HardenWithPolicy(cmd, CancelPolicy{}) }
 // Other platforms already use the child process handle.
 type CancelPolicy struct{ IgnoreMissingGroup bool }
 
+// HardenWithPolicy sets group cancellation and preserves a nonzero wait delay.
 func HardenWithPolicy(cmd *exec.Cmd, policy CancelPolicy) {
 	if cmd == nil {
 		return

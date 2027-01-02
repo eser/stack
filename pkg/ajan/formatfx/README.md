@@ -42,6 +42,12 @@ func main() {
 
 `GetFormat` takes a format name or a file extension (`"yml"`, `"ndjson"`).
 
+## Decode strict JSON
+
+ValidateJSON checks a single document and configurable byte, depth and canonical encoding constraints. DecodeStrict[T] rejects unknown members and calls Validate when the target implements it. Use the original bytes to preserve duplicate keys. Check errors before using the returned value.
+
+[Go guide and examples](../../../docs/guides/go.md)
+
 ## CSV reader
 
 `ReadCSV` is the CSV reader of `@eserstack/formats`, moved from TypeScript, and

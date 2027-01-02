@@ -25,6 +25,7 @@ func NewProbeCircuit(config CircuitBreakerConfig, limit uint, now func() time.Ti
 	return &ProbeCircuit{breaker: b, limit: limit}
 }
 
+// State reports the current circuit state.
 func (p *ProbeCircuit) State() CircuitState { return p.breaker.State() }
 
 // Acquire returns nil when denied. Otherwise call finish(success) once.

@@ -11,21 +11,28 @@ import (
 var ErrGraph = errors.New("invalid schedule graph")
 var ErrCycle = errors.New("dependency cycle")
 
+// Node represents a task with optional exclusive resource use.
 type Node struct {
 	ID       string  `json:"id"`
 	Duration float64 `json:"duration"`
 	Resource string  `json:"resource,omitempty"`
 }
+
+// Edge relates two tasks by FS, SS, FF or SF with an optional lag.
 type Edge struct {
 	From string  `json:"from"`
 	To   string  `json:"to"`
 	Kind string  `json:"kind,omitempty"`
 	Lag  float64 `json:"lag,omitempty"`
 }
+
+// Graph supplies nodes and precedence edges to Schedule.
 type Graph struct {
 	Nodes []Node `json:"nodes"`
 	Edges []Edge `json:"edges"`
 }
+
+// Timing reports unconstrained offsets, slack and the resource-adjusted start.
 type Timing struct {
 	ID           string  `json:"id"`
 	Start        float64 `json:"start"`

@@ -1,18 +1,18 @@
-# 🧱 [@eserstack/primitives](./)
+# 🧱 [eser/core/primitives](./)
 
-> **Note:** JSR is frozen at 4.5.x. From 5.0.0, `@eserstack/primitives` is
-> published on npm under the same name (`pnpm add @eserstack/primitives`); the
-> JSR versions stay available but get no updates.
+> Install `eser` for v6. See the [v5 migration guide](../../../docs/migration/v5-to-v6.md).
 
 > **eserstack Foundation** —
 > [eser/stack on GitHub](https://github.com/eser/stack) **Install:**
-> `pnpm add @eserstack/primitives`
+> `pnpm add eser`
 
 The type foundation for the eserstack FP ecosystem.
 
+[Working calendars, capacity and graph scheduling](../../../docs/guides/planning.md) in the Eser 6 source tree.
+
 ## Vision
 
-`@eserstack/primitives` defines the `Result` and `Option` types that the rest of
+`eser/core/primitives` defines the `Result` and `Option` types that the rest of
 the ecosystem passes around, the functions that create, inspect and combine
 them, and runtime type guards and type-level helpers. Every other package in the
 ecosystem builds on these primitives.
@@ -33,31 +33,31 @@ ecosystem builds on these primitives.
   function, as in `(result) => primitives.results.map(result, double)`.
 - **General utilities live elsewhere.** Functions over arrays, objects and other
   functions (`pipe`, `flow`, `groupBy`, `deepMerge` and the rest) are in
-  [`@eserstack/fp`](../fp/), and multi-step workflows are in
-  [`@eserstack/functions`](../functions/).
+  [`eser/core/fp`](../fp/), and multi-step workflows are in
+  [`eser/core/functions`](../functions/).
 
 ## How It Fits
 
 ```text
-@eserstack/primitives  →  @eserstack/fp  →  @eserstack/functions
+eser/core/primitives  →  eser/core/fp  →  eser/core/functions
    (this package)     (array, object   (higher-level
     types,             and function     compositions)
     constructors,      utilities)
     combinators)
 ```
 
-- **vs `@eserstack/fp`**: Primitives defines `Result<T, E>` and the `map`,
+- **vs `eser/core/fp`**: Primitives defines `Result<T, E>` and the `map`,
   `flatMap` and `match` that work on it; fp gives you `pipe` and `flow`, which
   chain one-argument functions such as those calls wrapped in arrow functions,
   plus utilities for arrays and objects.
-- **vs `@eserstack/functions`**: Primitives defines the data types — functions
+- **vs `eser/core/functions`**: Primitives defines the data types — functions
   provides multi-step workflows (`run()`, `collect()`, `Task`) that orchestrate
   them.
 
 ## Quick Start
 
 ```typescript
-import * as primitives from "@eserstack/primitives";
+import * as primitives from "eser/core/primitives";
 
 // Result — explicit error handling
 const divide = (
@@ -90,7 +90,7 @@ missing value passes through `map` and `flatMap` untouched, and `match` or
 `getOrElse` turns the outcome into a plain value:
 
 ```typescript
-import * as primitives from "@eserstack/primitives";
+import * as primitives from "eser/core/primitives";
 
 const parsed = primitives.results.tryCatch(() => JSON.parse('{"port":8080}'));
 const port = primitives.results.map(parsed, (config) => Number(config.port));
@@ -114,11 +114,11 @@ const label = primitives.options.getOrElse(
 ### Generator Protocol (Do-Notation)
 
 `Result` values implement the iterator protocol, enabling `yield*` unwrapping in
-generator-based composition (see `@eserstack/functions`):
+generator-based composition (see `eser/core/functions`):
 
 ```typescript
-import * as primitives from "@eserstack/primitives";
-import * as functions from "@eserstack/functions";
+import * as primitives from "eser/core/primitives";
+import * as functions from "eser/core/functions";
 
 const result = await functions.run(async function* () {
   const a = yield* primitives.results.ok(5); // unwraps to 5
@@ -133,14 +133,14 @@ const result = await functions.run(async function* () {
 Each module is a namespace on the package root (`primitives.results`,
 `primitives.options` and so on) and is also published under its own sub-path.
 
-| Namespace               | Sub-path                            | Contents                                                                                                                                                                                                                                                                                                                         |
-| ----------------------- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `primitives.results`    | `@eserstack/primitives/results`     | `Result<T,E>`, `Ok<T>`, `Fail<E>`, `ok()`, `fail()`, `isOk()`, `isFail()`; combinators `map`, `flatMap`, `flatMapW`, `mapError`, `flatMapError`, `flatMapErrorW`, `match`, `tap`, `tapError`; `getOrElse`, `getOrThrow`, `getOrNull`, `getOrUndefined`; `all`, `any`; `tryCatch`, `tryCatchAsync`, `fromPromise`, `toPromise`    |
-| `primitives.options`    | `@eserstack/primitives/options`     | `Option<T>`, `Some<T>`, `None`, `some()`, `none`, `isSome()`, `isNone()`, `fromNullable()`, `fromFalsy()`; combinators `map`, `flatMap`, `filter`, `match`, `orElse`, `tap`, `tapNone`, `zip`, `zipWith`, `contains`, `exists`; `getOrElse`, `getOrThrow`, `getOrNull`, `getOrUndefined`; `all`, `any`; `toResult`, `fromResult` |
-| `primitives.functions`  | `@eserstack/primitives/functions`   | Generic function and class type definitions                                                                                                                                                                                                                                                                                      |
-| `primitives.promises`   | `@eserstack/primitives/promises`    | `Promisable<T>` and promise utility types                                                                                                                                                                                                                                                                                        |
-| `primitives.typeGuards` | `@eserstack/primitives/type-guards` | Runtime type guards (`isString`, `isNumber`, `isDefined`, etc.)                                                                                                                                                                                                                                                                  |
-| `primitives.typeSlices` | `@eserstack/primitives/type-slices` | Tuple utility types (`First`, `Last`, `ArgList`, etc.)                                                                                                                                                                                                                                                                           |
+| Namespace               | Sub-path                           | Contents                                                                                                                                                                                                                                                                                                                         |
+| ----------------------- | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `primitives.results`    | `eser/core/primitives/results`     | `Result<T,E>`, `Ok<T>`, `Fail<E>`, `ok()`, `fail()`, `isOk()`, `isFail()`; combinators `map`, `flatMap`, `flatMapW`, `mapError`, `flatMapError`, `flatMapErrorW`, `match`, `tap`, `tapError`; `getOrElse`, `getOrThrow`, `getOrNull`, `getOrUndefined`; `all`, `any`; `tryCatch`, `tryCatchAsync`, `fromPromise`, `toPromise`    |
+| `primitives.options`    | `eser/core/primitives/options`     | `Option<T>`, `Some<T>`, `None`, `some()`, `none`, `isSome()`, `isNone()`, `fromNullable()`, `fromFalsy()`; combinators `map`, `flatMap`, `filter`, `match`, `orElse`, `tap`, `tapNone`, `zip`, `zipWith`, `contains`, `exists`; `getOrElse`, `getOrThrow`, `getOrNull`, `getOrUndefined`; `all`, `any`; `toResult`, `fromResult` |
+| `primitives.functions`  | `eser/core/primitives/functions`   | Generic function and class type definitions                                                                                                                                                                                                                                                                                      |
+| `primitives.promises`   | `eser/core/primitives/promises`    | `Promisable<T>` and promise utility types                                                                                                                                                                                                                                                                                        |
+| `primitives.typeGuards` | `eser/core/primitives/type-guards` | Runtime type guards (`isString`, `isNumber`, `isDefined`, etc.)                                                                                                                                                                                                                                                                  |
+| `primitives.typeSlices` | `eser/core/primitives/type-slices` | Tuple utility types (`First`, `Last`, `ArgList`, etc.)                                                                                                                                                                                                                                                                           |
 
 ---
 

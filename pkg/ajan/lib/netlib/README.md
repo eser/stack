@@ -103,6 +103,12 @@ The errors wrap `netlib.ErrInvalidURL`, `netlib.ErrInsecureScheme` or
 `netlib.ErrSSRFBlocked`. The check resolves the name when you call it, and the
 HTTP client resolves it again when it connects.
 
+## Apply an outbound TCP policy
+
+TCPDialer.DialContext requires an Allow predicate and checks every resolved address before dialing. Rejecting any member rejects the answer set. Pass an injected Connect only if it uses the literal address without resolving again. Set Timeout to bound lookup and connection attempts.
+
+[Go guide and examples](../../../../docs/guides/go.md)
+
 ## Cryptography
 
 ### CryptoGetRandomBytes

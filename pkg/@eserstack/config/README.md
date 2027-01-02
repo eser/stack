@@ -1,15 +1,15 @@
-# 🔐 [@eserstack/config](./)
+# 🔐 [eser/core/config](./)
 
-> **Note:** JSR is frozen at 4.5.x. From 5.0.0, `@eserstack/config` is published
-> on npm under the same name (`pnpm add @eserstack/config`); the JSR versions
-> stay available but get no updates.
+> Install `eser` for v6. See the [v5 migration guide](../../../docs/migration/v5-to-v6.md).
 
 > **eserstack Library** — [eser/stack on GitHub](https://github.com/eser/stack)
-> **Install:** `pnpm add @eserstack/config`
+> **Install:** `pnpm add eser`
 
-`@eserstack/config` helps you load configurations from `.env.*` files and
+`eser/core/config` helps you load configurations from `.env.*` files and
 environment variables, a practice based on **The 12-Factor App** methodology
 which recommends separating configuration from code.
+
+[File loader and parser selection](../../../docs/guides/workspaces.md) in the Eser 6 source tree.
 
 ## 🚀 Getting Started with Environment Variables (ENV)
 
@@ -27,10 +27,10 @@ The 12-Factor App is a set of best practices designed to enable applications to
 be built with portability and resilience when deployed to the web.
 [Learn more about The 12-Factor App](https://12factor.net/).
 
-## 🤔 What @eserstack/config offers?
+## 🤔 What eser/core/config offers?
 
-`@eserstack/config` helps you handle these configurations properly. With using
-`@eserstack/config`, the environment variables are loaded from the following
+`eser/core/config` helps you handle these configurations properly. With using
+`eser/core/config`, the environment variables are loaded from the following
 sources:
 
 - Environment variables passed to the Node.js process.
@@ -48,18 +48,18 @@ from file or environment variable) takes precedence. That means you can use the
 
 ## 🛠 Usage and API Reference
 
-Here you'll find a list of features provided by `@eserstack/config` along with
+Here you'll find a list of features provided by `eser/core/config` along with
 brief descriptions and usage examples.
 
 ### Loading environment variables
 
-The `.env` loader lives in the `@eserstack/config/dotenv` entry point. `load()`
+The `.env` loader lives in the `eser/core/config/dotenv` entry point. `load()`
 returns a `Map` of variable names to values.
 
 **Basic usage:**
 
 ```typescript
-import * as dotenv from "@eserstack/config/dotenv";
+import * as dotenv from "eser/core/config/dotenv";
 
 const vars = await dotenv.load();
 console.log(vars.get("PORT"));
@@ -68,7 +68,7 @@ console.log(vars.get("PORT"));
 **Load from different directory:**
 
 ```typescript
-import * as dotenv from "@eserstack/config/dotenv";
+import * as dotenv from "eser/core/config/dotenv";
 
 const vars = await dotenv.load({ baseDir: "./config" });
 console.log(vars.get("PORT"));
@@ -76,8 +76,8 @@ console.log(vars.get("PORT"));
 
 The `.env` parser and loader (`load()`, `parseEnvFromFile()`,
 `parseEnvString()`) and the configuration file loader of
-`@eserstack/config/file` (`locate()`, `getFileFormat()`, `parse()`, `load()`)
-run in Go through the `@eserstack/ajan` bridge (the native library, or its WASM
+`eser/core/config/file` (`locate()`, `getFileFormat()`, `parse()`, `load()`)
+run in Go through the `eser/ajan` bridge (the native library, or its WASM
 build). The synchronous `parseEnvString()` and `getFileFormat()` load the
 bridge on first use, and its WASM build compiles on the calling thread. When
 neither loads, they throw, and the async functions reject, with the bridge's
@@ -89,7 +89,7 @@ directory.
 **Basic usage:**
 
 ```typescript
-import * as dotenv from "@eserstack/config/dotenv";
+import * as dotenv from "eser/core/config/dotenv";
 
 const options = await dotenv.configure<Record<string, unknown>>(
   (reader, acc) => {
@@ -105,7 +105,7 @@ const options = await dotenv.configure<Record<string, unknown>>(
 **With custom interfaces:**
 
 ```typescript
-import * as dotenv from "@eserstack/config/dotenv";
+import * as dotenv from "eser/core/config/dotenv";
 
 type Options = {
   env: string;

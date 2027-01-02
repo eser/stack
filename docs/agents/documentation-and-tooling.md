@@ -23,10 +23,8 @@ time-to-hello-world target in `docs/adr/0002-magical-moment-and-tthw-target.md`.
 
 ## Go package READMEs
 
-The ajan Go packages with a README (`clifx`, `configfx`, `connfx`, `formatfx`,
-`httpclient`, `httpfx`, `i18nfx`, `lib`, `lib/netlib`, `logfx`, `processfx`,
-`results` and `types` under `pkg/ajan/`) follow documentation-conventions: Package README Structure, with
-Go in place of the TypeScript import pattern:
+For packages under `pkg/ajan/`, follow the package README structure with
+Go in place of the TypeScript import pattern.
 
 - The title is `# <emoji> [ajan/<name>](./)`.
 - A blockquote under it gives the import path
@@ -44,6 +42,31 @@ Go in place of the TypeScript import pattern:
 There is no generated HTML API reference (decision-43). The JSDoc in each
 package's source is the reference, and `pnpm cli docs-lint`
 (`eser codebase validate-docs`) checks that exported symbols carry it.
+
+## Public discovery and examples
+
+Edit the task table in [the discovery guide](../README.md). Give each row
+a public path, a guide and a runnable example. Include the operation's
+limits, ownership, errors and runtime requirements in the guide.
+Use v6 import paths in consumer examples. Reserve scoped paths for the
+migration table and workspace source. Keep the Markdown table at four
+columns, with one relative link in each of the last two columns.
+
+Run `go run ./cmd/eser codebase docs --write` to regenerate the import map,
+runtime table and versioned JSON in `docs/api/`. Run the same command without
+`--write` to check them. The conventions group runs the five checks together
+as `docs`. These checks cover discovery pages, v6 package READMEs, examples,
+entry points, binding metadata and source documentation.
+
+The public documentation baseline lists existing gaps by file and symbol.
+Remove fixed entries from `.eser/baselines/public-docs.json`. The generator
+never expands it. It tracks top-level TypeScript export declarations in
+distributed sources and exported Go types, functions and methods under
+`pkg/ajan/`. Re-exports use the originating declaration.
+
+Run `go test ./docs/examples/go` for the Go examples. Run `pnpm preflight`
+for the offline npm consumer. It verifies the actual export and binding sets,
+type-checks the TypeScript examples and runs each one with the packed build.
 
 ## CLI-first packages
 

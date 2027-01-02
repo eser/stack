@@ -1,13 +1,16 @@
 // Copyright 2023-present Eser Ozvataf and other contributors. All rights reserved. Apache-2.0 license.
 
+/** Demand in a half-open interval using the capacity callback's units. */
 export type Allocation = {
   readonly start: number;
   readonly end: number;
   readonly amount: number;
 };
+/** Return additive nonnegative capacity between two bounds. */
 export type Capacity = (start: number, end: number) => number;
 // Check every interval containing complete demands. The capacity callback must
 // be additive and nonnegative, and use the same units as the allocations.
+/** Check all constrained windows and compute the maximum total for one selected allocation. */
 export const capacityPlan = (
   items: readonly Allocation[],
   capacity: Capacity,

@@ -11,6 +11,7 @@ import (
 	"io"
 )
 
+// StrictJSONOptions bounds original bytes and depth and can require canonical form.
 type StrictJSONOptions struct {
 	MaxBytes         int
 	MaxDepth         int

@@ -2,12 +2,15 @@
 
 import * as ffi from "../ffi-client.ts";
 
+/** Override the project directory or the recipe registry URL. */
 export type Source = { readonly cwd?: string; readonly registryUrl?: string };
+/** Limit stock recipes by language, scale or tag. */
 export type Query = Source & {
   readonly language?: string;
   readonly scale?: string;
   readonly tag?: string;
 };
+/** Choose a recipe, its variables and the file conflict policy. */
 export type Apply = Source & {
   readonly recipeName: string;
   readonly local?: boolean;
@@ -17,6 +20,7 @@ export type Apply = Source & {
   readonly variables?: Readonly<Record<string, string>>;
   readonly verbose?: boolean;
 };
+/** Recipe results, dependency instructions or an operation error. */
 export type Response = {
   readonly recipes?: readonly unknown[];
   readonly error?: string;
@@ -25,6 +29,7 @@ export type Response = {
     readonly warnings: readonly string[];
   };
 };
+/** Inject the stock recipe transport for list and apply operations. */
 export type RecipeRunner = (
   operation: "kitListRecipes" | "kitApplyRecipe",
   options: Query | Apply,

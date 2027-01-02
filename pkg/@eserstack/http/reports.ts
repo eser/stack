@@ -1,5 +1,6 @@
 // Copyright 2023-present Eser Ozvataf and other contributors. All rights reserved. Apache-2.0 license.
 
+/** Normalized violation containing origins or category labels without browser samples. */
 export type Violation = {
   readonly directive: string;
   readonly blocked: string;
@@ -17,6 +18,7 @@ const origin = (raw: unknown) => {
 };
 const record = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
+/** Normalize legacy and batched reports, rejecting input over 64 KiB or 32 records. */
 export const parseReports = (data: Uint8Array): readonly Violation[] => {
   if (data.length > 65536) throw new RangeError("Report too large");
   const input: unknown = JSON.parse(
@@ -48,6 +50,7 @@ export const parseReports = (data: Uint8Array): readonly Violation[] => {
   }
   return violations;
 };
+/** Emit admitted violations until the first refusal and return the delivered count. */
 export const collectReports = (
   input: Uint8Array,
   admit: () => boolean,

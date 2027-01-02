@@ -29,11 +29,13 @@ export type GoPost = {
   readonly authorHandle?: string;
 };
 
+/** Operations backed by the supplied post runner. */
 export type GoPostActions = {
   getPost(id: string, platform: GoPlatform): Promise<GoPost>;
   reply(id: string, text: string, platform: GoPlatform): Promise<GoPost>;
 };
 
+/** Create post actions with a caller-selected implementation. */
 export const postActions = (
   run: (
     id: string,

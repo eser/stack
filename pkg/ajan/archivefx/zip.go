@@ -29,9 +29,13 @@ type ZIPLimits struct {
 	Accept         func(string) bool
 }
 
+// Entry references a validated regular file in the original archive.
 type Entry struct{ file *zip.File }
 
+// Name returns the archive name without selecting a filesystem destination.
 func (e Entry) Name() string { return e.file.Name }
+
+// Size returns the declared uncompressed byte count.
 func (e Entry) Size() uint64 { return e.file.UncompressedSize64 }
 
 // Copy streams through archive/zip's declared-size and CRC checks. Discard

@@ -1,10 +1,12 @@
 // Copyright 2023-present Eser Ozvataf and other contributors. All rights reserved. Apache-2.0 license.
 
+/** Identify records, compare values and restrict deletions to observed scope. */
 export type SnapshotPolicy<T, K> = {
   readonly key: (item: T) => K;
   readonly equal: (a: T, b: T) => boolean;
   readonly canRemove: (item: T) => boolean;
 };
+/** Plan creates, updates and removals. Duplicate keys in either snapshot throw. */
 export const reconcile = <T, K>(
   current: readonly T[],
   desired: readonly T[],
@@ -34,6 +36,7 @@ export const reconcile = <T, K>(
     if (policy.canRemove(item)) remove.push(item);
   return { create, update, remove };
 };
+/** An ordered mutation or erasure of named top-level fields. */
 export type Change<T extends object> =
   | { readonly id: string; readonly kind: "create"; readonly value: T }
   | { readonly id: string; readonly kind: "update"; readonly value: Partial<T> }
@@ -43,11 +46,13 @@ export type Change<T extends object> =
       readonly keys: readonly (keyof T)[];
     }
   | { readonly id: string; readonly kind: "delete" };
+/** Replay state with field exclusions and IDs of inconsistent changes. */
 export type Projection<T extends object> = {
   readonly rows: ReadonlyMap<string, Partial<T>>;
   readonly erased: ReadonlyMap<string, ReadonlySet<keyof T>>;
   readonly anomalies: readonly string[];
 };
+/** Apply changes in order. Missing targets and duplicate creates are recorded as anomalies. */
 export const replay = <T extends object>(
   changes: Iterable<Change<T>>,
 ): Projection<T> => {
@@ -82,6 +87,7 @@ export const replay = <T extends object>(
   }
   return { rows, erased, anomalies };
 };
+/** List differing record IDs, ignoring erased fields. Supply equality for nested values. */
 export const drift = <T extends object>(
   state: Projection<T>,
   actual: ReadonlyMap<string, Partial<T>>,

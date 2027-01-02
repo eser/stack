@@ -164,6 +164,8 @@ workflows:
       # violations are listed in .eser/baselines/code-conventions.json; only
       # new ones fail. Shrink the baseline after migrating files with
       # `go run ./cmd/eser codebase validate-code-conventions --write-baseline`.
+      - docs:
+          group: conventions
       - validate-code-conventions:
           group: conventions
       # camelCase declared names and TODO(TASK-<number>) comments, which oxlint

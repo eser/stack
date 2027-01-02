@@ -29,6 +29,14 @@ sentences read.
 - Reader-facing docs address the reader as "you" and give steps as imperatives.
 - Before delivering, read the text as a stranger: what looks generated, and
   which fact has no source? Fix both.
+- Lead with the reader's task. Give the public import, a runnable example,
+  expected output, failure modes and ownership of resources. Link to the
+  declaration for exact types.
+- Give agents a versioned, machine-readable index of the same tasks, entry
+  points, source paths, examples and runtime limits. Generate it from the
+  human task list and the actual public exports. Check it for drift.
+- Run examples through the distribution a consumer installs. Label examples
+  that require a particular runtime, asset or permission.
 
 ## References
 

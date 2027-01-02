@@ -12,12 +12,16 @@ type Shift struct {
 	Start int `json:"start"`
 	End   int `json:"end"`
 }
+
+// WorkWindow describes inclusive local dates with a Sunday-first week.
 type WorkWindow struct {
 	From       string             `json:"from"`
 	To         string             `json:"to"`
 	Week       [][]Shift          `json:"week"` // Sunday first
 	Exclusions map[string][]Shift `json:"exclusions,omitempty"`
 }
+
+// Availability counts working dates and remaining local minutes.
 type Availability struct {
 	Days    int `json:"days"`
 	Minutes int `json:"minutes"`

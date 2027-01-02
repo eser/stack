@@ -1,4 +1,4 @@
-# 🌉 [@eserstack/ajan](./)
+# 🌉 [eser/ajan](./)
 
 > **Note:** From 6.0.0, install `eser` and import `eser/ajan`.
 > JSR stays frozen at 4.5.x.
@@ -35,7 +35,7 @@ ESER_AJAN_NATIVE=disabled node --run cli -- ajan version
 WASM when `node:ffi` or the native library cannot be loaded:
 
 ```typescript
-import * as ajan from "@eserstack/ajan";
+import * as ajan from "eser/ajan";
 
 const lib = await ajan.loadEserAjan();
 console.log(lib.handshake.version, lib.backend);
@@ -71,7 +71,7 @@ The names marked `async` answer a promise on every backend; await them. They
 are the blocking calls, the opens of `aiTextStream` and `httpRequestStream`,
 and every read of a blocking stream (see [Worker threads](#worker-threads)).
 On the WASM fallback, `httpRequest` and `httpRequestStream` wait on the host's
-fetch. For tests, `@eserstack/ajan/ffi/fake` builds a library whose names are
+fetch. For tests, `eser/ajan/ffi/fake` builds a library whose names are
 answered by handlers.
 
 ### Worker threads
@@ -134,7 +134,7 @@ calls, `workflowRun`) rejects at once, and its worker stays busy until the Go
 call returns, bounded by the call's own timeout.
 
 ```typescript
-import * as ajan from "@eserstack/ajan";
+import * as ajan from "eser/ajan";
 
 const lib = await ajan.loadEserAjan({ wasm: false });
 const pty = lib.stream("shellPtyStream", { command: "sh" });
@@ -174,7 +174,7 @@ the terminal, which silently ends a Go reader of `os.Stdin` (the
 `shellTuiKeypressStream` reader) and, on macOS, blocks Node's main thread
 until Go's pending read returns. SIGWINCH reaches only the side that installed
 its handler last, since Go does not forward the signal. Under Node the
-terminal therefore belongs to Node: `@eserstack/shell/tui` reads keys,
+terminal therefore belongs to Node: `eser/shell/tui` reads keys,
 raw mode and resizes through Node (`readTerminalEvents`, `withRawMode`,
 `terminal.getTerminalSize`), and its PTY test checks that each key reaches
 exactly one reader and that a resize arrives in raw mode.
@@ -210,7 +210,7 @@ options, follows the same loader order, honours the same environment variables
 (`ESER_AJAN=disabled` throws the same error) and returns the same library:
 
 ```typescript
-import * as ajan from "@eserstack/ajan";
+import * as ajan from "eser/ajan";
 
 const lib = ajan.loadEserAjanSync();
 console.log(lib.backend, lib.call("formatList").formats?.length);
@@ -240,7 +240,7 @@ part of its cost moves to the first calls. `loadEserAjanWasm()` takes about the
 same wall time (~32 ms) but compiles off the thread. The native load through
 `node:ffi` (`dlopen` and handshake) took ~4 ms on the same machine.
 
-The shared client in `@eserstack/ajan/ffi/client` builds on it: `ensureLibSync()`
+The shared client in `eser/ajan/ffi/client` builds on it: `ensureLibSync()`
 loads the bridge once without awaiting and never throws, and `requireLibSync()`
 loads it on first use when no load has finished, then returns the library or
 throws the load failure as `cause`.
@@ -256,7 +256,6 @@ make ajan-lib                       # the library for this host
 make ajan-lib TARGET=x86_64-linux   # one target, with its cross-compiler
 make ajan-all                       # every native target, then the WASM modules
 make ajan-wasm                      # the WASM reactor of the wasi profile only
-make ajan-packages                  # copy dist/ into the @eserstack/ajan-* packages
 make ajan-clean                     # remove dist/ and the staged binaries
 ```
 
@@ -279,10 +278,10 @@ in step. WASM targets need no C compiler (`CGO_ENABLED=0`).
 
 ## Distribution
 
-The library ships in the `@eserstack/ajan-*` npm platform packages, one per
-native target, plus `@eserstack/ajan-wasm` for the WASM modules. Each holds the
-shared library and its C header `libeser_ajan.h`; `make ajan-packages` stages
-them from `dist/`.
+Install `eser` and import `eser/ajan`. The loader resolves versioned,
+verified [release assets](../../../docs/agents/native-assets.md).
+See [runtime support](../../../docs/runtime-support.md) for offline use,
+the [binding matrix](../../../docs/api/runtime.md) and a runnable example.
 
 ## FFI Usage
 
@@ -396,18 +395,20 @@ EserAjan.EserAjanFree(ptr)
 
 Full working examples live in [`examples/`](./examples/).
 
-## JSON, calendar and retry adapters
+## Computation adapters
 
 Open one library with `loadEserAjan()` from `eser/ajan`. Pass the handle to
 the adapter you need. Each adapter uses the selected native or WASM backend.
 Close the handle after your last call. You can also supply your own synchronous
 function to any of these modules without loading Ajan.
 
-| Import                 | Function                       | Adapter from `eser/ajan` |
-| ---------------------- | ------------------------------ | ------------------------ |
-| `eser/formats/json`    | `validateJSON(input, adapter)` | `jsonAdapter(lib)`       |
-| `eser/core/calendar`   | `next(input, adapter)`         | `calendarAdapter(lib)`   |
-| `eser/core/resilience` | `retryDelay(input, adapter)`   | `resilienceAdapter(lib)` |
+| Import                 | Function                       | Adapter from `eser/ajan`   |
+| ---------------------- | ------------------------------ | -------------------------- |
+| `eser/formats/json`    | `validateJSON(input, adapter)` | `jsonAdapter(lib)`         |
+| `eser/core/calendar`   | `next(input, adapter)`         | `calendarAdapter(lib)`     |
+| `eser/core/resilience` | `retryDelay(input, adapter)`   | `resilienceAdapter(lib)`   |
+| `eser/core/calendar`   | `workingTime(input, adapter)`  | `availabilityAdapter(lib)` |
+| `eser/core/graphs`     | `schedule(input, adapter)`     | `scheduleAdapter(lib)`     |
 
 Pass the original JSON text in `input.text` to detect duplicate keys. For
 calendar calculations, call
@@ -425,7 +426,7 @@ before dispatch. It cannot interrupt a running synchronous call.
 
 The WASM build is one module, `eser-ajan.wasm`: the slim "wasi" profile of the
 bridge, built with `-buildmode=c-shared` as a reactor (decision-45). It serves
-the 62 names that work on wasip1 (formats, crypto, config, parsing and its
+the supported names that work on wasip1 (formats, crypto, config, parsing and its
 stream, collector, codebase walks, validators and checks with their streams,
 cache, csGenerate, logging, HTTP), the ones the binding table marks `wasm:
 "yes"` or `"fs"`; every other name answers `UNSUPPORTED_IN_WASM`, and the
@@ -468,7 +469,7 @@ and these differences:
 - a header sent more than once arrives joined by `,`, where the native bridge
   keeps the first value;
 - a timeout is reported in the host's words;
-- a request JSON with a `requestId` from `@eserstack/ajan/ffi/request-signals`
+- a request JSON with a `requestId` from `eser/ajan/ffi/request-signals`
   stops when its AbortSignal fires (the Go-backed httpclient takes a `signal`);
   the native library ignores it.
 
@@ -476,17 +477,17 @@ The module does not link `net/http`, which would pull in `crypto/tls` (+7.3 MB
 measured); it speaks to the host directly.
 
 The `version` call answers the same handshake as the native `EserAjanVersion`,
-with the profile `wasi` and its 62 names, which the TypeScript loader checks
+with the profile `wasi` and its supported names, which the TypeScript loader checks
 once at load. `loadEserAjanWasm()` compiles the module
 once, keeps one instance (so handles survive between calls), replaces it after a
 trap, and gives it a preopen of the working directory when `node:wasi` is
 available, which the filesystem functions need.
 
 ```typescript
-import * as wasm from "@eserstack/ajan/wasm";
+import * as wasm from "eser/ajan/wasm";
 
 const lib = await wasm.loadEserAjanWasm();
-console.log(lib.handshake.names.length); // 62
+console.log(lib.handshake.names.length);
 lib.call("shellExec", { command: "true" }); // throws UnsupportedInWasmError
 ```
 
@@ -540,7 +541,7 @@ ESER_AJAN_WASM=disabled node --run cli -- ajan version
 `loadEserAjan()` also accepts a `LoadOptions` object:
 
 ```typescript
-import * as ajan from "@eserstack/ajan";
+import * as ajan from "eser/ajan";
 
 // Skip native, use WASM only
 const wasmOnly = await ajan.loadEserAjan({ native: false });
@@ -571,10 +572,8 @@ or failed. Nothing is printed while it is unset.
 | `ESER_AJAN_DEBUG`     | unset: no diagnostics             | Any value prints loader order diagnostics on stderr, e.g. `1`     |
 | `ESER_AJAN_POOL_SIZE` | `8`                               | Pool workers for the blocking calls, 1 to 64, e.g. `4`            |
 
-None is required. Without an override, the native library is looked up next to
-the module, in `dist/`, in the `@eserstack/ajan-{platform}` package and in
-`/usr/local/lib` and `/usr/lib`; the WASM module next to the module, in `dist/`,
-in `@eserstack/ajan-wasm` and in the same system directories.
+For the npm consumer, prepare the matching version and platform in the
+[verified cache](../../../docs/agents/native-assets.md) before offline use.
 
 ## Test
 
@@ -628,7 +627,7 @@ lists the changes in every package.
 - `LoadOptions.backends`, `detectRuntime()`, `selectBackend()` and the
   `FFIBackend` and `RuntimeId` types are removed. Drop `backends` from
   `loadEserAjan()` calls; `native` and `wasm` still choose the steps.
-- `@eserstack/ajan/wasm` probes files with `process.getBuiltinModule("node:fs")`,
+- `eser/ajan/wasm` probes files with `process.getBuiltinModule("node:fs")`,
   as `ffi/resolve.ts` does. On a host without it (browsers),
   `loadEserAjanWasm()` without `wasmPath` throws "Could not find eser-ajan WASM
   module". Pass `wasmPath`.
@@ -655,17 +654,14 @@ lists the changes in every package.
   `codebaseValidateFiles` or one of their streams fails unless the request
   carries `gitFiles`, the host's
   `git ls-files --cached --others --exclude-standard` listing for `dir`, since
-  the module cannot start git; `@eserstack/codebase` sends it.
+  the module cannot start git; `eser/codebase` sends it.
 - `noskillsInit` writes `command: npx eser@latest noskills`
   (`noskillsfx.DefaultCommandPrefix`) into a new manifest instead of `noskills`.
   Edit the manifest's `command` to keep a bare `noskills`.
 
 ## 🔗 Links
 
-- [npm package](https://www.npmjs.com/package/@eserstack/ajan)
+- [npm package](https://www.npmjs.com/package/eser)
 - [`examples/`](./examples/): C, Python, Rust and browser programs that call the
   library
-- [@eserstack/ajan-wasm](../ajan-wasm/README.md) and the platform packages such
-  as [@eserstack/ajan-linux-x64](../ajan-linux-x64/README.md): the prebuilt
-  binaries
 - [eser/stack on GitHub](https://github.com/eser/stack)

@@ -13,14 +13,19 @@ import (
 
 var ErrInventory = errors.New("invalid eser inventory")
 
+// DistributionEntry pairs a workspace directory with its original package manifest.
 type DistributionEntry struct {
 	Directory string          `json:"directory"`
 	Manifest  json.RawMessage `json:"manifest"`
 }
+
+// DistributionPath links an exported destination to a workspace source.
 type DistributionPath struct {
 	Destination string `json:"destination"`
 	Source      string `json:"source"`
 }
+
+// DistributionInventory describes imports, commands and assets for the single package.
 type DistributionInventory struct {
 	Workspace []DistributionEntry         `json:"workspace"`
 	Imports   map[string]DistributionPath `json:"imports"`

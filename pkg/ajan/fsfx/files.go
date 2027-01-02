@@ -15,6 +15,7 @@ import (
 
 var ErrGuard = errors.New("file violates read policy")
 
+// ReadOptions sets a byte ceiling and prohibited permission bits.
 type ReadOptions struct {
 	MaxBytes  int64
 	Forbidden fs.FileMode

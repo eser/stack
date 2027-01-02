@@ -6,6 +6,7 @@ import (
 	"errors"
 )
 
+// Part identifies a one-based part and a half-open byte range.
 type Part struct {
 	Number     int
 	Start, End int64

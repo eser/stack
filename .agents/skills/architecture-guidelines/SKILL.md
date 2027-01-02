@@ -27,6 +27,12 @@ documented as decisions.
 - Unit tests with fakes for logic, integration tests for adapters; failure paths
   tested; coverage never drops.
 - A lasting architectural decision gets an ADR, written with the change.
+- Make extension points discoverable through the same public contracts used
+  by the application. Show where a caller supplies an implementation, who
+  owns its lifetime and how cancellation and errors cross the boundary.
+- Document runtime capabilities at the operation level. Test an external
+  implementation through the public entry point and compare shared behavior
+  across supported backends.
 
 ## References
 

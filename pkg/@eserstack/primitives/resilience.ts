@@ -7,10 +7,12 @@ export interface RetryInput {
   readonly capMs: number;
   readonly retries?: number;
 }
+/** Synchronous delay calculator returning milliseconds, null on exhaustion or an error. */
 export type RetryAdapter = (input: RetryInput) => {
   readonly value: number | null;
   readonly error?: string;
 };
+/** Reports invalid retry inputs returned by an adapter. */
 export class RetryError extends Error {
   override name = "RetryError";
 }

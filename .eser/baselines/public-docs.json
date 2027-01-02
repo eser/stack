@@ -1,0 +1,1264 @@
+{
+  "pkg/@eserstack/ai/adapters/ajan-bridge.ts": [
+    "AjanBridgeModel",
+    "AjanBridgeModelFactory",
+    "tryLoadBridgeFactories"
+  ],
+  "pkg/@eserstack/ai/adapters/anthropic.ts": [
+    "AnthropicModel",
+    "anthropicFactory"
+  ],
+  "pkg/@eserstack/ai/adapters/claude-code.ts": [
+    "ClaudeCodeModel",
+    "claudeCodeFactory",
+    "parseJsonResult"
+  ],
+  "pkg/@eserstack/ai/adapters/cli-shared.ts": [
+    "CliProcess",
+    "SpawnOptions",
+    "captureStderr",
+    "classifyExitCode",
+    "formatMessagesAsText",
+    "parseJsonlStream",
+    "parseTextOutput",
+    "resolveBinary",
+    "spawnCliProcess"
+  ],
+  "pkg/@eserstack/ai/adapters/gemini.ts": ["GeminiModel", "geminiFactory"],
+  "pkg/@eserstack/ai/adapters/google-shared.ts": [
+    "classifyGenAIError",
+    "mapContentBlockToGenAIPart",
+    "mapGenAIResponseToResult",
+    "mapMessagesToGenAI",
+    "mapRoleToGenAI",
+    "mapToolsToGenAI"
+  ],
+  "pkg/@eserstack/ai/adapters/kiro.ts": ["KiroModel", "kiroFactory"],
+  "pkg/@eserstack/ai/adapters/ollama.ts": ["OllamaModel", "ollamaFactory"],
+  "pkg/@eserstack/ai/adapters/openai.ts": ["OpenAIModel", "openaiFactory"],
+  "pkg/@eserstack/ai/adapters/opencode.ts": [
+    "OpenCodeModel",
+    "openCodeFactory"
+  ],
+  "pkg/@eserstack/ai/adapters/vertexai.ts": [
+    "VertexAIModel",
+    "vertexaiFactory"
+  ],
+  "pkg/@eserstack/ai/batch.ts": [
+    "BatchJob",
+    "BatchRequest",
+    "BatchRequestItem",
+    "BatchResult",
+    "BatchStatus",
+    "BatchStorage",
+    "ListBatchOptions"
+  ],
+  "pkg/@eserstack/ai/config.ts": [
+    "Config",
+    "ConfigTarget",
+    "ResolvedConfigTarget",
+    "withDefaults"
+  ],
+  "pkg/@eserstack/ai/content.ts": [
+    "audioMessage",
+    "decodeDataUrl",
+    "detectMimeFromUrl",
+    "imageMessage",
+    "isDataUrl",
+    "textBlock",
+    "textMessage",
+    "toolCallBlock",
+    "toolResultBlock",
+    "toolResultMessage"
+  ],
+  "pkg/@eserstack/ai/detect.ts": [
+    "ProviderStatus",
+    "detectAllProviders",
+    "getAvailableProviderNames"
+  ],
+  "pkg/@eserstack/ai/errors.ts": [
+    "AiError",
+    "AiErrorOptions",
+    "AuthFailedError",
+    "BadRequestError",
+    "InsufficientCreditsError",
+    "ModelAlreadyExistsError",
+    "ModelNotFoundError",
+    "RateLimitedError",
+    "ServiceUnavailableError",
+    "UnsupportedProviderError",
+    "classifyAndWrap",
+    "classifyStatusCode"
+  ],
+  "pkg/@eserstack/ai/generation.ts": [
+    "ContentDeltaEvent",
+    "GenerateTextOptions",
+    "GenerateTextResult",
+    "MessageDoneEvent",
+    "SafetySetting",
+    "StreamErrorEvent",
+    "StreamEvent",
+    "ToolCallDeltaEvent",
+    "ToolChoice",
+    "Usage",
+    "text",
+    "textResult",
+    "toolCalls"
+  ],
+  "pkg/@eserstack/ai/model.ts": [
+    "BatchCapableModel",
+    "LanguageModel",
+    "ProviderFactory",
+    "isBatchCapable"
+  ],
+  "pkg/@eserstack/ai/registry.ts": ["Registry", "RegistryOptions"],
+  "pkg/@eserstack/ai/streams/layers.ts": ["extractText", "tokenCounter"],
+  "pkg/@eserstack/ai/streams/sources.ts": [
+    "aiSource",
+    "aiTextSource",
+    "streamEventSource"
+  ],
+  "pkg/@eserstack/ai/types.ts": [
+    "AudioBlock",
+    "AudioPart",
+    "ContentBlock",
+    "FileBlock",
+    "FilePart",
+    "ImageBlock",
+    "ImageDetail",
+    "ImagePart",
+    "Message",
+    "ProviderCapability",
+    "Role",
+    "TextBlock",
+    "ThinkingBlock",
+    "ToolCall",
+    "ToolCallBlock",
+    "ToolDefinition",
+    "ToolResult",
+    "ToolResultBlock"
+  ],
+  "pkg/@eserstack/ajan/ffi/resolve.ts": ["packagedAsset"],
+  "pkg/@eserstack/ajan/targets.ts": ["NativeTarget", "WasmTarget"],
+  "pkg/@eserstack/app-runtime/app-runtime.ts": [
+    "AppRuntime",
+    "AppRuntimeState",
+    "createAppRuntimeState"
+  ],
+  "pkg/@eserstack/app-runtime/channel.ts": ["Channel"],
+  "pkg/@eserstack/bundler/aot-snapshot.ts": [
+    "AotSnapshot",
+    "AotSnapshotState",
+    "createAotSnapshotState",
+    "loadAotSnapshot"
+  ],
+  "pkg/@eserstack/bundler/backends/mod.ts": ["createBundler", "createBundler"],
+  "pkg/@eserstack/bundler/build-id.ts": ["getBuildId", "setBuildId"],
+  "pkg/@eserstack/bundler/css/modules.ts": ["findCssModules", "getStyles"],
+  "pkg/@eserstack/bundler/primitives.ts": ["BuildSnapshot", "Builder"],
+  "pkg/@eserstack/codebase/package/types.ts": ["ConfigFileType"],
+  "pkg/@eserstack/collector/collector.ts": [
+    "CollectExportsOptions",
+    "ExportItem",
+    "collectExports"
+  ],
+  "pkg/@eserstack/collector/manifest.ts": [
+    "buildManifest",
+    "buildManifestFile"
+  ],
+  "pkg/@eserstack/crypto/adapters/ffi/loader.ts": ["ffiLoader"],
+  "pkg/@eserstack/crypto/business/crypto.ts": [
+    "HashInput",
+    "HashOptions",
+    "Loader",
+    "hashWith"
+  ],
+  "pkg/@eserstack/crypto/business/errors.ts": [
+    "CRYPTO_HASH_FAILED",
+    "CRYPTO_UNKNOWN_ALGORITHM",
+    "CryptoError"
+  ],
+  "pkg/@eserstack/cs/sync.ts": ["buildSecretFromContext"],
+  "pkg/@eserstack/di/fluent-api-factory.ts": ["factory"],
+  "pkg/@eserstack/di/invoker.ts": ["invoke"],
+  "pkg/@eserstack/di/primitives.ts": [
+    "ClassService",
+    "FunctionService",
+    "Value"
+  ],
+  "pkg/@eserstack/eser-bin/assets.ts": [
+    "Asset",
+    "Component",
+    "Download",
+    "Manifest",
+    "Options",
+    "Signed",
+    "acquire",
+    "cached",
+    "downloadRelease",
+    "packaged",
+    "verify"
+  ],
+  "pkg/@eserstack/eser-bin/candidate.ts": ["main"],
+  "pkg/@eserstack/eser-bin/dispatch.ts": ["Command", "Commands", "dispatch"],
+  "pkg/@eserstack/eser-bin/skills/adapters/project.ts": ["bundled", "project"],
+  "pkg/@eserstack/eser-bin/skills/business/catalog.ts": [
+    "Catalog",
+    "Renderer",
+    "Skill",
+    "Source",
+    "View",
+    "read",
+    "render",
+    "resolve"
+  ],
+  "pkg/@eserstack/eser-bin/skills/business/installation.ts": [
+    "Change",
+    "Files",
+    "Installation",
+    "Store",
+    "apply",
+    "plan"
+  ],
+  "pkg/@eserstack/eser-bin/skills/command.ts": ["command"],
+  "pkg/@eserstack/events/fluent-api-factory.ts": ["factory"],
+  "pkg/@eserstack/formats/adapters/ffi/loader.ts": ["ffiFormats"],
+  "pkg/@eserstack/formats/business/errors.ts": [
+    "FORMAT_DECODE_FAILED",
+    "FORMAT_ENCODE_FAILED",
+    "FORMAT_LIST_FAILED",
+    "FORMAT_NOT_FOUND",
+    "FormatFfiError"
+  ],
+  "pkg/@eserstack/formats/business/formats.ts": [
+    "FormatEncodeDocumentOptions",
+    "FormatEncodeOptions",
+    "FormatListItem",
+    "Loader",
+    "decodeWith",
+    "encodeDocumentWith",
+    "encodeWith",
+    "listFormatsWith"
+  ],
+  "pkg/@eserstack/formats/deserializer.ts": ["deserialize"],
+  "pkg/@eserstack/formats/format-registry.ts": [
+    "createRegistry",
+    "formatRegistry",
+    "getFormat",
+    "hasFormat",
+    "listFormats",
+    "registerFormat",
+    "unregisterFormat"
+  ],
+  "pkg/@eserstack/formats/formats/csv.ts": [
+    "csvFormat",
+    "writeEnd",
+    "writeItem",
+    "writeStart"
+  ],
+  "pkg/@eserstack/formats/formats/json.ts": [
+    "createReader",
+    "jsonFormat",
+    "writeEnd",
+    "writeItem",
+    "writeStart"
+  ],
+  "pkg/@eserstack/formats/formats/jsonl.ts": [
+    "createReader",
+    "jsonlFormat",
+    "writeEnd",
+    "writeItem",
+    "writeStart"
+  ],
+  "pkg/@eserstack/formats/formats/toml.ts": [
+    "createReader",
+    "tomlFormat",
+    "writeEnd",
+    "writeItem",
+    "writeStart"
+  ],
+  "pkg/@eserstack/formats/formats/yaml.ts": [
+    "createReader",
+    "writeEnd",
+    "writeItem",
+    "writeStart",
+    "yamlFormat"
+  ],
+  "pkg/@eserstack/formats/types.ts": [
+    "DeserializationError",
+    "FormatError",
+    "FormatNotFoundError",
+    "FormatOptions",
+    "FormatReader",
+    "FormatRegistry",
+    "SerializationError",
+    "WriteOptions"
+  ],
+  "pkg/@eserstack/fp/deep-copy.ts": ["deepCopy", "deepCopy2"],
+  "pkg/@eserstack/fp/flow.ts": ["flow"],
+  "pkg/@eserstack/fp/pipe.ts": ["pipe"],
+  "pkg/@eserstack/http/middlewares/csrf.ts": ["csrf"],
+  "pkg/@eserstack/httpclient/client.ts": [
+    "HttpClient",
+    "createHttpClient",
+    "extractRateLimitInfo",
+    "parseRetryAfter"
+  ],
+  "pkg/@eserstack/httpclient/errors.ts": [
+    "HttpClientError",
+    "HttpClientErrorOptions"
+  ],
+  "pkg/@eserstack/httpclient/go-client.ts": ["GoHttpErrorPayload"],
+  "pkg/@eserstack/httpclient/types.ts": ["HttpMethod"],
+  "pkg/@eserstack/kit/recipes/handler-context.ts": ["HandlerContext"],
+  "pkg/@eserstack/kit/recipes/processor.ts": ["shouldIgnore"],
+  "pkg/@eserstack/kit/recipes/providers/github.ts": ["provider"],
+  "pkg/@eserstack/kit/recipes/providers/mod.ts": ["resolveProvider"],
+  "pkg/@eserstack/kit/recipes/providers/npm.ts": ["provider"],
+  "pkg/@eserstack/kit/recipes/providers/types.ts": ["Provider"],
+  "pkg/@eserstack/kit/recipes/tar.ts": ["ExtractOptions"],
+  "pkg/@eserstack/laroux-bundler/adapters/lightningcss/css-processor.ts": [
+    "CssProcessOptions"
+  ],
+  "pkg/@eserstack/laroux-bundler/adapters/prebuilt-bundler/prebuilt-bundler.ts": [
+    "PrebuiltBundlerConfig"
+  ],
+  "pkg/@eserstack/laroux-bundler/adapters/react/rsc-analyze.ts": [
+    "ClientComponent"
+  ],
+  "pkg/@eserstack/laroux-bundler/adapters/react/rsc-module-map.ts": [
+    "ModuleMap",
+    "ModuleMapEntry"
+  ],
+  "pkg/@eserstack/laroux-bundler/adapters/react/rsc-rewrite-imports.ts": [
+    "ImportRewriteResult"
+  ],
+  "pkg/@eserstack/laroux-bundler/adapters/react/rsc-transform.ts": [
+    "TransformResult"
+  ],
+  "pkg/@eserstack/laroux-bundler/adapters/runtime-bundler/runtime-bundler.ts": [
+    "RuntimeBundle"
+  ],
+  "pkg/@eserstack/laroux-bundler/adapters/tailwindcss/compile.ts": [
+    "TailwindCompileOptions"
+  ],
+  "pkg/@eserstack/laroux-bundler/adapters/tailwindcss/plugin.ts": [
+    "TailwindPluginOptions"
+  ],
+  "pkg/@eserstack/laroux-bundler/adapters/tailwindcss/stylesheet-loader.ts": [
+    "StylesheetLoadResult"
+  ],
+  "pkg/@eserstack/laroux-bundler/css-modules.ts": [
+    "CSSModuleResult",
+    "ProcessCSSModuleOptions",
+    "ProcessCSSModulesOptions"
+  ],
+  "pkg/@eserstack/laroux-bundler/domain/build-validator.ts": [
+    "BuildIsolationReport",
+    "FileViolation"
+  ],
+  "pkg/@eserstack/laroux-bundler/domain/bundler.ts": [
+    "BundleOptions",
+    "BundleOutput",
+    "BundleResult"
+  ],
+  "pkg/@eserstack/laroux-bundler/domain/css-plugin.ts": ["CssPluginOptions"],
+  "pkg/@eserstack/laroux-bundler/domain/route-generator.ts": [
+    "ApiRouteDefinition",
+    "ProxyDefinition"
+  ],
+  "pkg/@eserstack/laroux-bundler/domain/virtual-source.ts": [
+    "VIRTUAL_SRC_DIR",
+    "VirtualSourceOptions",
+    "VirtualSourceResult"
+  ],
+  "pkg/@eserstack/laroux-bundler/import-map-resolver-plugin.ts": [
+    "ImportMapResolverOptions"
+  ],
+  "pkg/@eserstack/laroux-bundler/server-externals-plugin.ts": [
+    "ServerExternalsPluginOptions"
+  ],
+  "pkg/@eserstack/laroux-react/span-renderer.ts": ["renderSpan"],
+  "pkg/@eserstack/laroux-server/proxy/types.ts": [
+    "Proxy",
+    "ProxyContext",
+    "ProxyResult"
+  ],
+  "pkg/@eserstack/laroux-server/runtime/seo/types.ts": ["PageMetadata"],
+  "pkg/@eserstack/laroux/config/defaults.ts": ["isBrowser"],
+  "pkg/@eserstack/laroux/config/logging-browser-shim.ts": [
+    "Severities",
+    "SeverityNames",
+    "config",
+    "logger"
+  ],
+  "pkg/@eserstack/laroux/rsc/action-meta.ts": [
+    "ActionMeta",
+    "MiddlewareArgs",
+    "MiddlewareRun"
+  ],
+  "pkg/@eserstack/laroux/rsc/dispatch.ts": [
+    "DispatchContext",
+    "RscRuntime",
+    "RscRuntimeOptions"
+  ],
+  "pkg/@eserstack/laroux/rsc/envelope.ts": ["EnvelopeParts"],
+  "pkg/@eserstack/laroux/rsc/flight.ts": [
+    "FlightDecodeOptions",
+    "FlightRenderOptions",
+    "FlightServer"
+  ],
+  "pkg/@eserstack/laroux/rsc/keyring.ts": ["KeyringEnvOptions"],
+  "pkg/@eserstack/laroux/rsc/request-store.ts": ["RequestStateInit"],
+  "pkg/@eserstack/laroux/rsc/seal.ts": [
+    "MacOptions",
+    "SealOptions",
+    "UnsealOptions"
+  ],
+  "pkg/@eserstack/laroux/rsc/transforms/analyze.ts": ["ModuleAnalysis"],
+  "pkg/@eserstack/laroux/rsc/transforms/ast.ts": ["flag", "isNode"],
+  "pkg/@eserstack/laroux/rsc/transforms/client-references.ts": [
+    "ClientModuleOptions",
+    "ClientModuleResult"
+  ],
+  "pkg/@eserstack/laroux/rsc/transforms/defer-registrations.ts": [
+    "DeferRegistrationOptions",
+    "DeferRegistrationResult"
+  ],
+  "pkg/@eserstack/laroux/rsc/transforms/ids.ts": ["IdInput", "IdSaltSources"],
+  "pkg/@eserstack/laroux/rsc/transforms/import-checks.ts": [
+    "ImportCheckOptions"
+  ],
+  "pkg/@eserstack/laroux/rsc/transforms/inline-server-functions.ts": [
+    "InlineServerFunctionOptions",
+    "InlineServerFunctionResult"
+  ],
+  "pkg/@eserstack/laroux/rsc/transforms/island-aliases.ts": [
+    "IslandAliasOptions",
+    "IslandAliasResult"
+  ],
+  "pkg/@eserstack/laroux/rsc/transforms/server-functions.ts": [
+    "ServerFunctionsResult",
+    "ServerModuleOptions",
+    "ServerStubOptions"
+  ],
+  "pkg/@eserstack/noskills-client/types.ts": [
+    "AbortCommand",
+    "AttachSession",
+    "CertRotatingEvent",
+    "ClientCommand",
+    "ClientCountEvent",
+    "CreateSessionRequest",
+    "CreateSessionResponse",
+    "DaemonEvent",
+    "ErrorEvent",
+    "FanoutEvent",
+    "ForkCreatedEvent",
+    "LoginRequest",
+    "LoginResponse",
+    "NoskillsClientConfig",
+    "Project",
+    "RegisterProjectRequest",
+    "Session",
+    "SessionMetaEvent",
+    "SetPermissionModeCommand",
+    "SpawnProgressEvent",
+    "StopCommand",
+    "TranscriptReplayEndEvent",
+    "TranscriptReplayStartEvent",
+    "UserMessageCommand",
+    "WorkerDiedEvent",
+    "WorkerReadyEvent"
+  ],
+  "pkg/@eserstack/parsing/lexer/checks/is-alphanumeric.ts": ["isAlphanumeric"],
+  "pkg/@eserstack/parsing/lexer/checks/is-numeric.ts": ["isNumeric"],
+  "pkg/@eserstack/parsing/lexer/checks/is-whitespace.ts": ["isWhitespace"],
+  "pkg/@eserstack/posts/adapters/ai/agent.ts": ["RunPostsAgentOptions"],
+  "pkg/@eserstack/posts/adapters/ai/triggers.ts": ["ToolCallTrigger"],
+  "pkg/@eserstack/posts/adapters/anthropic/translator.ts": [
+    "AnthropicTranslatorConfig"
+  ],
+  "pkg/@eserstack/posts/adapters/bluesky/social-api.ts": ["BluekysSocialApi"],
+  "pkg/@eserstack/posts/adapters/cli/commands/bookmark.ts": ["main"],
+  "pkg/@eserstack/posts/adapters/cli/commands/bookmarks.ts": ["main"],
+  "pkg/@eserstack/posts/adapters/cli/commands/compose.ts": ["main"],
+  "pkg/@eserstack/posts/adapters/cli/commands/login.ts": ["main"],
+  "pkg/@eserstack/posts/adapters/cli/commands/logout.ts": ["main"],
+  "pkg/@eserstack/posts/adapters/cli/commands/quote.ts": ["main"],
+  "pkg/@eserstack/posts/adapters/cli/commands/reply.ts": ["main"],
+  "pkg/@eserstack/posts/adapters/cli/commands/repost.ts": ["main"],
+  "pkg/@eserstack/posts/adapters/cli/commands/search.ts": ["main"],
+  "pkg/@eserstack/posts/adapters/cli/commands/status.ts": ["main"],
+  "pkg/@eserstack/posts/adapters/cli/commands/thread.ts": ["main"],
+  "pkg/@eserstack/posts/adapters/cli/commands/timeline.ts": ["main"],
+  "pkg/@eserstack/posts/adapters/cli/commands/unbookmark.ts": ["main"],
+  "pkg/@eserstack/posts/adapters/cli/commands/unrepost.ts": ["main"],
+  "pkg/@eserstack/posts/adapters/cli/commands/usage.ts": ["main"],
+  "pkg/@eserstack/posts/adapters/cli/wiring.ts": ["AppContext"],
+  "pkg/@eserstack/posts/adapters/tui/app.ts": ["main"],
+  "pkg/@eserstack/primitives/type-slices.ts": [
+    "First",
+    "Last",
+    "RemainingParameters",
+    "RemainingParametersRight"
+  ],
+  "pkg/@eserstack/shell/cli-system/handlers/completions.ts": [
+    "completionsHandler"
+  ],
+  "pkg/@eserstack/shell/cli-system/handlers/doctor.ts": ["doctorHandler"],
+  "pkg/@eserstack/shell/cli-system/handlers/info.ts": ["infoHandler"],
+  "pkg/@eserstack/shell/cli-system/handlers/install.ts": ["installHandler"],
+  "pkg/@eserstack/shell/cli-system/handlers/uninstall.ts": ["uninstallHandler"],
+  "pkg/@eserstack/shell/cli-system/handlers/version.ts": ["versionHandler"],
+  "pkg/@eserstack/shell/exec/pty-go.ts": ["spawnPtyGo"],
+  "pkg/@eserstack/shell/vterm/terminal.ts": [
+    "BufferCell",
+    "COLOR_MODE_16",
+    "COLOR_MODE_256",
+    "COLOR_MODE_DEFAULT",
+    "COLOR_MODE_RGB",
+    "TerminalBackend",
+    "TerminalBuffer",
+    "TerminalFrame",
+    "XTermBuffer",
+    "nativeTerminal"
+  ],
+  "pkg/@eserstack/standards/collections/performance.ts": [
+    "clearParameterCache",
+    "getFunctionParameters"
+  ],
+  "pkg/@eserstack/standards/cross-runtime/adapters/node-shared.ts": [
+    "createNodeCompatEnv",
+    "createNodeCompatFs",
+    "createNodeCompatPath",
+    "createNodeCompatProcess"
+  ],
+  "pkg/@eserstack/standards/cross-runtime/adapters/shared.ts": [
+    "NodeStdioMode",
+    "ResolvedStdioMode",
+    "StdioMode",
+    "StdioModes",
+    "getNodeStdioArray",
+    "getStdioModes",
+    "mapStdioToNode"
+  ],
+  "pkg/@eserstack/standards/directive-analysis.ts": ["DirectiveName"],
+  "pkg/@eserstack/test-kit/assert.ts": ["assertRejects", "assertThrows"],
+  "pkg/@eserstack/test-kit/mock.ts": ["spy"],
+  "pkg/ajan/acpfx/agent.go": [
+    "*Agent.HandleNotification",
+    "*Agent.HandleRequest"
+  ],
+  "pkg/ajan/acpfx/client.go": [
+    "*Client.HandleNotification",
+    "*Client.HandleRequest"
+  ],
+  "pkg/ajan/acpfx/inprocess.go": ["*pipeCloser.Close"],
+  "pkg/ajan/acpfx/jsonrpc.go": ["*Error.Error"],
+  "pkg/ajan/acpfx/types.go": [
+    "AuthenticateRequest",
+    "CancelNotification",
+    "CreateTerminalResponse",
+    "InitializeRequest",
+    "InitializeResponse",
+    "KillTerminalRequest",
+    "LoadSessionRequest",
+    "LoadSessionResponse",
+    "NewSessionRequest",
+    "NewSessionResponse",
+    "PromptRequest",
+    "PromptResponse",
+    "ReadTextFileResponse",
+    "ReleaseTerminalRequest",
+    "RequestPermissionRequest",
+    "RequestPermissionResponse",
+    "SessionMode",
+    "SessionModeState",
+    "SetSessionModeRequest",
+    "TerminalOutputRequest",
+    "TerminalOutputResponse",
+    "WaitForTerminalExitRequest",
+    "WriteTextFileRequest"
+  ],
+  "pkg/ajan/aifx/adapter_acp.go": [
+    "*ACPModel.Close",
+    "*ACPModel.GetCapabilities",
+    "*ACPModel.GetModelID",
+    "*ACPModel.GetProvider",
+    "*ACPModel.GetRawClient",
+    "*acpClientHandler.SessionUpdate",
+    "*acpModelFactory.CreateModel",
+    "*acpModelFactory.GetProvider"
+  ],
+  "pkg/ajan/aifx/adapter_anthropic.go": [
+    "*AnthropicModel.Close",
+    "*AnthropicModel.GetCapabilities",
+    "*AnthropicModel.GetModelID",
+    "*AnthropicModel.GetProvider",
+    "*anthropicModelFactory.CreateModel",
+    "*anthropicModelFactory.GetProvider"
+  ],
+  "pkg/ajan/aifx/adapter_gemini.go": [
+    "*GeminiModel.Close",
+    "*GeminiModel.GetCapabilities",
+    "*GeminiModel.GetModelID",
+    "*GeminiModel.GetProvider",
+    "*geminiModelFactory.CreateModel",
+    "*geminiModelFactory.GetProvider"
+  ],
+  "pkg/ajan/aifx/adapter_ollama.go": [
+    "*OllamaModel.Close",
+    "*OllamaModel.GetCapabilities",
+    "*OllamaModel.GetModelID",
+    "*OllamaModel.GetProvider",
+    "*OllamaModel.GetRawClient",
+    "*ollamaModelFactory.CreateModel",
+    "*ollamaModelFactory.GetProvider"
+  ],
+  "pkg/ajan/aifx/adapter_openai.go": [
+    "*OpenAIModel.Close",
+    "*OpenAIModel.GetCapabilities",
+    "*OpenAIModel.GetModelID",
+    "*OpenAIModel.GetProvider",
+    "*openAIModelFactory.CreateModel",
+    "*openAIModelFactory.GetProvider"
+  ],
+  "pkg/ajan/aifx/adapter_vertexai.go": [
+    "*VertexAIModel.Close",
+    "*VertexAIModel.GetCapabilities",
+    "*VertexAIModel.GetModelID",
+    "*VertexAIModel.GetProvider",
+    "*vertexAIModelFactory.CreateModel",
+    "*vertexAIModelFactory.GetProvider"
+  ],
+  "pkg/ajan/aifx/errors.go": ["*APIError.Error", "*APIError.Unwrap"],
+  "pkg/ajan/aifx/google_client.go": ["*googleAPIError.Error"],
+  "pkg/ajan/aifx/provider_http.go": [
+    "*cancelOnClose.Close",
+    "*providerStatusError.Error",
+    "*providerStreamError.Error"
+  ],
+  "pkg/ajan/clifx/command.go": ["*ExitError.Error", "*ExitError.Unwrap"],
+  "pkg/ajan/clifx/prompt.go": ["*lineReader.Read"],
+  "pkg/ajan/codebasefx/validatortools/manifest_tools.go": [
+    "*treeTool.Description",
+    "*treeTool.Name",
+    "*treeTool.Run"
+  ],
+  "pkg/ajan/codebasefx/validatortools/validatortools.go": [
+    "*validatorTool.Description",
+    "*validatorTool.Name",
+    "*validatorTool.Run"
+  ],
+  "pkg/ajan/config.go": ["BaseConfig"],
+  "pkg/ajan/configfx/envparser/dotenv_load.go": ["*FileTooLargeError.Error"],
+  "pkg/ajan/configfx/envparser/envparser.go": ["Parse", "TryParseFiles"],
+  "pkg/ajan/configfx/file.go": ["*FileParseError.Error"],
+  "pkg/ajan/configfx/jsonparser/jsonparser.go": ["Parse", "TryParseFiles"],
+  "pkg/ajan/configfx/manager.go": [
+    "*ConfigManager.Load",
+    "*ConfigManager.LoadDefaults",
+    "*ConfigManager.LoadMap",
+    "*ConfigManager.LoadMeta",
+    "ConfigManager",
+    "NewConfigManager"
+  ],
+  "pkg/ajan/configfx/manager_resources.go": [
+    "*ConfigManager.FromEnvFile",
+    "*ConfigManager.FromEnvFileDirect",
+    "*ConfigManager.FromJSONFile",
+    "*ConfigManager.FromJSONFileDirect",
+    "*ConfigManager.FromJSONString",
+    "*ConfigManager.FromSystemEnv"
+  ],
+  "pkg/ajan/configfx/types.go": [
+    "ConfigItemMeta",
+    "ConfigLoader",
+    "ConfigResource"
+  ],
+  "pkg/ajan/connfx/adapter_amqp.go": [
+    "*AMQPAdapter.AckMessage",
+    "*AMQPAdapter.ClaimPendingMessages",
+    "*AMQPAdapter.Consume",
+    "*AMQPAdapter.ConsumeWithGroup",
+    "*AMQPAdapter.DeleteMessage",
+    "*AMQPAdapter.Publish",
+    "*AMQPAdapter.PublishWithHeaders",
+    "*AMQPAdapter.QueueDeclareWithConfig",
+    "*AMQPConnection.Close",
+    "*AMQPConnection.GetCapabilities",
+    "*AMQPConnection.GetProtocol",
+    "*AMQPConnection.GetRawConnection",
+    "*AMQPConnection.GetState",
+    "*AMQPConnection.HealthCheck",
+    "*AMQPConnectionFactory.CreateConnection",
+    "*AMQPConnectionFactory.GetProtocol"
+  ],
+  "pkg/ajan/connfx/adapter_http.go": [
+    "*HTTPConnection.Close",
+    "*HTTPConnection.GetBehaviors",
+    "*HTTPConnection.GetCapabilities",
+    "*HTTPConnection.GetProtocol",
+    "*HTTPConnection.GetRawConnection",
+    "*HTTPConnection.GetState",
+    "*HTTPConnection.HealthCheck",
+    "*HTTPConnectionFactory.CreateConnection",
+    "*HTTPConnectionFactory.GetProtocol"
+  ],
+  "pkg/ajan/connfx/adapter_otlp.go": [
+    "*OTLPConnection.Close",
+    "*OTLPConnection.CreateResource",
+    "*OTLPConnection.GetBehaviors",
+    "*OTLPConnection.GetCapabilities",
+    "*OTLPConnection.GetProtocol",
+    "*OTLPConnection.GetRawConnection",
+    "*OTLPConnection.GetState",
+    "*OTLPConnection.HealthCheck",
+    "*OTLPConnectionFactory.CreateConnection",
+    "*OTLPConnectionFactory.GetProtocol"
+  ],
+  "pkg/ajan/connfx/adapter_otlp_resource.go": [
+    "*OTLPConnectionResource.Close",
+    "CreateOTLPConnectionResource",
+    "OTLPConnectionImpl",
+    "OTLPConnectionResource"
+  ],
+  "pkg/ajan/connfx/adapter_pgx.go": [
+    "*PgxConnection.Close",
+    "*PgxConnection.GetBehaviors",
+    "*PgxConnection.GetCapabilities",
+    "*PgxConnection.GetProtocol",
+    "*PgxConnection.GetRawConnection",
+    "*PgxConnection.GetState",
+    "*PgxConnection.HealthCheck",
+    "*PgxConnectionFactory.CreateConnection",
+    "*PgxConnectionFactory.GetProtocol"
+  ],
+  "pkg/ajan/connfx/adapter_redis.go": [
+    "*RedisAdapter.AckMessage",
+    "*RedisAdapter.Consume",
+    "*RedisAdapter.ConsumeWithGroup",
+    "*RedisAdapter.ConsumerGroupInfo",
+    "*RedisAdapter.DeleteMessage",
+    "*RedisAdapter.Exists",
+    "*RedisAdapter.Expire",
+    "*RedisAdapter.FlushAll",
+    "*RedisAdapter.Get",
+    "*RedisAdapter.GetTTL",
+    "*RedisAdapter.Publish",
+    "*RedisAdapter.PublishWithHeaders",
+    "*RedisAdapter.QueueDeclareWithConfig",
+    "*RedisAdapter.Remove",
+    "*RedisAdapter.Set",
+    "*RedisAdapter.StreamInfo",
+    "*RedisAdapter.TrimStream",
+    "*RedisAdapter.Update",
+    "*RedisConnection.Close",
+    "*RedisConnection.GetCapabilities",
+    "*RedisConnection.GetProtocol",
+    "*RedisConnection.GetRawConnection",
+    "*RedisConnection.GetState",
+    "*RedisConnection.HealthCheck",
+    "*RedisConnectionFactory.BuildRedisConfig",
+    "*RedisConnectionFactory.CreateConnection",
+    "*RedisConnectionFactory.GetProtocol"
+  ],
+  "pkg/ajan/connfx/adapter_sql.go": [
+    "*SQLConnection.Close",
+    "*SQLConnection.GetBehaviors",
+    "*SQLConnection.GetCapabilities",
+    "*SQLConnection.GetProtocol",
+    "*SQLConnection.GetRawConnection",
+    "*SQLConnection.GetState",
+    "*SQLConnection.HealthCheck",
+    "*SQLConnectionFactory.CreateConnection",
+    "*SQLConnectionFactory.GetProtocol"
+  ],
+  "pkg/ajan/connfx/connectionstate_string.go": ["ConnectionState.String"],
+  "pkg/ajan/connfx/data_ports.go": ["ConnectionCapability"],
+  "pkg/ajan/connfx/dependencies.go": ["Logger"],
+  "pkg/ajan/connfx/options.go": ["WithDefaultFactories"],
+  "pkg/ajan/connfx/registry.go": ["*Registry.LoadFromConfig"],
+  "pkg/ajan/formatfx/csv_read.go": [
+    "*CSVDelimiterError.Error",
+    "*CSVFieldCountError.Error",
+    "*CSVParseError.Error"
+  ],
+  "pkg/ajan/formatfx/format_csv.go": [
+    "*csvFmt.Extensions",
+    "*csvFmt.Name",
+    "*csvFmt.Streamable",
+    "*csvFmt.WriteEnd",
+    "*csvFmt.WriteItem",
+    "*csvFmt.WriteStart",
+    "*csvReader.Flush",
+    "*csvReader.Push"
+  ],
+  "pkg/ajan/formatfx/format_json.go": [
+    "*jsonFmt.CreateReader",
+    "*jsonFmt.Extensions",
+    "*jsonFmt.Name",
+    "*jsonFmt.Streamable",
+    "*jsonReader.Flush",
+    "*jsonReader.Push"
+  ],
+  "pkg/ajan/formatfx/format_jsonl.go": [
+    "*jsonlFmt.CreateReader",
+    "*jsonlFmt.Extensions",
+    "*jsonlFmt.Name",
+    "*jsonlFmt.Streamable",
+    "*jsonlFmt.WriteEnd",
+    "*jsonlFmt.WriteItem",
+    "*jsonlFmt.WriteStart",
+    "*jsonlReader.Flush",
+    "*jsonlReader.Push"
+  ],
+  "pkg/ajan/formatfx/format_toml.go": [
+    "*tomlFmt.CreateReader",
+    "*tomlFmt.Extensions",
+    "*tomlFmt.Name",
+    "*tomlFmt.Streamable",
+    "*tomlFmt.WriteEnd",
+    "*tomlFmt.WriteStart",
+    "*tomlReader.Flush",
+    "*tomlReader.Push"
+  ],
+  "pkg/ajan/formatfx/format_yaml.go": [
+    "*yamlFmt.CreateReader",
+    "*yamlFmt.Extensions",
+    "*yamlFmt.Name",
+    "*yamlFmt.Streamable",
+    "*yamlFmt.WriteEnd",
+    "*yamlFmt.WriteStart",
+    "*yamlReader.Flush",
+    "*yamlReader.Push"
+  ],
+  "pkg/ajan/formatfx/types.go": ["*FormatError.Error", "*FormatError.Unwrap"],
+  "pkg/ajan/functionsfx/errors.go": ["*detail.Error", "*detail.Unwrap"],
+  "pkg/ajan/functionsfx/pipeline_stream.go": ["*pipelineSource[T].Name"],
+  "pkg/ajan/functionsfx/registry.go": [
+    "*typedFunction[I, O].Call",
+    "*typedFunction[I, O].Descriptor"
+  ],
+  "pkg/ajan/functionsfx/stream.go": [
+    "*typedStream[I, O].Descriptor",
+    "*typedStream[I, O].Open"
+  ],
+  "pkg/ajan/functionsfx/triggers/crontrigger/crontrigger.go": [
+    "*cronWorker.Interval",
+    "*cronWorker.Name"
+  ],
+  "pkg/ajan/httpclient/config.go": ["Config", "TransportConfig"],
+  "pkg/ajan/httpclient/options.go": [
+    "NewClientOption",
+    "WithConfig",
+    "WithRoundTripper",
+    "WithTLSClientConfig"
+  ],
+  "pkg/ajan/httpclient/resilience/circuit_breaker.go": [
+    "*CircuitBreaker.IsAllowed",
+    "*CircuitBreaker.OnFailure",
+    "*CircuitBreaker.OnSuccess",
+    "*CircuitBreaker.State",
+    "CircuitBreaker",
+    "NewCircuitBreaker"
+  ],
+  "pkg/ajan/httpclient/resilience/circuitstate_string.go": [
+    "CircuitState.String"
+  ],
+  "pkg/ajan/httpclient/resilience/config.go": [
+    "CircuitBreakerConfig",
+    "RetryStrategyConfig"
+  ],
+  "pkg/ajan/httpclient/resilience/retry_strategy.go": [
+    "*RetryStrategy.NextBackoff",
+    "RetryStrategy"
+  ],
+  "pkg/ajan/httpclient/resilience_aliases.go": [
+    "CircuitBreaker",
+    "CircuitBreakerConfig",
+    "CircuitState",
+    "RetryStrategy",
+    "RetryStrategyConfig"
+  ],
+  "pkg/ajan/httpclient/transport.go": [
+    "*ResilientTransport.RoundTrip",
+    "NewResilientTransport",
+    "ResilientTransport"
+  ],
+  "pkg/ajan/httpfx/config.go": ["Config"],
+  "pkg/ajan/httpfx/context.go": [
+    "*Context.Next",
+    "*Context.ParseJSONBody",
+    "*Context.UpdateContext",
+    "Context",
+    "ContextKey"
+  ],
+  "pkg/ajan/httpfx/http3_service.go": [
+    "*HTTP3Service.Router",
+    "*HTTP3Service.Server",
+    "NewHTTP3Service"
+  ],
+  "pkg/ajan/httpfx/http_service.go": [
+    "*HTTPService.Router",
+    "*HTTPService.Server",
+    "*HTTPService.SetupTLS",
+    "*HTTPService.Start",
+    "HTTPService",
+    "NewHTTPService"
+  ],
+  "pkg/ajan/httpfx/metrics.go": ["*Metrics.Init"],
+  "pkg/ajan/httpfx/middlewares/response_time_middleware.go": [
+    "ResponseTimeMiddleware"
+  ],
+  "pkg/ajan/httpfx/middlewares/tracing_middleware.go": ["TracingMiddleware"],
+  "pkg/ajan/httpfx/modules/healthcheck/healthcheck.go": ["RegisterHTTPRoutes"],
+  "pkg/ajan/httpfx/modules/openapi/openapi.go": [
+    "APIIdentity",
+    "RegisterHTTPRoutes"
+  ],
+  "pkg/ajan/httpfx/modules/openapi/spec_generator.go": ["GenerateOpenAPISpec"],
+  "pkg/ajan/httpfx/primitives.go": ["Handler", "HandlerChain", "Middleware"],
+  "pkg/ajan/httpfx/result.go": [
+    "Result",
+    "Result.Body",
+    "Result.RedirectToURI",
+    "Result.StatusCode"
+  ],
+  "pkg/ajan/httpfx/results.go": [
+    "*Results.Accepted",
+    "*Results.BadRequest",
+    "*Results.Error",
+    "*Results.NotFound",
+    "*Results.Ok",
+    "*Results.PlainText",
+    "*Results.Redirect",
+    "*Results.Unauthorized",
+    "WithBody",
+    "WithPlainText"
+  ],
+  "pkg/ajan/httpfx/routeparametertype_string.go": ["RouteParameterType.String"],
+  "pkg/ajan/httpfx/router.go": ["*Router.GetMux"],
+  "pkg/ajan/httpfx/routes.go": [
+    "RouteOpenAPISpec",
+    "RouteOpenAPISpecRequest",
+    "RouteOpenAPISpecResponse",
+    "RouterParameter",
+    "RouterParameterValidator"
+  ],
+  "pkg/ajan/httpfx/uris/is_valid_method.go": ["IsValidMethod"],
+  "pkg/ajan/httpfx/uris/patterns.go": ["*Pattern.String"],
+  "pkg/ajan/kitfx/applier.go": [
+    "*PostInstallError.Error",
+    "*PostInstallError.Unwrap"
+  ],
+  "pkg/ajan/kitfx/github.go": ["*RequestError.Error", "*RequestError.Unwrap"],
+  "pkg/ajan/kitfx/registry.go": [
+    "*RegistryLoadError.Error",
+    "*RegistryLoadError.Unwrap"
+  ],
+  "pkg/ajan/kitfx/tar.go": ["*TarballLimitError.Error", "*limitReader.Read"],
+  "pkg/ajan/kitfx/variables.go": [
+    "*MissingVariableError.Error",
+    "*MissingVariableError.Unwrap"
+  ],
+  "pkg/ajan/kitfx/workflows.go": [
+    "*kitApplyRecipeTool.Description",
+    "*kitApplyRecipeTool.Name",
+    "*kitApplyRecipeTool.Run",
+    "*kitFetchRegistryTool.Description",
+    "*kitFetchRegistryTool.Name",
+    "*kitFetchRegistryTool.Run",
+    "*kitResolveChainTool.Description",
+    "*kitResolveChainTool.Name",
+    "*kitResolveChainTool.Run"
+  ],
+  "pkg/ajan/lib/arrays.go": ["ArraysCopy"],
+  "pkg/ajan/lib/env.go": [
+    "EnvAwareFilenames",
+    "EnvGetCurrent",
+    "EnvOverrideVariables"
+  ],
+  "pkg/ajan/lib/ids.go": [
+    "GenerateHexID",
+    "GenerateSpanID",
+    "GenerateTraceID",
+    "IDsGenerateUnique"
+  ],
+  "pkg/ajan/lib/mime.go": ["EnsureMimetypesRegistered"],
+  "pkg/ajan/lib/netlib/crypto.go": [
+    "CryptoGetRandomBytes",
+    "GenerateSelfSignedCert"
+  ],
+  "pkg/ajan/lib/netlib/net.go": ["DetectLocalNetwork", "SplitHostPort"],
+  "pkg/ajan/lib/netlib/sql.go": [
+    "*NullString.MarshalJSON",
+    "*NullString.Scan",
+    "*NullString.UnmarshalJSON",
+    "*NullString.Value",
+    "NullString"
+  ],
+  "pkg/ajan/lib/paths.go": ["PathsSplit"],
+  "pkg/ajan/lib/sleep.go": ["SleepContext", "SleepUntilContext"],
+  "pkg/ajan/lib/slog.go": ["GetSlogAttrs", "SerializeSlogAttrs"],
+  "pkg/ajan/lib/strings.go": [
+    "StringsTrimLeadingSpace",
+    "StringsTrimLeadingSpaceFromBytes",
+    "StringsTrimTrailingSpace",
+    "StringsTrimTrailingSpaceFromBytes"
+  ],
+  "pkg/ajan/logfx/colors.go": ["Color", "Colored"],
+  "pkg/ajan/logfx/config.go": ["Config"],
+  "pkg/ajan/logfx/handler.go": [
+    "*Handler.AddAdditionalAttributes",
+    "*Handler.AddSubscriber",
+    "*Handler.Enabled",
+    "*Handler.Handle",
+    "Handler",
+    "NewHandler"
+  ],
+  "pkg/ajan/logfx/level.go": [
+    "LevelEncoder",
+    "LevelEncoderColored",
+    "ParseLevel"
+  ],
+  "pkg/ajan/logfx/logger.go": [
+    "*Logger.NewMetricsBuilder",
+    "*Logger.Printf",
+    "*Logger.SetAsDefault",
+    "*Logger.StartSpan",
+    "*LoggerInstance.Bind",
+    "Logger",
+    "NewLogger",
+    "NewLoggerInstance"
+  ],
+  "pkg/ajan/logfx/metrics.go": ["*MetricsBuilder.Bind", "NewMetricsBuilder"],
+  "pkg/ajan/logfx/noop.go": [
+    "NewNoopLoggerProvider",
+    "NewNoopMeterProvider",
+    "NewNoopTracerProvider"
+  ],
+  "pkg/ajan/logfx/options.go": [
+    "NewLoggerOption",
+    "WithAddSource",
+    "WithConfig",
+    "WithDefaultLogger",
+    "WithFromSlog",
+    "WithLevel",
+    "WithPrettyMode",
+    "WithScopeName",
+    "WithWriter"
+  ],
+  "pkg/ajan/logfx/replacer.go": [
+    "ReplacerGenerator",
+    "StackTrace",
+    "StackTracer",
+    "TraceLines"
+  ],
+  "pkg/ajan/logfx/tracer.go": ["*Span.GetSpanID", "*Span.GetTraceID"],
+  "pkg/ajan/muxfx/clock.go": ["systemClock.AfterFunc", "systemClock.Now"],
+  "pkg/ajan/muxfx/protocol.go": [
+    "*inProcessEnd[Out, In].OnMessage",
+    "*inProcessEnd[Out, In].Send"
+  ],
+  "pkg/ajan/muxfx/pty_host.go": [
+    "*ptyHost.Forget",
+    "*ptyHost.Has",
+    "*ptyHost.Kill",
+    "*ptyHost.KillAll",
+    "*ptyHost.Resize",
+    "*ptyHost.Spawn",
+    "*ptyHost.Write"
+  ],
+  "pkg/ajan/muxfx/sanitize.go": ["*sanitizingTransport.OnMessage"],
+  "pkg/ajan/noskillsfx/dashboard_actions.go": ["*DashboardRejection.Error"],
+  "pkg/ajan/noskillsfx/js_json.go": ["NewJSObject"],
+  "pkg/ajan/noskillsfx/legacy_layout.go": ["*PartialMigrationError.Error"],
+  "pkg/ajan/noskillsfx/lifecycle_commands.go": ["*SpecRefusal.Error"],
+  "pkg/ajan/noskillsfx/lifecycle_machine.go": ["*refusal.Error", "*refusal.Is"],
+  "pkg/ajan/noskillsfx/lifecycle_next.go": ["*DiscoveryAnswerError.Error"],
+  "pkg/ajan/noskillsfx/lifecycle_state.go": ["*SpecNotFoundError.Error"],
+  "pkg/ajan/noskillsfx/output_format.go": ["*FormatOutputError.Error"],
+  "pkg/ajan/noskillsfx/pack_registry.go": [
+    "*PackRegistryError.Error",
+    "*PackRegistryError.Unwrap"
+  ],
+  "pkg/ajan/noskillsfx/purge_history.go": [
+    "*PurgeHistoryError.Error",
+    "*PurgeHistoryError.Unwrap"
+  ],
+  "pkg/ajan/noskillsfx/purge_restore.go": [
+    "*restoreArgsError.Error",
+    "*restoreArgsError.Is"
+  ],
+  "pkg/ajan/noskillsfx/spec_commands.go": ["*SplitRefusedError.Error"],
+  "pkg/ajan/noskillsfx/validation.go": ["*ValidatorReplyError.Error"],
+  "pkg/ajan/noskillsserverfx/doctor.go": ["CheckStatus.String"],
+  "pkg/ajan/noskillsserverfx/errors.go": ["*NSError.Error"],
+  "pkg/ajan/noskillsserverfx/worker_acp.go": [
+    "*acpWorker.Events",
+    "*acpWorker.SessionID"
+  ],
+  "pkg/ajan/noskillsserverfx/worker_mock.go": [
+    "*MockWorkerHandle.Events",
+    "*MockWorkerHandle.PermissionResponse",
+    "*MockWorkerHandle.PushMessage",
+    "*MockWorkerHandle.SendMux",
+    "*MockWorkerHandle.SendQueryStart",
+    "*MockWorkerHandle.SessionID",
+    "*MockWorkerHandle.SetMode",
+    "*MockWorkerHandle.StopTask"
+  ],
+  "pkg/ajan/noskillsserverfx/worker_mux.go": [
+    "*muxWorker.Events",
+    "*muxWorker.SessionID"
+  ],
+  "pkg/ajan/noskillsserverfx/wt_attach.go": ["boundedWriter.Write"],
+  "pkg/ajan/postsfx/bluesky/client.go": ["*rateLimitError.Error"],
+  "pkg/ajan/postsfx/twitter/client.go": ["*rateLimitError.Error"],
+  "pkg/ajan/processfx/heartbeat.go": [
+    "*heartbeatSender.Beat",
+    "*heartbeatSender.BeatWithProgress",
+    "*heartbeatSender.SendHeartbeat",
+    "NoopHeartbeatSender.Beat",
+    "NoopHeartbeatSender.BeatWithProgress",
+    "NoopHeartbeatSender.SendHeartbeat"
+  ],
+  "pkg/ajan/processfx/process.go": [
+    "*Process.Shutdown",
+    "*Process.StartGoroutine",
+    "Process"
+  ],
+  "pkg/ajan/processfx/supervisor.go": [
+    "NoopSupervisorMetrics.RecordWorkerFailed",
+    "NoopSupervisorMetrics.RecordWorkerHeartbeat",
+    "NoopSupervisorMetrics.RecordWorkerRestart",
+    "NoopSupervisorMetrics.RecordWorkerStuck"
+  ],
+  "pkg/ajan/results/define.go": [
+    "*Definition.New",
+    "*Definition.Wrap",
+    "Define",
+    "Definition"
+  ],
+  "pkg/ajan/results/result.go": [
+    "Result",
+    "Result.Attributes",
+    "Result.Error",
+    "Result.IsError",
+    "Result.IsSuccess",
+    "Result.String",
+    "Result.Unwrap",
+    "Result.WithAttribute",
+    "Result.WithError"
+  ],
+  "pkg/ajan/results/resultkind_string.go": ["ResultKind.String"],
+  "pkg/ajan/results/types.go": ["ResultKind"],
+  "pkg/ajan/shellfx/exec/stream.go": [
+    "*tailBuffer.String",
+    "*tailBuffer.Write"
+  ],
+  "pkg/ajan/skillsfx/catalog.go": [
+    "*Skill.Read",
+    "Catalog",
+    "Catalog.Resolve",
+    "Digest",
+    "Load",
+    "Skill"
+  ],
+  "pkg/ajan/skillsfx/install.go": ["Change", "Plan"],
+  "pkg/ajan/streamfx/layers.go": [
+    "*filterLayer.Name",
+    "*filterLayer.Transform",
+    "*mapLayer.Name",
+    "*mapLayer.Transform",
+    "*tapLayer.Name",
+    "*tapLayer.Transform",
+    "*teeLayer.Name",
+    "*teeLayer.Transform"
+  ],
+  "pkg/ajan/streamfx/sinks.go": [
+    "*BufferSink.Drain",
+    "*BufferSink.Name",
+    "*multiplexSink.Drain",
+    "*multiplexSink.Name",
+    "*nullSink.Drain",
+    "*nullSink.Name",
+    "*writerSink.Drain",
+    "*writerSink.Name"
+  ],
+  "pkg/ajan/streamfx/sources.go": [
+    "*readableSource.Name",
+    "*readableSource.Open",
+    "*valuesSource.Name",
+    "*valuesSource.Open"
+  ],
+  "pkg/ajan/streamfx/types.go": [
+    "*PipelineError.Error",
+    "*PipelineError.Unwrap"
+  ],
+  "pkg/ajan/testingfx/fakefs.go": [
+    "*fakeFileInfo.IsDir",
+    "*fakeFileInfo.ModTime",
+    "*fakeFileInfo.Mode",
+    "*fakeFileInfo.Name",
+    "*fakeFileInfo.Size",
+    "*fakeFileInfo.Sys",
+    "*fakeOpenFile.Close",
+    "*fakeOpenFile.Read",
+    "*fakeOpenFile.Stat"
+  ],
+  "pkg/ajan/types/metric_float.go": [
+    "*MetricFloat.MarshalText",
+    "*MetricFloat.UnmarshalText",
+    "MetricFloat"
+  ],
+  "pkg/ajan/types/metric_int.go": [
+    "*MetricInt.MarshalText",
+    "*MetricInt.UnmarshalJSON",
+    "*MetricInt.UnmarshalText",
+    "MetricInt"
+  ],
+  "pkg/ajan/workflowfx/functions.go": [
+    "*functionTool.Description",
+    "*functionTool.Name"
+  ],
+  "pkg/ajan/workflowfx/manifest.go": [
+    "*ManifestError.Error",
+    "*ManifestError.Unwrap"
+  ],
+  "pkg/ajan/workflowfx/tools.go": [
+    "*fileCopyTool.Description",
+    "*fileCopyTool.Name",
+    "*fileCopyTool.Run",
+    "*fileReadTool.Description",
+    "*fileReadTool.Name",
+    "*fileReadTool.Run",
+    "*fileRemoveTool.Description",
+    "*fileRemoveTool.Name",
+    "*fileRemoveTool.Run",
+    "*fileWriteTool.Description",
+    "*fileWriteTool.Name",
+    "*fileWriteTool.Run",
+    "*httpFetchTool.Description",
+    "*httpFetchTool.Name",
+    "*httpFetchTool.Run",
+    "*shellTool.Description",
+    "*shellTool.Name",
+    "*shellTool.Run",
+    "*templateRenderTool.Description",
+    "*templateRenderTool.Name",
+    "*templateRenderTool.Run"
+  ],
+  "pkg/ajan/workflowfx/tools_variable.go": [
+    "*variableSetTool.Description",
+    "*variableSetTool.Name",
+    "*variableSetTool.Run"
+  ],
+  "pkg/ajan/workflowfx/types.go": [
+    "*WorkflowError.Error",
+    "*WorkflowError.Unwrap",
+    "*WorkflowNotFoundError.Error",
+    "*WorkflowNotFoundError.Unwrap"
+  ]
+}

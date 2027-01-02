@@ -15,7 +15,10 @@ import (
 
 var ErrFull = errors.New("subscriber limit reached")
 
+// Relay forwards a locally committed invalidation to another transport.
 type Relay func(context.Context, string) error
+
+// Hub coalesces pending invalidations separately for each subscriber.
 type Hub struct {
 	mu          sync.Mutex
 	subscribers map[*Subscription]struct{}
@@ -25,6 +28,7 @@ type Hub struct {
 	revision    uint64
 }
 
+// Batch holds unique keys or a request to reload the full state.
 type Batch struct {
 	Revision uint64
 	At       time.Time
@@ -32,6 +36,7 @@ type Batch struct {
 	Resync   bool
 }
 
+// Subscription owns a bounded pending key set until Close.
 type Subscription struct {
 	hub     *Hub
 	ready   chan struct{}
@@ -47,6 +52,7 @@ func NewHub(limit, keys int, now func() time.Time, relay Relay) *Hub {
 	return &Hub{subscribers: make(map[*Subscription]struct{}), limit: max(1, limit), keys: max(1, keys), now: now, relay: relay}
 }
 
+// Subscribe allocates a consumer or returns ErrFull at the subscriber limit.
 func (h *Hub) Subscribe() (*Subscription, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -97,6 +103,8 @@ func (h *Hub) Deliver(key string) {
 
 // Ready wakes a single consumer. Call Take after each wake.
 func (s *Subscription) Ready() <-chan struct{} { return s.ready }
+
+// Take drains the pending revision and resets the resync flag.
 func (s *Subscription) Take() Batch {
 	s.hub.mu.Lock()
 	defer s.hub.mu.Unlock()
@@ -111,6 +119,7 @@ func (s *Subscription) Take() Batch {
 	return b
 }
 
+// Close releases the subscription and its notification channel.
 func (s *Subscription) Close() {
 	s.hub.mu.Lock()
 	defer s.hub.mu.Unlock()

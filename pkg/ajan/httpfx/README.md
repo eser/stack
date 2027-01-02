@@ -26,6 +26,12 @@ instead of writing the response, middlewares run as a chain around them, and the
   `modules/profiling`)
 - HTTP/3 and WebTransport through `HTTP3Service`
 
+## Bound requests and scope access
+
+ParseJSONBodyStrict[T] caps input, checks a single JSON value and rejects unknown fields. BatchPolicy.Decide deduplicates keys, loads scoped facts once and denies absent facts. Reject the operation on a load error. TelemetryHandler accepts bounded POST bodies, returns 413 for oversized input and 429 when busy. Configure server read timeouts and a context-aware sink.
+
+[Go guide and examples](../../../docs/guides/go.md)
+
 ## Quick Start
 
 A service with one route, loaded with the configuration defaults:

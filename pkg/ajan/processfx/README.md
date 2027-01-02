@@ -26,6 +26,12 @@ workers that report liveness through heartbeats.
 - **Supervision**: `Supervisor` restarts a worker that stops sending heartbeats,
   with exponential backoff
 
+## Control process cancellation
+
+Call HardenWithPolicy on an exec.CommandContext command before Start. IgnoreMissingGroup controls cancellation when a Unix process group has disappeared. A nonzero WaitDelay is preserved. Windows cancellation targets the direct child. Always reap a started process with Wait.
+
+[Go guide and examples](../../../docs/guides/go.md)
+
 ## Quick Start
 
 Start the long-running work as named goroutines, then wait for a signal:

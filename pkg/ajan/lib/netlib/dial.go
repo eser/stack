@@ -22,6 +22,7 @@ type TCPDialer struct {
 
 var ErrAddressRejected = errors.New("address rejected by TCP policy")
 
+// DialContext checks every resolved address before connecting to an allowed literal IP.
 func (d TCPDialer) DialContext(ctx context.Context, network, address string) (net.Conn, error) {
 	if network != "tcp" && network != "tcp4" && network != "tcp6" {
 		return nil, fmt.Errorf("expected TCP, got %q", network)

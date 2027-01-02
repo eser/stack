@@ -167,6 +167,8 @@ jobs:
         if: inputs.tag == '' && (matrix.group == 'go-lint' || matrix.group == 'typescript')
         uses: ./.github/actions/go-validation-cache
         with:
+          # Only Preflight builds the full set of release objects on main.
+          seed-only: ${{ matrix.group == 'typescript' && github.ref == 'refs/heads/main' && github.event_name == 'push' }}
           profile: ${{ matrix.group == 'go-lint' && 'lint' || 'preflight' }}
 
       - name: Seed release fixtures from the preflight cache
@@ -903,14 +905,12 @@ jobs:
 
       - name: Verify the pin symbol is actually in the DLL
         working-directory: pkg/@eserstack/ajan
+        shell: bash
         run: |
-          if (-not (Test-Path eser_ajan.dll)) { throw "eser_ajan.dll was not produced" }
-          # A constructor that compiled but got stripped would leave the crash
-          # unfixed while the build stayed green, so assert the symbol survived
-          # into the artifact rather than trusting the exit code.
-          $found = & go tool nm eser_ajan.dll 2>$null | Select-String 'eserAjanPinImage'
-          if (-not $found) { throw "eserAjanPinImage not present in eser_ajan.dll" }
-          Write-Host "pin constructor present: $found"
+          set -euo pipefail
+          # Stream through native grep. Consume all of nm's output so pipefail
+          # catches unreadable binaries as well as missing constructors.
+          go tool nm -sort none eser_ajan.dll | grep -F 'eserAjanPinImage'
 
       - name: Assert the installed binaries resolve on PATH
         run: |

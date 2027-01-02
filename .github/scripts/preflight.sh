@@ -10,6 +10,8 @@ if [ "${ESER_PREFLIGHT_CLI:-}" = true ]; then
 else
   go build -o "$tmp/eser" ./cmd/eser
 fi
+# Reuse this exact checkout's binary for every distribution check.
+export ESER_PREFLIGHT_BIN="$tmp/eser"
 run_group() {
   "$tmp/eser" workflows run -e preflight --group "$1"
 }

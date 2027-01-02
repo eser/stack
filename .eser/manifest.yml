@@ -203,8 +203,6 @@ workflows:
           command: |
             if [ "${ESER_NATIVE_BUILD_READY:-}" = 1 ]; then
               test "$(cat "${RUNNER_TEMP:?}/go-test-runner/status")" = 0
-            elif [ "${ESER_PREFLIGHT_CHECKS_WASM:-}" = 1 ]; then
-              make -j2 ajan-lib ajan-wasm
             else
               make -j2 ajan-lib ajan-wasm-check
             fi
@@ -369,12 +367,12 @@ workflows:
       - shell:
           group: archives
           name: homebrew-dry-run
-          command: go run ./cmd/eser codebase dist homebrew --dry-run
+          command: sh .github/scripts/preflight-dist.sh homebrew --dry-run
           timeout: 120
       - shell:
           group: archives
           name: nix-dry-run
-          command: go run ./cmd/eser codebase dist nix-hashes --dry-run
+          command: sh .github/scripts/preflight-dist.sh nix-hashes --dry-run
           timeout: 120
       # The release run's Go compile, for this host only, so a build that
       # fails stops here and not after publish; npm-binaries-current stages
@@ -382,12 +380,12 @@ workflows:
       - shell:
           group: archives
           name: compile-current
-          command: go run ./cmd/eser codebase dist compile --current-only
+          command: sh .github/scripts/preflight-dist.sh compile --current-only
           timeout: 600
       - shell:
           group: archives
           name: npm-binaries-current
-          command: go run ./cmd/eser codebase dist npm-binaries
+          command: sh .github/scripts/preflight-dist.sh npm-binaries
           timeout: 120
       # Installed v4.5.x laroux, noskills and eser binaries update with the
       # old TypeScript updater: it must find, verify and install the laroux
@@ -416,7 +414,7 @@ workflows:
       - shell:
           group: package
           name: eser-boundaries
-          command: go run ./cmd/eser codebase dist check-eser
+          command: sh .github/scripts/preflight-dist.sh check-eser
           timeout: 120
       - shell:
           group: package

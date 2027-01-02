@@ -467,6 +467,32 @@ MOCK
       test "$(sort completed)" = "$(printf '%s\n' app ffi)"
     done
   )
+  # macOS restores tools before Go setup. Never accept a failed install.
+  (
+    export RUNNER_TEMP="$scratch/mac" HOME="$scratch/mac/home" RUNNER_TOOL_CACHE="$scratch/mac/tools"
+    export GITHUB_ENV="$RUNNER_TEMP/env" GITHUB_PATH="$RUNNER_TEMP/path"
+    cd "$(mktemp -d "$scratch/mac-test.XXXXXX")"
+    echo 26.0.0 > .node-version
+    bin="$HOME/setup-pnpm/bin"
+    node="$RUNNER_TOOL_CACHE/node/26.0.0/$(uname -m)/bin"
+    mkdir -p "$bin" "$node" .github/actions/setup-js
+    cp "$scripts/../actions/setup-js/install.sh" .github/actions/setup-js/
+    printf '%s\n' "$bin" "$bin" > "$HOME/setup-pnpm/ci-paths"
+    printf '#!/bin/sh\ncase "$2" in process.*) echo 26.0.0;; *) echo pnpm@11.0.0;; esac\n' > "$node/node"
+    printf '#!/bin/sh\nif [ "$1" = --version ]; then echo 11.0.0; else exit "$INSTALL_STATUS"; fi\n' > "$bin/pnpm"
+    chmod +x "$node/node" "$bin/pnpm"
+    tar -cf "$RUNNER_TEMP/workspace-store.tar" .node-version
+    bash "$scripts/laroux-workspace.sh" pack
+    for result in 0 1; do
+      mv "$HOME/setup-pnpm" "$RUNNER_TEMP/original-$result"
+      INSTALL_STATUS="$result" bash "$scripts/laroux-workspace.sh" start
+      code=0
+      bash "$scripts/laroux-workspace.sh" wait || code=$?
+      test "$code" = "$result"
+      mv "$RUNNER_TEMP/laroux-workspace" "$RUNNER_TEMP/done-$result"
+    done
+    grep -Fxq "$bin" "$GITHUB_PATH"
+  )
   # A failure on either side of a parallel pair must fail the step. Use
   # the real shell blocks, including the Windows job's Git Bash steps.
   (
@@ -525,16 +551,15 @@ MOCK
 set -eu
 test "$FAIL_TASK" != cli
 test "$3" = -o
-cat > "$4" <<'CLI'
+touch "$4"
+MOCK
+      cat > ts-bin/make <<'MOCK'
 #!/usr/bin/env bash
 set -eu
-test "$ESER_PREFLIGHT_CHECKS_WASM" = 1
-test "$*" = "workflows run -e precommit --group typescript --only build-native-lib"
+test "$*" = "-j2 ajan-lib ajan-wasm"
 test "$FAIL_TASK" != native
-CLI
-chmod +x "$4"
 MOCK
-      chmod +x ts-bin/go
+      chmod +x ts-bin/go ts-bin/make
       for mode in pass cli native; do
         export RUNNER_TEMP="$PWD/ts-$mode"
         mkdir "$RUNNER_TEMP"
@@ -624,6 +649,21 @@ MOCK
     mkdir -p cmd/noskills
     printf '#!/bin/sh\ntest "$FAIL_TASK" != install && touch installed\n' > pwsh
     chmod +x pwsh
+    (
+      extract_step 'Verify the pin symbol' > pin.sh
+      mkdir nm-bin
+      cat > nm-bin/go <<'MOCK'
+#!/usr/bin/env bash
+test "$*" = "tool nm -sort none eser_ajan.dll" || exit 2
+echo "000001 t $SYMBOL"
+exit "$NM_STATUS"
+MOCK
+      chmod +x nm-bin/go
+      export PATH="$PWD/nm-bin:$PATH" SYMBOL=eserAjanPinImage NM_STATUS=0
+      bash pin.sh
+      if SYMBOL=other bash pin.sh; then exit 1; fi
+      if NM_STATUS=1 bash pin.sh; then exit 1; fi
+    )
     extract_step 'Build and test Windows binaries' > windows.sh
     touch unpack.log
     echo 1 > unpack.status

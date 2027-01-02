@@ -11,17 +11,19 @@ case "$1" in
   build)
     status=0
     if [ "$2" = typescript ] || [ "$2" = preflight ]; then
-      # Match the setup-go cache used by go run. Only main delegates the
-      # Node-dependent WASM size check to its required preflight.
+      # Neither native fixture needs the workflow CLI or Node. Preflight
+      # still checks WASM size and dependencies on every main push.
+      fixtures=""
+      if [ "$2" = typescript ] && [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ]; then
+        timeout 180 make -j2 ajan-lib ajan-wasm &
+        fixtures=$!
+      fi
       timeout 180 go build -ldflags="-s -w" -o "$dir/eser" ./cmd/eser || status=$?
       # Conventions needs only the CLI. Publish its result before building
       # the native and WASM fixtures needed by the TypeScript tests.
       echo "$status" > "$dir/cli-status.tmp"
       mv "$dir/cli-status.tmp" "$dir/cli-status"
-      if [ "$2" = typescript ] && [ "$status" = 0 ] && [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ]; then
-        ESER_PREFLIGHT_CHECKS_WASM=1 "$dir/eser" workflows run -e precommit \
-          --group typescript --only build-native-lib || status=$?
-      fi
+      if [ -n "$fixtures" ]; then wait "$fixtures" || status=$?; fi
     else
       # Both shards reuse these packages in go test -race. Release tests
       # build their own binaries with their own version strings.

@@ -5,7 +5,7 @@ inputs:
     description: The compiler workload that owns the cache
     default: preflight
   seed-only:
-    description: Seed a race shard without writing its objects into the preflight cache
+    description: Restore dependencies without writing partial objects into the preflight cache
     default: "false"
 runs:
   using: composite
@@ -20,6 +20,10 @@ runs:
         version=$(go env GOVERSION)
         echo "version=${version#go}" >> "$GITHUB_OUTPUT"
         prefix="validation-go-v2-$RUNNER_OS-${ImageOS:-linux}-$RUNNER_ARCH-$version-$PROFILE-"
+        if [[ "$PROFILE" == preflight ]]; then
+          echo "fallback=$prefix" >> "$GITHUB_OUTPUT"
+          prefix=${prefix/v2-/v3-}
+        fi
         echo "prefix=$prefix" >> "$GITHUB_OUTPUT"
         go env -json GOCACHE GOMODCACHE | jq -r '"objects=\(.GOCACHE)","modules=\(.GOMODCACHE)"' >> "$GITHUB_OUTPUT"
     - id: owner
@@ -32,6 +36,7 @@ runs:
         key: ${{ steps.plan.outputs.prefix }}${{ hashFiles('go.mod', 'go.sum', 'pkg/@eserstack/ajan/go.mod', 'pkg/@eserstack/ajan/go.sum') }}
         restore-keys: |
           ${{ steps.plan.outputs.prefix }}
+          ${{ steps.plan.outputs.fallback }}
     - id: seed
       if: inputs.seed-only == 'true'
       uses: actions/cache/restore@v5
@@ -42,6 +47,7 @@ runs:
         key: ${{ steps.plan.outputs.prefix }}${{ hashFiles('go.mod', 'go.sum', 'pkg/@eserstack/ajan/go.mod', 'pkg/@eserstack/ajan/go.sum') }}
         restore-keys: |
           ${{ steps.plan.outputs.prefix }}
+          ${{ steps.plan.outputs.fallback }}
     # Only bootstrap an empty profile. Partial hits already contain useful
     # objects, and must not be overwritten with a second archive.
     - if: steps.owner.outputs.cache-hit == '' && steps.seed.outputs.cache-matched-key == ''

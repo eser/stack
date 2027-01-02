@@ -48,6 +48,21 @@ jobs:
           fetch-depth: 1
           ref: ${{ inputs.ref || github.ref }}
 
+      # On a hit, overlap unpacking and the frozen install with setup-go.
+      - name: Restore macOS workspace inputs
+        id: workspace
+        if: env.CHECK_MACOS_FFI == 'true' && hashFiles('.github/scripts/laroux-workspace.sh') != ''
+        uses: actions/cache@v5
+        with:
+          path: |
+            ${{ runner.temp }}/laroux-tools.tar
+            ${{ runner.temp }}/workspace-store.tar
+          key: laroux-workspace-v1-${{ runner.arch }}-${{ hashFiles('.node-version', 'package.json', 'pnpm-lock.yaml', '.github/scripts/laroux-workspace.sh') }}
+
+      - name: Start frozen workspace install
+        if: steps.workspace.outputs.cache-hit == 'true'
+        run: bash .github/scripts/laroux-workspace.sh start
+
       - name: Setup Go
         uses: actions/setup-go@v7
         with:
@@ -81,10 +96,18 @@ jobs:
         run: bash .github/scripts/laroux-native.sh start
 
       - name: Restore the pinned Node workspace
-        if: env.CHECK_MACOS_FFI == 'true'
+        if: env.CHECK_MACOS_FFI == 'true' && steps.workspace.outputs.cache-hit != 'true'
         uses: ./.github/actions/setup-js
         with:
           seed: "true"
+
+      - name: Finish frozen workspace install
+        if: steps.workspace.outputs.cache-hit == 'true'
+        run: bash .github/scripts/laroux-workspace.sh wait
+
+      - name: Pack macOS workspace inputs
+        if: steps.workspace.outcome == 'success' && steps.workspace.outputs.cache-hit != 'true'
+        run: bash .github/scripts/laroux-workspace.sh pack
 
       - name: Setup pnpm
         # No version: pnpm/action-setup reads packageManager from package.json.

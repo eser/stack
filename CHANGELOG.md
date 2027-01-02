@@ -8,6 +8,17 @@ and this project adheres to
 
 ## Unreleased
 
+## 6.1.1 - 2027-01-02
+
+### Fixed
+
+- **laroux**: serve static folders and switch to live apps without OpenTelemetry (9f50f92)
+- **cli**: update managed installations and avoid GitHub API rate limits (e617c2c)
+
+### Changed
+
+- **nix**: update binary hashes for v6.1.0 (6d4d43e)
+
 ## 6.1.0 - 2027-01-02
 
 ### Added

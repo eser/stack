@@ -1,6 +1,6 @@
 {
   "name": "@eserstack/ajan-win32-x64",
-  "version": "6.1.0",
+  "version": "6.1.1",
   "description": "eser-ajan shared library for Windows x64",
   "license": "Apache-2.0",
   "repository": {

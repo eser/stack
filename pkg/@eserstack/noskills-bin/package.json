@@ -1,6 +1,6 @@
 {
   "name": "noskills",
-  "version": "6.1.0",
+  "version": "6.1.1",
   "description": "The noskills command: spec-driven workflow for coding agents",
   "license": "Apache-2.0",
   "type": "module",

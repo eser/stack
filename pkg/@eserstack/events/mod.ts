@@ -37,3 +37,4 @@ export {
   type RegistryState,
 } from "./container.ts";
 export { dispatcher, events, registry } from "./events.ts";
+export * as projection from "./projection.ts";

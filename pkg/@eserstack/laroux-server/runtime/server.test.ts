@@ -681,3 +681,37 @@ nodeTest.test(
     }
   },
 );
+
+nodeTest.test(
+  "static negotiation varies the tag and handles conditional HEAD",
+  async () => {
+    const root = await runtime.fs.makeTempDir({ prefix: "laroux-static-" });
+    try {
+      const folder = runtime.path.join(root, "dist");
+      await runtime.fs.ensureDir(folder);
+      const path = runtime.path.join(folder, "asset.js");
+      await runtime.fs.writeTextFile(path, "original");
+      await runtime.fs.writeTextFile(path + ".br", "fixture");
+      const handler = server.createHandler(makeDeps(root));
+      const url = "http://localhost/dist/asset.js";
+      const identity = await handler(new Request(url));
+      assert.assertEquals(await identity.text(), "original");
+      const variant = await handler(
+        new Request(url, { headers: { "Accept-Encoding": "br" } }),
+      );
+      assert.assertEquals(variant.headers.get("Content-Encoding"), "br");
+      const tag = variant.headers.get("etag") ?? "";
+      assert.assert(tag !== identity.headers.get("etag"));
+      assert.assertEquals(await variant.text(), "fixture");
+      const cached = await handler(
+        new Request(url, {
+          method: "HEAD",
+          headers: { "Accept-Encoding": "br", "If-None-Match": tag },
+        }),
+      );
+      assert.assertEquals(cached.status, 304);
+    } finally {
+      await runtime.fs.remove(root, { recursive: true });
+    }
+  },
+);

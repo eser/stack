@@ -4,3 +4,6 @@ export { type MiddlewareFn } from "./types.ts";
 export * as middlewares from "./middlewares/mod.ts";
 export * as adapter from "./adapter.ts";
 export * as response from "./response.ts";
+
+export * as assets from "./assets.ts";
+export * as reports from "./reports.ts";

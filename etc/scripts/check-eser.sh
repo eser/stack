@@ -187,6 +187,12 @@ JS
 node --experimental-ffi --input-type=module <<'JS'
 import * as ajan from "eser/ajan";
 import * as calendar from "eser/core/calendar";
+import * as graphs from "eser/core/graphs";
+import * as transfers from "eser/core/streams";
+import * as events from "eser/core/events";
+import * as http from "eser/core/http";
+import * as httpclient from "eser/core/httpclient";
+import * as functions from "eser/core/functions";
 import * as resilience from "eser/core/resilience";
 import * as json from "eser/formats/json";
 import * as assert from "eser/core/test-kit/assert";
@@ -200,6 +206,14 @@ for (const options of [{ wasm: false }, { native: false }]) {
   const lib = await ajan.loadEserAjan(options);
   const validate = ajan.jsonAdapter(lib);
   const schedule = ajan.calendarAdapter(lib);
+  const window = {from:"2027-01-04", to:"2027-01-04", week:[[],[{start:60,end:120}],[],[],[],[],[]]};
+  const graph = {nodes:[{id:"a",duration:2},{id:"b",duration:1}],edges:[{from:"a",to:"b"}]};
+  assert.assertEquals(calendar.workingTime(window, ajan.availabilityAdapter(lib)), calendar.workingTime(window));
+  assert.assertEquals(graphs.schedule(graph, ajan.scheduleAdapter(lib)), graphs.schedule(graph));
+  assert.assertEquals(transfers.multipart.planParts(4,3).length, 2);
+  for (const api of [events.projection.replay, http.assets.assetResponse, httpclient.requestWithPolicy, functions.reactor]) {
+    assert.assertEquals(typeof api, "function");
+  }
   const delay = ajan.resilienceAdapter(lib);
   json.validateJSON({ text: "[]", canonical: true }, validate);
   assert.assertThrows(() => json.validateJSON({ text: '{"x":1,"x":2}' }, validate), json.JSONValidationError);

@@ -9,6 +9,9 @@ Run `npm install eser` to use the libraries and CLI. For example, replace
 import * as streams from "eser/core/streams";
 ```
 
+See the [planning, transfer and HTTP API guide](docs/planning-and-transfers.md)
+for the new APIs in the source tree.
+
 Run `npx eser laroux`, `npx eser noskills` or `npx eser posts` for the tools.
 See the [migration guide](docs/agents/eser-migration.md) for the import
 converter and optional peers. The separate npm package names below apply

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"time"
 
+	"github.com/eser/stack/pkg/ajan/graphfx"
 	"github.com/eser/stack/pkg/ajan/httpclient/resilience"
 	"github.com/eser/stack/pkg/ajan/workerfx"
 )
@@ -72,7 +73,28 @@ func bridgeRetryDelay(raw string) string {
 	return marshalResponse(answer)
 }
 
+type planningResult[T any] struct {
+	Value *T     `json:"value"`
+	Error string `json:"error,omitempty"`
+}
+
+func planningCall[I, O any](run func(*I) (O, error)) func(string) string {
+	return func(raw string) string {
+		var input I
+		var answer planningResult[O]
+		if len(raw) > 4<<20 || json.Unmarshal([]byte(raw), &input) != nil {
+			answer.Error = "invalid planning request"
+		} else if value, err := run(&input); err != nil {
+			answer.Error = err.Error()
+		} else {
+			answer.Value = &value
+		}
+		return marshalResponse(answer)
+	}
+}
 func init() {
+	register("calendarWork", planningCall(workerfx.WorkingTime))
+	register("graphSchedule", planningCall(func(g *graphfx.Graph) ([]graphfx.Timing, error) { return graphfx.Schedule(*g) }))
 	register("calendarNext", bridgeCalendarNext)
 	register("retryDelay", bridgeRetryDelay)
 }

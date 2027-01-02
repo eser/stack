@@ -235,6 +235,7 @@ function isInternalDistPath(distDir: string, filePath: string): boolean {
 }
 
 async function serveStatic(
+  req: Request,
   config: AppConfig,
   pathname: string,
 ): Promise<Response | null> {
@@ -259,9 +260,6 @@ async function serveStatic(
     const fileInfo = await crossRuntime.runtime.fs.stat(filePath);
     const lastModified =
       fileInfo.mtime?.toUTCString() ?? new Date().toUTCString();
-    const etag = `"${fileInfo.size}-${fileInfo.mtime?.getTime() ?? 0}"`;
-
-    const file = await crossRuntime.runtime.fs.readFile(filePath);
     const ext = crossRuntime.runtime.path.extname(filePath);
     const mimeType = mediaTypes.contentType(ext) ?? "application/octet-stream";
 
@@ -269,7 +267,6 @@ async function serveStatic(
       "Content-Type": mimeType,
       "Cache-Control": CACHE_CONTROL_STATIC,
       "Last-Modified": lastModified,
-      ETag: etag,
     };
 
     if (ext === ".js") {
@@ -283,7 +280,21 @@ async function serveStatic(
       }
     }
 
-    return new Response(file as BodyInit, { headers });
+    return await http.assets.assetResponse(req, headers, async (encoding) => {
+      const suffix =
+        encoding === "br" ? ".br" : encoding === "gzip" ? ".gz" : "";
+      try {
+        return await crossRuntime.runtime.fs.readFile(filePath + suffix);
+      } catch (error) {
+        if (
+          suffix !== "" &&
+          (error instanceof crossRuntime.NotFoundError ||
+            (error instanceof Error && error.name === "NotFoundError"))
+        )
+          return null;
+        throw error;
+      }
+    });
   } catch (error) {
     if (
       error instanceof crossRuntime.NotFoundError ||
@@ -708,7 +719,7 @@ export function createHandler(
 
       // Route: /dist/* -> Static assets
       if (pathname.startsWith("/dist/")) {
-        const staticResponse = await serveStatic(config, pathname);
+        const staticResponse = await serveStatic(req, config, pathname);
         if (staticResponse) {
           return staticResponse;
         }
@@ -726,7 +737,7 @@ export function createHandler(
         pathname.endsWith(".js.map")
       ) {
         const clientAssetPath = `/dist/client${pathname}`;
-        const staticResponse = await serveStatic(config, clientAssetPath);
+        const staticResponse = await serveStatic(req, config, clientAssetPath);
         if (staticResponse) {
           return staticResponse;
         }
@@ -739,7 +750,7 @@ export function createHandler(
         !pathname.startsWith("/rsc") &&
         !pathname.startsWith("/action")
       ) {
-        const distResponse = await serveStatic(config, `/dist${pathname}`);
+        const distResponse = await serveStatic(req, config, `/dist${pathname}`);
         if (distResponse) {
           return distResponse;
         }

@@ -54,3 +54,5 @@ export type {
   Result,
   RetryConfig,
 } from "./types.ts";
+
+export { requestWithPolicy, type ResponsePolicy } from "./response-retry.ts";

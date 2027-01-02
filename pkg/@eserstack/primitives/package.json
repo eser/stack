@@ -15,6 +15,7 @@
   "exports": {
     ".": "./mod.ts",
     "./calendar": "./calendar.ts",
+    "./graphs": "./graphs.ts",
     "./resilience": "./resilience.ts",
     "./functions": "./functions.ts",
     "./options": "./options.ts",
@@ -32,6 +33,10 @@
       "./calendar": {
         "types": "./dist/calendar.d.ts",
         "import": "./dist/calendar.js"
+      },
+      "./graphs": {
+        "types": "./dist/graphs.d.ts",
+        "import": "./dist/graphs.js"
       },
       "./resilience": {
         "types": "./dist/resilience.d.ts",

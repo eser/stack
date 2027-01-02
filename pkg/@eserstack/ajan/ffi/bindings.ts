@@ -519,6 +519,59 @@ export const BINDINGS = {
     },
     ErrorAnswer
   >,
+  calendarWork: {
+    kind: "call",
+    blocking: false,
+    wasm: "yes",
+    async: false,
+  } as Call<
+    {
+      readonly from: string;
+      readonly to: string;
+      readonly week: readonly (readonly WorkShift[])[];
+      readonly exclusions?: Readonly<Record<string, readonly WorkShift[]>>;
+    },
+    ErrorAnswer & {
+      readonly value: {
+        readonly days: number;
+        readonly minutes: number;
+      } | null;
+    }
+  >,
+  graphSchedule: {
+    kind: "call",
+    blocking: false,
+    wasm: "yes",
+    async: false,
+  } as Call<
+    {
+      readonly nodes: readonly {
+        readonly id: string;
+        readonly duration: number;
+        readonly resource?: string;
+      }[];
+      readonly edges: readonly {
+        readonly from: string;
+        readonly to: string;
+        readonly kind?: string;
+        readonly lag?: number;
+      }[];
+    },
+    ErrorAnswer & {
+      readonly value:
+        | readonly {
+            readonly id: string;
+            readonly start: number;
+            readonly finish: number;
+            readonly latestStart: number;
+            readonly latestFinish: number;
+            readonly critical: boolean;
+            readonly slack: number;
+            readonly leveledStart: number;
+          }[]
+        | null;
+    }
+  >,
   calendarNext: {
     kind: "call",
     blocking: false,
@@ -1592,3 +1645,5 @@ export const bindingOf = (name: string): BindingSpec | undefined =>
   Object.hasOwn(BINDINGS, name)
     ? (BINDINGS as Readonly<Record<string, BindingSpec>>)[name]
     : undefined;
+
+export type WorkShift = { readonly start: number; readonly end: number };

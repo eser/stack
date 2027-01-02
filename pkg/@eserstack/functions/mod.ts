@@ -59,3 +59,12 @@ export * as resources from "./resources.ts";
 // The Result types that pipelines and tasks yield, re-exported so the API
 // reference links them. They are the same types as in @eserstack/primitives.
 export type { Fail, Ok, Result } from "@eserstack/primitives/results";
+
+export {
+  reactor,
+  runEffects,
+  type Clocks,
+  type Instant,
+  type Transition,
+  type Step,
+} from "./reactor.ts";

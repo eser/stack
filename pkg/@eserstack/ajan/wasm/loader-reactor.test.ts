@@ -19,7 +19,7 @@ const reactorTest = (name: string, fn: () => Promise<void>) =>
   nodeTest.test(name, { skip: wasmPath === null }, fn);
 
 /**
- * The 62 names of the wasi profile (TASK-272, logging from TASK-278, HTTP from
+ * The 64 names of the wasi profile (TASK-272, logging from TASK-278, HTTP from
  * TASK-277, cacheResolvePaths, cacheExists, cacheEnsureDir,
  * cryptoHashCombined, the six config dotenv and file names, formatReadCsv,
  * httpRetryResolve, httpRetryNext and logResolveConfig from TASK-267;
@@ -38,6 +38,7 @@ const PROFILE_NAMES = [
   "cacheRemove",
   "cacheResolvePaths",
   "calendarNext",
+  "calendarWork",
   "codebaseBumpVersion",
   "codebaseCheckCircularDeps",
   "codebaseCheckDocs",
@@ -69,6 +70,7 @@ const PROFILE_NAMES = [
   "formatList",
   "formatReadCsv",
   "formatValidateJSON",
+  "graphSchedule",
   "httpClose",
   "httpCreate",
   "httpRequest",
@@ -92,7 +94,7 @@ const PROFILE_NAMES = [
 ];
 
 reactorTest(
-  "the handshake names the ABI, the profile and its 62 names",
+  "the handshake names the ABI, the profile and its 64 names",
   async () => {
     const host = await reactor.createReactorHost(wasmPath!);
 

@@ -700,3 +700,16 @@ export const resilienceAdapter =
   ) => bindings.ResponseOf<"retryDelay">) =>
   (input) =>
     lib.call("retryDelay", input);
+
+export const availabilityAdapter =
+  (lib: types.FFILibrary) =>
+  (
+    input: bindings.RequestOf<"calendarWork">,
+  ): bindings.ResponseOf<"calendarWork"> =>
+    lib.call("calendarWork", input);
+export const scheduleAdapter =
+  (lib: types.FFILibrary) =>
+  (
+    input: bindings.RequestOf<"graphSchedule">,
+  ): bindings.ResponseOf<"graphSchedule"> =>
+    lib.call("graphSchedule", input);

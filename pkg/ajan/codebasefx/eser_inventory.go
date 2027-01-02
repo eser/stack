@@ -119,7 +119,7 @@ func (inventory *DistributionInventory) addPackage(directory string, data []byte
 		dest := "eser/" + base + target
 		// Standalone public entry points share existing workspace builds.
 		switch directory + suffix {
-		case "primitives/calendar", "primitives/resilience":
+		case "primitives/calendar", "primitives/graphs", "primitives/resilience":
 			dest = "eser/core" + suffix
 		case "formats/json":
 			dest = "eser/formats/json"

@@ -86,3 +86,11 @@ export type {
 /** Renderers: ansi, markdown and plain. */
 export * as renderers from "./renderers/mod.ts";
 export type { Renderer } from "./renderers/types.ts";
+
+export * as multipart from "./multipart.ts";
+export {
+  workQueue,
+  type QueueStore,
+  type Job,
+  type QueueOptions,
+} from "./work-queue.ts";

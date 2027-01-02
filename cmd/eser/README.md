@@ -27,13 +27,22 @@ the commands you can call without the `system` prefix. For example,
   `eser completion bash|zsh|fish`.
 - `eser install` copies the binary to `~/.local/bin` (when it exists) or
   `/usr/local/bin`; `eser uninstall` removes it from there.
-- `eser update` downloads `eser-v<version>-<triple>.tar.gz` (`.zip` on Windows)
-  from GitHub Releases, with the Rust target triples of decision-38, verifies it
-  against the release's `SHA256SUMS.txt` and fails closed when it cannot, then
-  renames the new binary over itself. A release without the archive ends with
-  the `npm install -g eser` command. A binary under `node_modules`, which the
-  npm `eser` launcher runs, is left to npm: `eser update` prints
-  `npm install -g eser@latest` and changes nothing.
+- `eser system update` (also `eser update`) checks the public GitHub release
+  redirect first. The GitHub API fallback uses `GH_TOKEN`, then `GITHUB_TOKEN`,
+  when available. Credentials stay on the API request. Rate limit errors
+  include a retry time when GitHub supplies one.
+- The updater verifies the platform archive against `SHA256SUMS.txt` before
+  replacing a writable standalone binary. For npm, npx, Homebrew, Nix, Windows
+  and read-only installations it stores a verified CLI under
+  `~/.local/share/eser/updates/`, scoped to the resolved executable path.
+  The original launcher checks the selected binary's digest on every start
+  and uses it only while it is newer. Set `ESER_USE_BUNDLED=1` to run the
+  original binary or repair a damaged selection with `eser system update`.
+- Updating the CLI leaves package versions, lockfiles and JavaScript commands
+  such as `skills` unchanged. Installations sharing an npm cache binary use
+  the same selection. A package upgrade that changes the executable path
+  starts a new selection. Existing launchers before 6.1.1 need a one-time
+  upgrade through their original install method to use this behavior.
 - `eser doctor` reports the version, platform, binary, PATH, git, node, pnpm and
   go, the manifest and the git hooks; `--json` prints it as JSON.
 - `eser system` holds the same `install`, `uninstall`, `update`, `version` and

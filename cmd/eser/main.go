@@ -13,10 +13,12 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"os"
 	"os/exec"
 	"os/signal"
+	"os/user"
 	"runtime"
 	"syscall"
 	"time"
@@ -27,7 +29,7 @@ var version = "dev" //nolint:gochecknoglobals // set by the linker
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	code := run(ctx, newSystemEnv(), os.Args[1:])
+	code := runInstalled(ctx, newSystemEnv(), os.Args[1:])
 
 	stop()
 	os.Exit(code)
@@ -48,7 +50,7 @@ func newSystemEnv() *env {
 		environ:    os.Environ,
 		lookPath:   exec.LookPath,
 		executable: os.Executable,
-		homeDir:    os.UserHomeDir,
+		homeDir:    cliHome,
 		cwd:        cwd,
 		goos:       runtime.GOOS,
 		goarch:     runtime.GOARCH,
@@ -57,4 +59,16 @@ func newSystemEnv() *env {
 		releases:   defaultReleases(),
 		runProcess: runInheritingStdio,
 	}
+}
+
+// Never select a user-controlled executable through a preserved HOME under sudo.
+func cliHome() (string, error) {
+	if os.Geteuid() == 0 || os.Geteuid() != os.Getuid() {
+		account, err := user.Current()
+		if err != nil {
+			return "", fmt.Errorf("find account home: %w", err)
+		}
+		return account.HomeDir, nil
+	}
+	return os.UserHomeDir()
 }

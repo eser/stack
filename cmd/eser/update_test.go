@@ -109,7 +109,7 @@ func updateEnv(t *testing.T, server *httptest.Server) (*env, string, *bytes.Buff
 	e.goos, e.goarch = "linux", "amd64"
 	e.executable = func() (string, error) { return self, nil }
 	e.httpClient = server.Client()
-	e.releases = releaseEndpoints{latest: server.URL + "/latest", download: server.URL + "/download"}
+	e.releases = releaseEndpoints{web: server.URL + "/releases/latest", latest: server.URL + "/latest", download: server.URL + "/download"}
 
 	return e, self, &out
 }
@@ -192,11 +192,14 @@ func TestSelfUpdate(t *testing.T) {
 		}
 	})
 
-	t.Run("an npm install is left to npm", func(t *testing.T) {
+	t.Run("an npm install updates without modifying the package", func(t *testing.T) {
 		t.Parallel()
 
-		server, _ := serveRelease(t, releaseFixture{archive: archive}) //nolint:exhaustruct
-		e, _, _ := updateEnv(t, server)
+		name, _ := archiveName("4.5.2", "linux", "amd64")
+		server, _ := serveRelease(t, releaseFixture{archive: archive, sums: sha(archive) + "  " + name + "\n"})
+		e, _, out := updateEnv(t, server)
+		home := t.TempDir()
+		e.homeDir = func() (string, error) { return home, nil }
 
 		self := filepath.Join(t.TempDir(), "node_modules", "@eserstack", "eser-linux-x64", "eser")
 		if err := os.MkdirAll(filepath.Dir(self), 0o750); err != nil {
@@ -209,11 +212,9 @@ func TestSelfUpdate(t *testing.T) {
 
 		e.executable = func() (string, error) { return self, nil }
 
-		err := selfUpdate(context.Background(), e)
-		if !errors.Is(err, errNpmInstall) || !strings.Contains(err.Error(), "npm install -g eser@latest") {
-			t.Fatalf("expected the npm refusal, got %v", err)
+		if err := selfUpdate(t.Context(), e); err != nil || !strings.Contains(out.String(), "Updated eser") {
+			t.Fatalf("update: %v %s", err, out)
 		}
-
 		if got, _ := os.ReadFile(self); string(got) != "old binary" { //nolint:gosec // G304: the test's own file
 			t.Errorf("the binary changed: %q", got)
 		}
@@ -294,5 +295,20 @@ func TestReleaseTriplesMatchTargetsTS(t *testing.T) {
 		if fromTS[platform] != triple {
 			t.Errorf("%s: Go %q, targets.ts %q", platform, triple, fromTS[platform])
 		}
+	}
+}
+
+func TestLatestRateLimit(t *testing.T) {
+	t.Parallel()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("X-RateLimit-Remaining", "0")
+		w.Header().Set("X-RateLimit-Reset", "1798911425")
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	defer server.Close()
+	e, _, _ := updateEnv(t, server)
+	_, err := latestVersion(t.Context(), e)
+	if err == nil || errors.Is(err, errMissingArchive) || !strings.Contains(err.Error(), "rate limit") || !strings.Contains(err.Error(), "2027-01-02") {
+		t.Fatalf("unexpected error: %v", err)
 	}
 }

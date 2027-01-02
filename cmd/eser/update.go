@@ -11,15 +11,11 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
-	"os"
 	"path"
-	"path/filepath"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -38,16 +34,7 @@ var (
 	errMissingArchive      = errors.New("the release has no archive for this binary")
 	errChecksum            = errors.New("checksum verification failed")
 	errNoBinaryInArchive   = errors.New("the archive does not hold the binary")
-	errNpmInstall          = errors.New("this eser was installed with npm")
 )
-
-// npmInstalled reports whether the binary sits in a node_modules directory,
-// as the binary of an @eserstack/eser-<platform> package that the npm `eser`
-// launcher runs (TASK-254). npm owns that file: replacing it would leave the
-// package's version behind, and the next install would undo it.
-func npmInstalled(self string) bool {
-	return slices.Contains(strings.Split(filepath.ToSlash(self), "/"), "node_modules")
-}
 
 // releaseTriples maps GOOS-GOARCH to the Rust target triple the release
 // archives are named with (decision-38), from codebasefx.ReleaseTargets, the
@@ -64,12 +51,14 @@ var releaseTriples = func() map[string]string { //nolint:gochecknoglobals
 
 // releaseEndpoints are where releases live; tests point them at a local server.
 type releaseEndpoints struct {
+	web      string // public latest release redirect
 	latest   string // the JSON of the latest release, with tag_name
 	download string // the base of <download>/<tag>/<archive>
 }
 
 func defaultReleases() releaseEndpoints {
 	return releaseEndpoints{
+		web:      "https://github.com/eser/stack/releases/latest",
 		latest:   "https://api.github.com/repos/eser/stack/releases/latest",
 		download: "https://github.com/eser/stack/releases/download",
 	}
@@ -108,28 +97,6 @@ func (e *env) get(ctx context.Context, url string) (*http.Response, error) {
 	}
 
 	return resp, nil
-}
-
-// latestVersion asks the releases endpoint for the newest version.
-func latestVersion(ctx context.Context, e *env) (string, error) {
-	resp, err := e.get(ctx, e.releases.latest)
-	if err != nil {
-		return "", err
-	}
-	defer func() { _ = resp.Body.Close() }()
-
-	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("%w: %s answered HTTP %d", errMissingArchive, e.releases.latest, resp.StatusCode)
-	}
-
-	var release struct {
-		TagName string `json:"tag_name"`
-	}
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&release); err != nil {
-		return "", fmt.Errorf("read %s: %w", e.releases.latest, err)
-	}
-
-	return strings.TrimPrefix(release.TagName, "v"), nil
 }
 
 // newerThan reports whether version a is above b, comparing major.minor.patch.
@@ -185,7 +152,7 @@ func downloadVerified(ctx context.Context, e *env, version, archive string) ([]b
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("download %s: HTTP %d", archive, resp.StatusCode)
+		return nil, releaseHTTPError(resp, archive)
 	}
 
 	data, err := io.ReadAll(io.LimitReader(resp.Body, maxArchiveBytes))
@@ -200,8 +167,7 @@ func downloadVerified(ctx context.Context, e *env, version, archive string) ([]b
 	defer func() { _ = sumsResp.Body.Close() }()
 
 	if sumsResp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("%w: SHA256SUMS.txt answered HTTP %d; refusing to install a binary that cannot be verified",
-			errChecksum, sumsResp.StatusCode)
+		return nil, fmt.Errorf("%w: %w", errChecksum, releaseHTTPError(sumsResp, "SHA256SUMS.txt"))
 	}
 
 	sums, err := io.ReadAll(io.LimitReader(sumsResp.Body, 1<<20))
@@ -274,49 +240,8 @@ func extractBinary(data []byte, archive, goos string) ([]byte, error) {
 	}
 }
 
-// replaceSelf writes the new binary next to the running one and renames it
-// over it. On Windows a running binary cannot be replaced, so the new one is
-// left as eser.new.exe with a note.
-func replaceSelf(e *env, binary []byte) (string, error) {
-	self, err := e.executable()
-	if err != nil {
-		return "", fmt.Errorf("find the running binary: %w", err)
-	}
-
-	if resolved, err := filepath.EvalSymlinks(self); err == nil {
-		self = resolved
-	}
-
-	if e.goos == "windows" {
-		next := strings.TrimSuffix(self, ".exe") + ".new.exe"
-		if err := os.WriteFile(next, binary, 0o755); err != nil { //nolint:gosec // G306: an executable
-			return "", fmt.Errorf("write %s: %w", next, err)
-		}
-
-		return fmt.Sprintf("Downloaded. Close this terminal and rename\n  %s\nto\n  %s", next, self), nil
-	}
-
-	next := self + ".new"
-	if err := os.WriteFile(next, binary, 0o755); err != nil { //nolint:gosec // G306: an executable
-		return "", fmt.Errorf("write %s: %w (try: sudo %s update)", next, err, command)
-	}
-
-	if err := os.Rename(next, self); err != nil {
-		_ = os.Remove(next)
-
-		return "", fmt.Errorf("replace %s: %w (try: sudo %s update)", self, err, command)
-	}
-
-	return "", nil
-}
-
-// selfUpdate updates the running binary to the latest release. A binary npm
-// installed is updated with npm instead.
+// selfUpdate verifies the complete archive before changing the active binary.
 func selfUpdate(ctx context.Context, e *env) error {
-	if self, err := e.executable(); err == nil && npmInstalled(self) {
-		return fmt.Errorf("%w (%s); update it with npm:\n  npm install -g %s@latest", errNpmInstall, self, command)
-	}
-
 	latest, err := latestVersion(ctx, e)
 	if err != nil {
 		return err
@@ -347,15 +272,13 @@ func selfUpdate(ctx context.Context, e *env) error {
 		return err
 	}
 
-	note, err := replaceSelf(e, binary)
+	note, err := replaceSelf(e, binary, latest)
 	if err != nil {
 		return err
 	}
 
 	if note != "" {
 		_, _ = fmt.Fprintln(e.stdout, note)
-
-		return nil
 	}
 
 	_, _ = fmt.Fprintf(e.stdout, "Updated %s %s to %s.\n", command, e.version, latest)
@@ -368,7 +291,7 @@ func updateCommand(e *env) *clifx.Command {
 		Name:  "update",
 		Short: "Update eser to the latest release",
 		Long: "Downloads the latest release archive for this platform from GitHub Releases, verifies it " +
-			"against the release's SHA256SUMS.txt, and replaces this binary.",
+			"against the release's SHA256SUMS.txt, and updates this CLI. Managed installations use a per-user binary.",
 		Run: func(c *clifx.Context) error {
 			return selfUpdate(c, e)
 		},

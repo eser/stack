@@ -1,15 +1,15 @@
 {
-  "version": "6.1.0",
+  "version": "6.1.1",
   "eser": {
-    "x86_64-unknown-linux-gnu": "sha256-4rHWfGi1OSNQq2oJW0DFXwywGkJqxG/XNzXNmNosGfw=",
-    "aarch64-unknown-linux-gnu": "sha256-WRokCFbyFylv28i31yqCd7FLLIUkK26lGNWyAokEPeI=",
-    "x86_64-apple-darwin": "sha256-G29+iOgOT4Z0JsNsXJkxAy9CrPZDc6THEYtsKv1LC0w=",
-    "aarch64-apple-darwin": "sha256-xeIw6NrRNOiue1Od0JnVMTZhpPy0CL9PpQGUer1St+E="
+    "x86_64-unknown-linux-gnu": "sha256-/X3SMHuGmPVFSSqim/Lc1+ZJjiK6RqoQpbpMRqBLHxE=",
+    "aarch64-unknown-linux-gnu": "sha256-AxnNSw9YyXN4WG2yW+wU/o/AtoEWw4M9haTPSYAswPw=",
+    "x86_64-apple-darwin": "sha256-pY8I4C2i7VZSfwISU5boZ36hjzG4PemJmKKycTo3nuU=",
+    "aarch64-apple-darwin": "sha256-ZgK0aVUcBkbe29fh+3Xn2tuiJVO3uND2l/3rnZpa4zE="
   },
   "noskills-server": {
-    "x86_64-unknown-linux-gnu": "sha256-Wb2/fYfGOFGAE9q7I4hkSly1AvsYM4TCzEwXU74N7ts=",
-    "aarch64-unknown-linux-gnu": "sha256-/MOUNfNAVnkDBMYXGze+eAsOAaAM/21wy5ts3nOyUus=",
-    "x86_64-apple-darwin": "sha256-ydZhP1n/UCDA3oPxAWRS5paFt8LYH927LhoguKfOCUs=",
-    "aarch64-apple-darwin": "sha256-QDBXeql73wg/Y4UGZpOnJ7izHnYpt8g/vUlz/WrAMNE="
+    "x86_64-unknown-linux-gnu": "sha256-MT/vkHjxRkws7RFn8faHBTRYdt54lL0mL+/dVyS7X+U=",
+    "aarch64-unknown-linux-gnu": "sha256-jdk5JxWjwEhniuxKshGXlqou3IRZ3zRK6dqmXpFTtA0=",
+    "x86_64-apple-darwin": "sha256-RUskETkcsPfh/o5ob0qS5i5k6rXln2dKk3Vnj3CwDmc=",
+    "aarch64-apple-darwin": "sha256-6KlZEeSjdqN8K05xiY+bu+wEuVdfcMih0FnfNmckKMs="
   }
 }

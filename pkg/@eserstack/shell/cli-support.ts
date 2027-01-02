@@ -234,27 +234,25 @@ export const attachStandardCommands = (
     ...app,
   };
 
-  return (
-    command
-      .lazyCommand("system", {
-        description: "Commands related with this CLI",
-        load: async () => {
-          const cliSystem = await import("./cli-system/mod.ts");
+  return command
+    .lazyCommand("system", {
+      description: "Commands related with this CLI",
+      load: async () => {
+        const cliSystem = await import("./cli-system/mod.ts");
 
-          return cliSystem.createSystemCommand(resolved);
-        },
-      })
-      // The short forms. `system` holds the canonical definitions; these are the
-      // names people type.
-      .shortcut(
-        "install",
-        "system install",
-        `Install ${resolved.command} globally`,
-      )
-      .shortcut("update", "system update", `Update ${resolved.command}`)
-      .shortcut("version", "system version", "Show version number")
-      .shortcut("doctor", "system doctor", "Run diagnostic checks")
-  );
+        return cliSystem.createSystemCommand(resolved);
+      },
+    })
+    // The short forms. `system` holds the canonical definitions; these are the
+    // names people type.
+    .shortcut(
+      "install",
+      "system install",
+      `Install ${resolved.command} globally`,
+    )
+    .shortcut("update", "system update", `Update ${resolved.command}`)
+    .shortcut("version", "system version", "Show version number")
+    .shortcut("doctor", "system doctor", "Run diagnostic checks");
 };
 
 /**

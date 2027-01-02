@@ -29,6 +29,24 @@ func drain(t *testing.T, s *pty.Session) string {
 	return out.String()
 }
 
+func TestHangup(t *testing.T) {
+	t.Parallel()
+	s, err := pty.Spawn(pty.SpawnOptions{Command: "sleep", Args: []string{"30"}, Cols: 80, Rows: 24})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if s.Kill("BAD") == nil {
+		t.Fatal("accepted unsupported signal")
+	}
+	if err = s.Kill("SIGHUP"); err != nil {
+		t.Fatal(err)
+	}
+	drain(t, s)
+	if code := s.Close(); code == 0 || code != s.Close() {
+		t.Fatal(code)
+	}
+}
 func TestSpawnEchoAndExitCode(t *testing.T) {
 	t.Parallel()
 

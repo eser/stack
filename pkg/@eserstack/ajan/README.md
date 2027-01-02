@@ -1,11 +1,10 @@
 # 🌉 [@eserstack/ajan](./)
 
-> **Note:** JSR is frozen at 4.5.x. From 5.0.0, `@eserstack/ajan` is published
-> on npm under the same name (`pnpm add @eserstack/ajan`); the JSR versions stay
-> available but get no updates.
+> **Note:** From 6.0.0, install `eser` and import `eser/ajan`.
+> JSR stays frozen at 4.5.x.
 
 > **eserstack Library** — [eser/stack on GitHub](https://github.com/eser/stack)
-> **Install:** `pnpm add @eserstack/ajan`
+> **Install:** `pnpm add eser`
 
 C-shared library and WASM module exposing the eser Go runtime bridge. On Node it
 loads the native library through the built-in `node:ffi` module, and falls back
@@ -397,11 +396,36 @@ EserAjan.EserAjanFree(ptr)
 
 Full working examples live in [`examples/`](./examples/).
 
+## JSON, calendar and retry adapters
+
+Open one library with `loadEserAjan()` from `eser/ajan`. Pass the handle to
+the adapter you need. Each adapter uses the selected native or WASM backend.
+Close the handle after your last call. You can also supply your own synchronous
+function to any of these modules without loading Ajan.
+
+| Import                 | Function                       | Adapter from `eser/ajan` |
+| ---------------------- | ------------------------------ | ------------------------ |
+| `eser/formats/json`    | `validateJSON(input, adapter)` | `jsonAdapter(lib)`       |
+| `eser/core/calendar`   | `next(input, adapter)`         | `calendarAdapter(lib)`   |
+| `eser/core/resilience` | `retryDelay(input, adapter)`   | `resilienceAdapter(lib)` |
+
+Pass the original JSON text in `input.text` to detect duplicate keys. For
+calendar calculations, call
+`next({ expression: "0 9 * * MON-FRI", afterMs, timeZone: "Europe/Istanbul" }, adapter)`
+for the next weekday at 09:00. The host Temporal API skips missing minutes
+and selects the first occurrence of repeated minutes. Omit `timeZone` or use
+`nextUTC` for UTC without Temporal. Both return epoch milliseconds.
+
+Retry indices start at one. Zero retries means unlimited retries. The result
+is a delay in milliseconds. Calendar and retry functions return `null` when
+exhausted. Pass an optional AbortSignal as the third argument to cancel
+before dispatch. It cannot interrupt a running synchronous call.
+
 ## WASM Usage
 
 The WASM build is one module, `eser-ajan.wasm`: the slim "wasi" profile of the
 bridge, built with `-buildmode=c-shared` as a reactor (decision-45). It serves
-the 59 names that work on wasip1 (formats, crypto, config, parsing and its
+the 62 names that work on wasip1 (formats, crypto, config, parsing and its
 stream, collector, codebase walks, validators and checks with their streams,
 cache, csGenerate, logging, HTTP), the ones the binding table marks `wasm:
 "yes"` or `"fs"`; every other name answers `UNSUPPORTED_IN_WASM`, and the
@@ -452,7 +476,7 @@ The module does not link `net/http`, which would pull in `crypto/tls` (+7.3 MB
 measured); it speaks to the host directly.
 
 The `version` call answers the same handshake as the native `EserAjanVersion`,
-with the profile `wasi` and its 59 names, which the TypeScript loader checks
+with the profile `wasi` and its 62 names, which the TypeScript loader checks
 once at load. `loadEserAjanWasm()` compiles the module
 once, keeps one instance (so handles survive between calls), replaces it after a
 trap, and gives it a preopen of the working directory when `node:wasi` is
@@ -462,7 +486,7 @@ available, which the filesystem functions need.
 import * as wasm from "@eserstack/ajan/wasm";
 
 const lib = await wasm.loadEserAjanWasm();
-console.log(lib.handshake.names.length); // 59
+console.log(lib.handshake.names.length); // 62
 lib.call("shellExec", { command: "true" }); // throws UnsupportedInWasmError
 ```
 

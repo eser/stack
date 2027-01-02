@@ -16,8 +16,8 @@ import (
 // styling when the writer is not a color terminal, so piped help is plain.
 var headingStyle = lipgloss.NewStyle().Bold(true) //nolint:gochecknoglobals // an immutable style value
 
-func usageLine(cmd *Command, path []string) string {
-	parts := []string{"Usage:", strings.Join(path, " ")}
+func (a *App) usageLine(cmd *Command, path []string) string {
+	parts := []string{a.message("Usage:"), strings.Join(path, " ")}
 
 	if visibleSubcommands(cmd) > 0 {
 		parts = append(parts, "<command>")
@@ -53,28 +53,28 @@ func (a *App) writeHelp(w io.Writer, cmd *Command, path []string) {
 	}
 
 	if description != "" {
-		b.WriteString(strings.TrimSpace(description) + "\n\n")
+		b.WriteString(strings.TrimSpace(a.message(description)) + "\n\n")
 	}
 
-	b.WriteString(usageLine(cmd, path) + "\n")
+	b.WriteString(a.usageLine(cmd, path) + "\n")
 
 	if len(cmd.Aliases) > 0 {
-		b.WriteString("\n" + headingStyle.Render("Aliases:") + " " + strings.Join(cmd.Aliases, ", ") + "\n")
+		b.WriteString("\n" + headingStyle.Render(a.message("Aliases:")) + " " + strings.Join(cmd.Aliases, ", ") + "\n")
 	}
 
-	flagWidth := writeCommandList(&b, cmd)
+	flagWidth := a.writeCommandList(&b, cmd)
 
 	fs := newFlagSet(cmd, path)
 	fs.Bool("json", false, "write the output as JSON")
 	fs.Bool("help", false, "show this help")
 
-	b.WriteString("\n" + headingStyle.Render("Flags:") + "\n")
+	b.WriteString("\n" + headingStyle.Render(a.message("Flags:")) + "\n")
 	fs.VisitAll(func(f *flag.Flag) {
-		b.WriteString(flagLine(f, flagWidth))
+		b.WriteString(a.flagLine(f, flagWidth))
 	})
 
 	if visibleSubcommands(cmd) > 0 {
-		fmt.Fprintf(&b, "\nRun '%s <command> --help' for a command's help.\n", strings.Join(path, " "))
+		b.WriteString("\n" + strings.ReplaceAll(a.message("Run '%s <command> --help' for a command's help."), "%s", strings.Join(path, " ")) + "\n")
 	}
 
 	_, _ = lipgloss.Fprint(w, b.String())
@@ -88,7 +88,7 @@ func commandLabel(cmd *Command) string {
 	return cmd.Name + " (" + strings.Join(cmd.Aliases, ", ") + ")"
 }
 
-func flagLine(f *flag.Flag, width int) string {
+func (a *App) flagLine(f *flag.Flag, width int) string {
 	name, usage := flag.UnquoteUsage(f)
 
 	label := "--" + f.Name
@@ -96,7 +96,7 @@ func flagLine(f *flag.Flag, width int) string {
 		label += " " + name
 	}
 
-	line := fmt.Sprintf("  %-*s  %s", width, label, usage)
+	line := fmt.Sprintf("  %-*s  %s", width, label, a.message(usage))
 
 	if f.DefValue != "" && f.DefValue != "false" && f.DefValue != "0" {
 		line += fmt.Sprintf(" (default %q)", f.DefValue)
@@ -107,7 +107,7 @@ func flagLine(f *flag.Flag, width int) string {
 
 // A command mounted directly and under a visible group is a shortcut.
 // Compare pointers so unrelated commands with the same name remain distinct.
-func writeCommandList(b *strings.Builder, cmd *Command) int {
+func (a *App) writeCommandList(b *strings.Builder, cmd *Command) int {
 	const defaultFlagWidth = 21
 	nested := make(map[*Command]bool)
 	for _, group := range cmd.Subcommands {
@@ -136,9 +136,9 @@ func writeCommandList(b *strings.Builder, cmd *Command) int {
 		if len(list) == 0 {
 			return
 		}
-		b.WriteString("\n" + headingStyle.Render(title) + "\n")
+		b.WriteString("\n" + headingStyle.Render(a.message(title)) + "\n")
 		for _, sub := range list {
-			fmt.Fprintf(b, "  %-*s  %s\n", width, commandLabel(sub), sub.Short)
+			fmt.Fprintf(b, "  %-*s  %s\n", width, commandLabel(sub), a.message(sub.Short))
 		}
 	}
 	if len(shortcuts) == 0 {

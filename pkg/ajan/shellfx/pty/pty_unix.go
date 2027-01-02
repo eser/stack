@@ -102,8 +102,14 @@ func platformKill(p *platform, signal string) error {
 	}
 
 	sig := syscall.SIGTERM
-	if signal == "SIGKILL" {
+	switch signal {
+	case "SIGHUP":
+		sig = syscall.SIGHUP
+	case "SIGKILL":
 		sig = syscall.SIGKILL
+	case "", "SIGTERM":
+	default:
+		return fmt.Errorf("%w: %s", ErrSignal, signal)
 	}
 
 	// Negative pid signals the whole process group (Setsid made the child a

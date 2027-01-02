@@ -14,6 +14,7 @@
   ],
   "exports": {
     ".": "./mod.ts",
+    "./json": "./json.ts",
     "./business": "./business/mod.ts",
     "./adapters/ffi": "./adapters/ffi/mod.ts"
   },
@@ -22,6 +23,10 @@
       ".": {
         "types": "./dist/mod.d.ts",
         "import": "./dist/mod.js"
+      },
+      "./json": {
+        "types": "./dist/json.d.ts",
+        "import": "./dist/json.js"
       },
       "./business": {
         "types": "./dist/business/mod.d.ts",

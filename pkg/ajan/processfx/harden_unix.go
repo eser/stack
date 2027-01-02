@@ -5,6 +5,8 @@
 package processfx
 
 import (
+	"errors"
+	"os"
 	"os/exec"
 	"syscall"
 )
@@ -17,7 +19,7 @@ func setProcessGroup(cmd *exec.Cmd) {
 	cmd.SysProcAttr.Setpgid = true
 }
 
-func killProcessGroup(cmd *exec.Cmd) error {
+func killProcessGroup(cmd *exec.Cmd, policy CancelPolicy) error {
 	if cmd.Process == nil {
 		return nil
 	}
@@ -26,6 +28,8 @@ func killProcessGroup(cmd *exec.Cmd) error {
 	// setProcessGroup.
 	if err := syscall.Kill(-cmd.Process.Pid, syscall.SIGKILL); err == nil {
 		return nil
+	} else if policy.IgnoreMissingGroup && errors.Is(err, syscall.ESRCH) {
+		return os.ErrProcessDone
 	}
 
 	// The group signal fails if setProcessGroup did not take effect; fall back

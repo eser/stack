@@ -117,6 +117,13 @@ func (inventory *DistributionInventory) addPackage(directory string, data []byte
 			target = "/business" + strings.TrimPrefix(suffix, "/domain")
 		}
 		dest := "eser/" + base + target
+		// Standalone public entry points share existing workspace builds.
+		switch directory + suffix {
+		case "primitives/calendar", "primitives/resilience":
+			dest = "eser/core" + suffix
+		case "formats/json":
+			dest = "eser/formats/json"
+		}
 		if _, exists := inventory.Imports[m.Name+suffix]; exists || seen[dest] {
 			return fmt.Errorf("%w: duplicate export %s", ErrInventory, dest)
 		}

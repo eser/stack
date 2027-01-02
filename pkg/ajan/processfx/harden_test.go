@@ -4,6 +4,7 @@ package processfx_test
 
 import (
 	"context"
+	"os"
 	"os/exec"
 	"strings"
 	"testing"
@@ -13,6 +14,17 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+func TestMissingGroup(t *testing.T) {
+	t.Parallel()
+	cmd := exec.CommandContext(t.Context(), "sh", "-c", "exit 0")
+	cmd.WaitDelay = time.Second
+	processfx.HardenWithPolicy(cmd, processfx.CancelPolicy{IgnoreMissingGroup: true})
+	require.NoError(t, cmd.Cancel())
+	require.NoError(t, cmd.Run())
+	require.ErrorIs(t, cmd.Cancel(), os.ErrProcessDone)
+	require.Equal(t, time.Second, cmd.WaitDelay)
+}
 
 // TestHardenCommandKillsGrandchildren pins the behaviour exec.CommandContext
 // does NOT give you.

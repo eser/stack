@@ -131,7 +131,10 @@ const stagePackage = async (
     );
     if (base !== undefined && file.endsWith(".js")) {
       const suffix = file.slice(0, -3).replace(/^domain\//, "business/");
-      const name = base + "/" + suffix;
+      // An explicit destination takes precedence over the source directory.
+      const name =
+        map.imports[manifest.name + "/" + suffix]?.destination ??
+        base + "/" + suffix;
       const existing = entries["." + name.slice(4)];
       if (
         existing !== undefined &&
@@ -274,7 +277,15 @@ const main = async (): Promise<void> => {
   expose(entries, "eser", "./dist/mod.js");
   expose(entries, "eser/core", "./dist/core.js");
   const core =
-    ["primitives", "functions", "fp", "events", "streams"]
+    [
+      "primitives",
+      "functions",
+      "fp",
+      "events",
+      "streams",
+      "calendar",
+      "resilience",
+    ]
       .map((name) => `export * as ${name} from "eser/core/${name}";`)
       .join("\n") + "\n";
   const mainSource = `export const version = "${version}";\n`;

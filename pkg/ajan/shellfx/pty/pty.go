@@ -17,6 +17,7 @@ package pty
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"sync"
 )
 
@@ -141,7 +142,9 @@ func (s *Session) Resize(cols, rows int) error {
 	return platformResize(s.plat, cols, rows)
 }
 
-// Kill signals the child ("SIGKILL" for a hard kill, otherwise a graceful term).
+var ErrSignal = errors.New("unsupported PTY signal")
+
+// Kill supports SIGTERM (also empty), SIGKILL and, on Unix, SIGHUP.
 func (s *Session) Kill(signal string) error {
 	return platformKill(s.plat, signal)
 }

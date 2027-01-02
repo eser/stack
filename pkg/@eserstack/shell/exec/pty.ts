@@ -44,7 +44,7 @@ export type PtyProcess = {
   write(data: string): void;
   /** Resize the terminal; the `script`-based fallback ignores it. */
   resize(cols: number, rows: number): void;
-  /** Send `signal` to the process; SIGTERM when unset. */
+  /** Send SIGTERM (default), SIGKILL or Unix SIGHUP. Unsupported signals are ignored. */
   kill(signal?: string): void;
   /** The process id. */
   readonly pid: number;
@@ -264,7 +264,11 @@ const spawnPtyScript = async (opts: PtyOptions): Promise<PtyProcess> => {
 
     kill(signal?: string): void {
       try {
-        child.kill(signal === "SIGKILL" ? "SIGKILL" : "SIGTERM");
+        if (signal === "SIGKILL" || signal === "SIGHUP") {
+          child.kill(signal);
+        } else if (!signal || signal === "SIGTERM") {
+          child.kill("SIGTERM");
+        }
       } catch {
         // Process may have already exited
       }

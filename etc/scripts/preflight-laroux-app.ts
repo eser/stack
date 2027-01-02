@@ -533,9 +533,11 @@ const stopScript = async (server: ServerProcess): Promise<void> => {
       nodeProcess.kill(-pid, signal);
     } catch (error) {
       // The group is gone already.
-      if (
-        !(error instanceof Error && "code" in error && error.code === "ESRCH")
-      ) {
+      if (!(
+        error instanceof Error &&
+        "code" in error &&
+        error.code === "ESRCH"
+      )) {
         throw error;
       }
     }

@@ -41,6 +41,18 @@ nodeTest.test("every source export and bin maps to a real file", async () => {
     imports["@eserstack/posts/domain"]?.destination,
     "eser/posts/business",
   );
+  assert.assertEquals(
+    imports["@eserstack/primitives/calendar"]?.destination,
+    "eser/core/calendar",
+  );
+  assert.assertEquals(
+    imports["@eserstack/primitives/resilience"]?.destination,
+    "eser/core/resilience",
+  );
+  assert.assertEquals(
+    imports["@eserstack/formats/json"]?.destination,
+    "eser/formats/json",
+  );
   assert.assertEquals(commands["eser-posts"]?.destination, "eser posts");
   assert.assertEquals(assets["@eserstack/ajan-wasm"], [
     "ajan-wasm/eser-ajan.wasm",

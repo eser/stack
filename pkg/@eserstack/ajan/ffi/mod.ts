@@ -125,6 +125,7 @@ import * as backendNode from "./backend-node.ts";
 import * as offload from "./offload.ts";
 import * as resolve from "./resolve.ts";
 import type * as types from "./types.ts";
+import type * as bindings from "./bindings.ts";
 
 // ---------------------------------------------------------------------------
 // Feature flag helpers
@@ -669,3 +670,33 @@ export const loadEserAjanSync = (
 
   return holdShared(key, entry, entry.slot.settled!);
 };
+
+/** Bind a json adapter to a caller-owned native or WASM library. */
+export const jsonAdapter =
+  (
+    lib: types.FFILibrary,
+  ): ((
+    input: bindings.RequestOf<"formatValidateJSON">,
+  ) => bindings.ResponseOf<"formatValidateJSON">) =>
+  (input) =>
+    lib.call("formatValidateJSON", input);
+
+/** Bind a calendar adapter to a caller-owned native or WASM library. */
+export const calendarAdapter =
+  (
+    lib: types.FFILibrary,
+  ): ((
+    input: bindings.RequestOf<"calendarNext">,
+  ) => bindings.ResponseOf<"calendarNext">) =>
+  (input) =>
+    lib.call("calendarNext", input);
+
+/** Bind a resilience adapter to a caller-owned native or WASM library. */
+export const resilienceAdapter =
+  (
+    lib: types.FFILibrary,
+  ): ((
+    input: bindings.RequestOf<"retryDelay">,
+  ) => bindings.ResponseOf<"retryDelay">) =>
+  (input) =>
+    lib.call("retryDelay", input);

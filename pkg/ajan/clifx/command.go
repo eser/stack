@@ -84,12 +84,15 @@ func (c *Command) Lookup(word string) *Command {
 
 // App is a program: its command tree and its streams.
 type App struct {
-	Name    string
-	Version string
-	Root    *Command
-	Stdin   io.Reader
-	Stdout  io.Writer
-	Stderr  io.Writer
+	// Translate receives a source message and returns its localized text.
+	// Return the source unchanged when a translation is unavailable.
+	Translate func(string) string
+	Name      string
+	Version   string
+	Root      *Command
+	Stdin     io.Reader
+	Stdout    io.Writer
+	Stderr    io.Writer
 }
 
 // Context is what a command's Run receives.
@@ -298,8 +301,9 @@ func newFlagSet(cmd *Command, path []string) *flag.FlagSet {
 }
 
 func (a *App) writeUsageError(cmd *Command, path []string, err error) {
-	_, _ = fmt.Fprintf(a.Stderr, "%s: %v\n", strings.Join(path, " "), err)
-	_, _ = fmt.Fprintf(a.Stderr, "%s\nRun '%s --help' for usage.\n", usageLine(cmd, path), strings.Join(path, " "))
+	_, _ = fmt.Fprintf(a.Stderr, "%s: %v\n", strings.Join(path, " "), a.message(err.Error()))
+	_, _ = fmt.Fprintln(a.Stderr, a.usageLine(cmd, path))
+	_, _ = fmt.Fprintln(a.Stderr, strings.ReplaceAll(a.message("Run '%s --help' for usage."), "%s", strings.Join(path, " ")))
 }
 
 func (a *App) helpFor(words []string) int {

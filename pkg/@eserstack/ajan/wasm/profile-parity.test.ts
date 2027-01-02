@@ -2,7 +2,7 @@
 
 /**
  * The wasi profile answers like the native library (TASK-272): every one of
- * its 59 names is called on both, with the same fixtures, and the answers are
+ * its 62 names is called on both, with the same fixtures, and the answers are
  * compared after handle ids are normalized (the two builds number their
  * handles independently).
  *
@@ -102,6 +102,10 @@ nodeTest.test(
         ["version"],
         ["diResolve", "logger"],
         ["formatList"],
+        ["formatValidateJSON", req({ text: '{"x":1,"x":2}' })],
+        ["formatValidateJSON", req({ text: "[]", canonical: true })],
+        ["calendarNext", req({ expression: "0 0 * * *", afterMs: 0 })],
+        ["retryDelay", req({ index: 3, initialMs: 10, capMs: 25 })],
         ["formatEncode", req({ data: { a: 1, b: [1, 2] }, format: "json" })],
         ["formatEncode", req({ data: { a: 1, b: [1, 2] }, format: "yaml" })],
         ["formatEncode", req({ data: { a: 1, b: "x" }, format: "toml" })],

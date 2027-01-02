@@ -17,6 +17,7 @@ const (
 
 type CircuitBreaker struct {
 	Config *CircuitBreakerConfig
+	now    func() time.Time
 
 	// Atomic fields for lock-free fast path reads
 	state           atomic.Int32 // CircuitState
@@ -33,7 +34,7 @@ type CircuitBreaker struct {
 
 func NewCircuitBreaker(config *CircuitBreakerConfig) *CircuitBreaker {
 	cb := &CircuitBreaker{ //nolint:exhaustruct
-		Config: config,
+		Config: config, now: time.Now,
 	}
 	cb.state.Store(int32(StateClosed))
 
@@ -51,7 +52,7 @@ func (cb *CircuitBreaker) IsAllowed() bool {
 	// StateOpen: check if reset timeout has passed (lock-free read)
 	// Use nanosecond comparison to avoid time.Time allocation
 	lastFailureNano := cb.lastFailureNano.Load()
-	nowNano := time.Now().UnixNano()
+	nowNano := cb.now().UnixNano()
 	resetTimeoutNano := cb.Config.ResetTimeout.Nanoseconds()
 
 	if (nowNano - lastFailureNano) <= resetTimeoutNano {
@@ -71,7 +72,7 @@ func (cb *CircuitBreaker) IsAllowed() bool {
 
 	// Re-check timeout under lock (reuse nowNano from above would be stale, get fresh)
 	lastFailureNano = cb.lastFailureNano.Load()
-	if (time.Now().UnixNano() - lastFailureNano) > resetTimeoutNano {
+	if (cb.now().UnixNano() - lastFailureNano) > resetTimeoutNano {
 		cb.state.Store(int32(StateHalfOpen))
 		cb.halfOpenSuccessCount = 0
 
@@ -124,7 +125,7 @@ func (cb *CircuitBreaker) OnFailure() {
 	defer cb.mu.Unlock()
 
 	count := uint(cb.failureCount.Add(1))
-	cb.lastFailureNano.Store(time.Now().UnixNano())
+	cb.lastFailureNano.Store(cb.now().UnixNano())
 
 	state := CircuitState(cb.state.Load())
 	if state == StateHalfOpen ||

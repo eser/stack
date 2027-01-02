@@ -12,7 +12,7 @@ import "os/exec"
 // silently claiming more.
 func setProcessGroup(_ *exec.Cmd) {}
 
-func killProcessGroup(cmd *exec.Cmd) error {
+func killProcessGroup(cmd *exec.Cmd, _ CancelPolicy) error {
 	if cmd.Process == nil {
 		return nil
 	}

@@ -328,7 +328,28 @@ func bridgeFormatReadCSV(requestJSON string) string {
 	})
 }
 
+func bridgeValidateJSON(raw string) string {
+	var req struct {
+		Text      string `json:"text"`
+		MaxDepth  int    `json:"maxDepth"`
+		MaxBytes  int    `json:"maxBytes"`
+		Canonical bool   `json:"canonical"`
+	}
+	var answer struct {
+		Error string `json:"error,omitempty"`
+	}
+	if err := json.Unmarshal([]byte(raw), &req); err != nil {
+		answer.Error = "invalid JSON validation request"
+	} else if err := formatfx.ValidateJSON([]byte(req.Text), formatfx.StrictJSONOptions{
+		MaxBytes: req.MaxBytes, MaxDepth: req.MaxDepth, RequireCanonical: req.Canonical,
+	}); err != nil {
+		answer.Error = err.Error()
+	}
+	return marshalResponse(answer)
+}
+
 func init() {
+	register("formatValidateJSON", bridgeValidateJSON)
 	register("formatEncode", bridgeFormatEncode)
 	register("formatDecode", bridgeFormatDecode)
 	register("formatList", func(string) string { return bridgeFormatList() })

@@ -30,7 +30,13 @@ const DefaultWaitDelay = 5 * time.Second
 // On Windows this sets no process group: terminating a tree there needs a Job
 // Object, which is a larger change than this primitive. The direct child is
 // still killed, which is what happened before.
-func HardenCommand(cmd *exec.Cmd) {
+func HardenCommand(cmd *exec.Cmd) { HardenWithPolicy(cmd, CancelPolicy{}) }
+
+// CancelPolicy controls what happens if the Unix process group has vanished.
+// Other platforms already use the child process handle.
+type CancelPolicy struct{ IgnoreMissingGroup bool }
+
+func HardenWithPolicy(cmd *exec.Cmd, policy CancelPolicy) {
 	if cmd == nil {
 		return
 	}
@@ -42,7 +48,7 @@ func HardenCommand(cmd *exec.Cmd) {
 	// preserving it would make this function a no-op for exactly the commands
 	// it exists to fix. A caller wanting different cancellation sets Cancel
 	// after this call, not before.
-	cmd.Cancel = func() error { return killProcessGroup(cmd) }
+	cmd.Cancel = func() error { return killProcessGroup(cmd, policy) }
 
 	// A default, not an override: a caller who chose a deadline keeps it.
 	if cmd.WaitDelay == 0 {

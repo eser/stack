@@ -12,7 +12,7 @@ func setProcessGroup(_ *exec.Cmd) {}
 // killProcessGroup only ever sees a nil Process: wasip1 cannot spawn
 // processes, so Start fails before Cancel could run. Kept symmetrical with the
 // other platforms rather than panicking on an unreachable path.
-func killProcessGroup(cmd *exec.Cmd) error {
+func killProcessGroup(cmd *exec.Cmd, _ CancelPolicy) error {
 	if cmd.Process == nil {
 		return nil
 	}

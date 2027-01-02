@@ -505,6 +505,47 @@ export const BINDINGS = {
     },
     ErrorAnswer & { readonly result?: string }
   >,
+  formatValidateJSON: {
+    kind: "call",
+    blocking: false,
+    wasm: "yes",
+    async: false,
+  } as Call<
+    {
+      readonly text: string;
+      readonly maxBytes?: number;
+      readonly maxDepth?: number;
+      readonly canonical?: boolean;
+    },
+    ErrorAnswer
+  >,
+  calendarNext: {
+    kind: "call",
+    blocking: false,
+    wasm: "yes",
+    async: false,
+  } as Call<
+    {
+      readonly expression: string;
+      readonly afterMs: number;
+      readonly minimumMs?: number;
+    },
+    ErrorAnswer & { readonly value: number | null }
+  >,
+  retryDelay: {
+    kind: "call",
+    blocking: false,
+    wasm: "yes",
+    async: false,
+  } as Call<
+    {
+      readonly index: number;
+      readonly initialMs: number;
+      readonly capMs: number;
+      readonly retries?: number;
+    },
+    ErrorAnswer & { readonly value: number | null }
+  >,
   formatDecode: {
     kind: "call",
     blocking: false,

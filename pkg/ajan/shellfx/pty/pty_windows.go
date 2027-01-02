@@ -197,7 +197,10 @@ func platformResize(p *platform, cols, rows int) error {
 	return windows.ResizePseudoConsole(p.hpc, windows.Coord{X: int16(cols), Y: int16(rows)})
 }
 
-func platformKill(p *platform, _ string) error {
+func platformKill(p *platform, signal string) error {
+	if signal != "" && signal != "SIGTERM" && signal != "SIGKILL" {
+		return ErrSignal
+	}
 	// Windows has no POSIX signals; terminate unconditionally.
 	p.mu.Lock()
 	defer p.mu.Unlock()

@@ -30,12 +30,22 @@ import * as assert from "eser/core/test-kit/assert";
 import * as skills from "eser/skills";
 import * as ai from "eser/ai";
 import * as fake from "eser/ajan/ffi/fake";
+import * as resilience from "eser/core/resilience";
+let dispatched = 0;
+const customRetry = () => { dispatched++; return { value: 17 }; };
+const retry = { initialMs: 10, capMs: 50, index: 1 };
+assert.assertEquals(resilience.retryDelay(retry, customRetry), 17);
+assert.assertThrows(() => resilience.retryDelay(retry, customRetry, AbortSignal.abort()));
+assert.assertEquals(dispatched, 1);
 import * as cli from "eser/cli";
 import * as assets from "eser/cli/assets";
 const read = (path) => fs.readFileSync(path, "utf8");
 const json = (path) => JSON.parse(read(path));
 const manifest = json("node_modules/eser/package.json");
 assert.assertEquals(Object.keys(manifest.dependencies ?? {}), []);
+for (const path of ["./ajan/portable", "./core/primitives/calendar", "./core/primitives/resilience", "./core/formats/json"]) {
+  assert.assertEquals(manifest.exports[path], undefined);
+}
 for (const name of Object.keys(manifest.peerDependencies)) {
   assert.assertEquals(manifest.peerDependenciesMeta[name].optional, true);
   assert.assert(!fs.existsSync("node_modules/" + name));
@@ -176,6 +186,9 @@ JS
 )
 node --experimental-ffi --input-type=module <<'JS'
 import * as ajan from "eser/ajan";
+import * as calendar from "eser/core/calendar";
+import * as resilience from "eser/core/resilience";
+import * as json from "eser/formats/json";
 import * as assert from "eser/core/test-kit/assert";
 import * as vt from "eser/shell/vterm";
 import * as workflows from "eser/workflows";
@@ -185,6 +198,25 @@ import * as kit from "eser/kit";
 let formats;
 for (const options of [{ wasm: false }, { native: false }]) {
   const lib = await ajan.loadEserAjan(options);
+  const validate = ajan.jsonAdapter(lib);
+  const schedule = ajan.calendarAdapter(lib);
+  const delay = ajan.resilienceAdapter(lib);
+  json.validateJSON({ text: "[]", canonical: true }, validate);
+  assert.assertThrows(() => json.validateJSON({ text: '{"x":1,"x":2}' }, validate), json.JSONValidationError);
+  assert.assertEquals(calendar.nextUTC({ expression: "0 0 * * *", afterMs: 0 }, schedule), 86400000);
+  for (const [timeZone, expression, after, expected, minimumMs] of [
+    ["Europe/Istanbul", "0 9 * * MON-FRI", "2026-01-02T06:00Z", "2026-01-05T06:00Z", 0],
+    ["Asia/Kathmandu", "0 9 * * *", "2026-01-01T00:00Z", "2026-01-01T03:15Z", 7200000],
+    ["America/New_York", "30 2 * * *", "2026-03-08T05:00Z", "2026-03-09T06:30Z", 0],
+    ["America/New_York", "30 1 * * *", "2026-11-01T05:30Z", "2026-11-02T06:30Z", 0],
+    ["America/New_York", "* * * * *", "2026-11-01T05:59:59.999Z", "2026-11-01T07:00Z", 0],
+    ["America/New_York", "* * * * *", "2026-03-08T06:30Z", "2026-03-08T07:30Z", 3600000],
+    ["Australia/Lord_Howe", "* * * * *", "2026-10-03T15:29Z", "2026-10-03T15:30Z", 0],
+  ]) {
+    assert.assertEquals(calendar.next({ timeZone, expression, afterMs: Date.parse(after), minimumMs }, schedule), Date.parse(expected));
+  }
+  assert.assertEquals(resilience.retryDelay({ initialMs: 10, capMs: 50, index: 3 }, delay), 40);
+  assert.assertEquals(resilience.retryDelay({ initialMs: 10, capMs: 50, index: 3, retries: 2 }, delay), null);
   const answer = lib
     .call("formatList")
     .formats.toSorted((a, b) => a.name.localeCompare(b.name));

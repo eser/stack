@@ -14,6 +14,8 @@
   ],
   "exports": {
     ".": "./mod.ts",
+    "./calendar": "./calendar.ts",
+    "./resilience": "./resilience.ts",
     "./functions": "./functions.ts",
     "./options": "./options.ts",
     "./promises": "./promises.ts",
@@ -26,6 +28,14 @@
       ".": {
         "types": "./dist/mod.d.ts",
         "import": "./dist/mod.js"
+      },
+      "./calendar": {
+        "types": "./dist/calendar.d.ts",
+        "import": "./dist/calendar.js"
+      },
+      "./resilience": {
+        "types": "./dist/resilience.d.ts",
+        "import": "./dist/resilience.js"
       },
       "./functions": {
         "types": "./dist/functions.d.ts",

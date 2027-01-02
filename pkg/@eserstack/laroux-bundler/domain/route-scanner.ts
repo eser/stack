@@ -5,12 +5,9 @@
 import * as crossRuntime from "@eserstack/standards/cross-runtime";
 import * as patterns from "@eserstack/standards/patterns";
 import * as collector from "@eserstack/collector";
-import * as logging from "@eserstack/logging";
+import * as loggers from "@eserstack/logging/logger";
 
-const scannerLogger = logging.logger.getLogger([
-  "laroux-bundler",
-  "route-scanner",
-]);
+const scannerLogger = loggers.getLogger(["laroux-bundler", "route-scanner"]);
 
 /** A page or API route found under the routes directory. */
 export type ScannedRoute = {

@@ -1,11 +1,7 @@
-# 📦 [@eserstack/cache](./)
-
-> **Note:** JSR is frozen at 4.5.x. From 5.0.0, `@eserstack/cache` is published
-> on npm under the same name (`pnpm add @eserstack/cache`); the JSR versions
-> stay available but get no updates.
+# 📦 [eser/core/cache](./)
 
 > **eserstack Library** — [eser/stack on GitHub](https://github.com/eser/stack)
-> **Install:** `pnpm add @eserstack/cache`
+> **Install:** `pnpm add eser`
 
 Cross-platform cache management with XDG-compliant directory structure.
 
@@ -19,7 +15,7 @@ Cross-platform cache management with XDG-compliant directory structure.
 ## Quick Start
 
 ```typescript
-import * as cache from "@eserstack/cache";
+import * as cache from "eser/core/cache";
 
 // Create a cache manager for your application
 const manager = cache.createCacheManager({
@@ -50,7 +46,7 @@ await manager.clear();
 ## XDG Directory Access
 
 ```typescript
-import * as cache from "@eserstack/cache";
+import * as cache from "eser/core/cache";
 
 const cacheHome = cache.getXdgCacheHome(); // ~/.cache or ~/Library/Caches
 const dataHome = cache.getXdgDataHome(); // ~/.local/share or ~/Library/Application Support
@@ -79,7 +75,7 @@ Creates a cache manager instance.
 | `remove(path)`                    | Remove a cached item                 |
 | `clear()`                         | Clear the entire cache               |
 
-Every method and the XDG functions run in Go through the `@eserstack/ajan`
+Every method and the XDG functions run in Go through the `eser/ajan`
 bridge (the native library, or its WASM build). The synchronous ones load the
 bridge on first use, and its WASM build compiles on the calling thread. When
 neither loads, they throw, and the async methods reject, with the bridge's load

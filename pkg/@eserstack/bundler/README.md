@@ -1,11 +1,7 @@
-# 📦 [@eserstack/bundler](./)
-
-> **Note:** JSR is frozen at 4.5.x. From 5.0.0, `@eserstack/bundler` is
-> published on npm under the same name (`pnpm add @eserstack/bundler`); the JSR
-> versions stay available but get no updates.
+# 📦 [eser/bundler](./)
 
 > **eserstack Tool** — [eser/stack on GitHub](https://github.com/eser/stack)
-> **Install:** `pnpm add @eserstack/bundler`
+> **Install:** `pnpm add eser`
 
 A bundler abstraction on Rolldown, with CSS processing utilities.
 
@@ -22,14 +18,14 @@ A bundler abstraction on Rolldown, with CSS processing utilities.
 ## Installation
 
 ```typescript
-import * as bundler from "@eserstack/bundler";
-import * as css from "@eserstack/bundler/css";
-import * as host from "@eserstack/bundler/host";
+import * as bundler from "eser/bundler";
+import * as css from "eser/bundler/css";
+import * as host from "eser/bundler/host";
 ```
 
-The CSS tools live in their own `@eserstack/bundler/css` entry, so importing the
+The CSS tools live in their own `eser/bundler/css` entry, so importing the
 bundler does not load Lightning CSS or Tailwind. The environment host lives in
-`@eserstack/bundler/host`, beside the backend API, which keeps working as it
+`eser/bundler/host`, beside the backend API, which keeps working as it
 did.
 
 ## Quick Start
@@ -37,7 +33,7 @@ did.
 ### Basic Bundling
 
 ```typescript
-import * as bundler from "@eserstack/bundler";
+import * as bundler from "eser/bundler";
 
 // Create bundler (Rolldown is default)
 const backend = bundler.createBundler("rolldown");
@@ -71,7 +67,7 @@ if (result.success) {
 plugin API. Its site publishes benchmarks against Rollup.
 
 ```typescript
-import * as bundler from "@eserstack/bundler";
+import * as bundler from "eser/bundler";
 
 // Basic usage
 const basic = bundler.createRolldownBackend();
@@ -95,7 +91,7 @@ const react = bundler.createRolldownWithPreset("react");
 
 ## Environment Host
 
-`@eserstack/bundler/host` builds an app as named environments, each one
+`eser/bundler/host` builds an app as named environments, each one
 `rolldown()` call with its own platform, resolve conditions, define, inject,
 JSX transform, externals, input and output directory. A framework adapter uses
 it to build a browser bundle and one or more server bundles from the same
@@ -114,7 +110,7 @@ directory with no `node_modules`; pass a list to `noExternal` to bundle only the
 packages it matches.
 
 ```typescript
-import * as host from "@eserstack/bundler/host";
+import * as host from "eser/bundler/host";
 
 const app = host.createHost({
   root: import.meta.dirname,
@@ -174,7 +170,7 @@ and `builder.shared` carries state from one build to the next. After every
 they are declared.
 
 ```typescript
-import * as host from "@eserstack/bundler/host";
+import * as host from "eser/bundler/host";
 
 const order: host.HostPlugin = {
   name: "your_adapter:order",
@@ -217,7 +213,7 @@ loading the alias never loads the module a second time. The host gives an alias
 no other meaning.
 
 ```typescript
-import * as host from "@eserstack/bundler/host";
+import * as host from "eser/bundler/host";
 
 const result = await app.build();
 const clientManifest = result.environments.get("client")?.manifest;
@@ -244,7 +240,7 @@ Process CSS with Tailwind using `@tailwindcss/node` (same pattern as
 `@tailwindcss/vite`).
 
 ```typescript
-import * as css from "@eserstack/bundler/css";
+import * as css from "eser/bundler/css";
 
 // Create a Tailwind compiler root (reuse across files)
 const tailwind = css.createTailwindRoot({
@@ -275,7 +271,7 @@ if (css.hasTailwindDirectives(cssContent)) {
 Advanced CSS transformation with browser targeting and minification.
 
 ```typescript
-import * as css from "@eserstack/bundler/css";
+import * as css from "eser/bundler/css";
 
 const cssContent = ".card { display: flex; & .title { font-weight: bold; } }";
 
@@ -307,7 +303,7 @@ const minified = css.minifyCss(cssContent);
 Process `.module.css` files with scoped class names and TypeScript definitions.
 
 ```typescript
-import * as css from "@eserstack/bundler/css";
+import * as css from "eser/bundler/css";
 
 // Process single module (without Tailwind)
 const result = await css.processCssModule("src/Button.module.css", {
@@ -331,7 +327,7 @@ const results = await css.buildCssModules("src", "dist", {
 CSS Modules with Tailwind `@apply`:
 
 ```typescript
-import * as css from "@eserstack/bundler/css";
+import * as css from "eser/bundler/css";
 
 // Create Tailwind compiler (reuse across files)
 const tailwind = css.createTailwindRoot({ base: "." });
@@ -354,7 +350,7 @@ that use `@apply`. `createTailwindRoot` adds it when it is missing; pass
 Download and self-host Google Fonts for better performance.
 
 ```typescript
-import * as css from "@eserstack/bundler/css";
+import * as css from "eser/bundler/css";
 
 // Optimize single font
 const result = await css.optimizeGoogleFonts(
@@ -385,7 +381,7 @@ const combined = await css.optimizeMultipleGoogleFonts(
 ### BundlerConfig
 
 ```typescript
-import * as bundler from "@eserstack/bundler";
+import * as bundler from "eser/bundler";
 
 interface BundlerConfig {
   // Named entrypoints (name -> file path)
@@ -436,7 +432,7 @@ interface BundlerConfig {
 ### BundleResult
 
 ```typescript
-import * as bundler from "@eserstack/bundler";
+import * as bundler from "eser/bundler";
 
 interface BundleResult {
   success: boolean;
@@ -455,7 +451,7 @@ interface BundleResult {
 Create custom plugins with resolve, load, and transform hooks:
 
 ```typescript
-import * as bundler from "@eserstack/bundler";
+import * as bundler from "eser/bundler";
 
 const myPlugin: bundler.BundlerPlugin = {
   name: "my-plugin",
@@ -508,7 +504,7 @@ Pre-configured settings for common use cases:
 | `performance` | Maximum optimization for production         |
 
 ```typescript
-import * as bundler from "@eserstack/bundler";
+import * as bundler from "eser/bundler";
 
 // Use preset directly
 const react = bundler.createRolldownWithPreset("react");
@@ -527,7 +523,7 @@ const options = bundler.RolldownPresets.performance();
 Both backends support watch mode for development:
 
 ```typescript
-import * as bundler from "@eserstack/bundler";
+import * as bundler from "eser/bundler";
 
 const backend = bundler.createRolldownBackend();
 
@@ -559,7 +555,7 @@ await watcher.stop();
 Use `browserVersion()` to create target numbers for Lightning CSS:
 
 ```typescript
-import * as css from "@eserstack/bundler/css";
+import * as css from "eser/bundler/css";
 
 // Manual targets
 const targets = {
@@ -575,10 +571,6 @@ css.BrowserTargetPresets.latest(); // Chrome 120+, Firefox 120+, Safari 17+
 ```
 
 ## Upgrading from 4.x
-
-These changes since 4.5.2 need a change in code, commands or files that use this
-package. The [changelog](https://github.com/eser/stack/blob/main/CHANGELOG.md)
-lists the changes in every package.
 
 - The backend on the native runtime bundle API is removed, together with
   `createDenoBundlerBackend`, `DenoBundlerBackend`, `DenoBundlerBackendOptions`

@@ -16,11 +16,11 @@
  */
 
 import type { BundlerPlugin } from "@eserstack/bundler/backends";
-import * as logging from "@eserstack/logging";
+import * as loggers from "@eserstack/logging/logger";
 import * as importMap from "./domain/import-map.ts";
 import type { ResolvedBrowserShimsConfig } from "./types.ts";
 
-const resolverLogger = logging.logger.getLogger([
+const resolverLogger = loggers.getLogger([
   "laroux-bundler",
   "import-map-resolver",
 ]);

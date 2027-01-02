@@ -3,6 +3,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 
@@ -18,25 +19,29 @@ func webCommand(e *env) *clifx.Command {
 		Name:  "web",
 		Short: "Open " + websiteURL + " in the default browser",
 		Run: func(c *clifx.Context) error {
-			program, args := "xdg-open", []string{websiteURL}
-			switch e.goos {
-			case "darwin":
-				program = "open"
-			case "windows":
-				// The first quoted argument to start is the window title.
-				program, args = "cmd", []string{"/c", "start", "", websiteURL}
-			}
-
-			code, err := e.runProcess(c, e, program, args, e.cwd)
-			if err != nil {
-				return fmt.Errorf("open %s: %w", websiteURL, err)
-			}
-
-			if code != 0 {
-				return fmt.Errorf("open %s: %w %d", websiteURL, errBrowserExit, code)
-			}
-
-			return nil
+			return openBrowser(c, e, websiteURL)
 		},
 	}
+}
+
+func openBrowser(ctx context.Context, e *env, url string) error {
+	program, args := "xdg-open", []string{url}
+	switch e.goos {
+	case "darwin":
+		program = "open"
+	case "windows":
+		// The first quoted argument to start is the window title.
+		program, args = "cmd", []string{"/c", "start", "", url}
+	}
+
+	code, err := e.runProcess(ctx, e, program, args, e.cwd)
+	if err != nil {
+		return fmt.Errorf("open %s: %w", url, err)
+	}
+
+	if code != 0 {
+		return fmt.Errorf("open %s: %w %d", url, errBrowserExit, code)
+	}
+
+	return nil
 }

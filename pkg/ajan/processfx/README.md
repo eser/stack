@@ -564,10 +564,6 @@ processfx is designed to be thread-safe:
 
 ## Upgrading from 4.x
 
-These changes since 4.5.2 need a change in code, commands or files that use this
-package. The [changelog](https://github.com/eser/stack/blob/main/CHANGELOG.md)
-lists the changes in every package.
-
 - `Process.Wait` no longer closes `Process.Signal`. Select on `p.Ctx.Done()`
   instead of waiting for the channel to close, and do not close `p.Signal`
   yourself; that only stops signal handling.

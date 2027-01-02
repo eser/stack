@@ -1,17 +1,13 @@
-# 📝 [@eserstack/logging](./)
-
-> **Note:** JSR is frozen at 4.5.x. From 5.0.0, `@eserstack/logging` is
-> published on npm under the same name (`pnpm add @eserstack/logging`); the JSR
-> versions stay available but get no updates.
+# 📝 [eser/logging](./)
 
 > **eserstack Library** — [eser/stack on GitHub](https://github.com/eser/stack)
-> **Install:** `pnpm add @eserstack/logging`
+> **Install:** `pnpm add eser`
 
-`@eserstack/logging` is a hierarchical, category-based logging library with
+`eser/logging` is a hierarchical, category-based logging library with
 context propagation, multiple sinks, filters, and OpenTelemetry integration. It
 is inspired by logtape and runs in TypeScript and JavaScript applications.
 
-Sinks integrate with `@eserstack/streams` for rendering — choose ANSI, Markdown,
+Sinks integrate with `eser/core/streams` for rendering — choose ANSI, Markdown,
 or plain text output by plugging in the appropriate renderer.
 
 ## Features
@@ -21,7 +17,7 @@ or plain text output by plugging in the appropriate renderer.
 - **Context Propagation** - Automatically include request IDs, trace IDs, and
   other context in logs
 - **Multiple Sinks** - Route logs to stdout, writable streams, files, or custom
-  destinations via `@eserstack/streams`
+  destinations via `eser/core/streams`
 - **Filters** - Filter logs by severity, category, properties, or custom logic
 - **OpenTelemetry Integration** - Automatic correlation with distributed traces
 - **OpenTelemetry Severity Levels** - 9 standard severity levels (Trace to
@@ -35,8 +31,8 @@ or plain text output by plugging in the appropriate renderer.
 ## Quick Start
 
 ```typescript
-import * as logging from "@eserstack/logging";
-import * as streams from "@eserstack/streams";
+import * as logging from "eser/logging";
+import * as streams from "eser/core/streams";
 
 // Create an Output with a renderer and sink
 const out = streams.output({
@@ -88,8 +84,8 @@ await requestLogger.debug("Processing request");
 ### Hierarchical Categories
 
 ```typescript
-import * as logging from "@eserstack/logging";
-import * as streams from "@eserstack/streams";
+import * as logging from "eser/logging";
+import * as streams from "eser/core/streams";
 
 const out = streams.output({
   renderer: streams.renderers.ansi(),
@@ -120,8 +116,8 @@ await queryLogger.debug("Executing query: SELECT * FROM users");
 ### Context Propagation
 
 ```typescript
-import * as logging from "@eserstack/logging";
-import * as streams from "@eserstack/streams";
+import * as logging from "eser/logging";
+import * as streams from "eser/core/streams";
 
 const out = streams.output({
   renderer: streams.renderers.ansi(),
@@ -159,7 +155,7 @@ async function handleRequest(req: Request) {
 ### Logger with Properties
 
 ```typescript
-import * as logging from "@eserstack/logging";
+import * as logging from "eser/logging";
 
 const logger = logging.logger.getLogger(["app"]);
 
@@ -178,7 +174,7 @@ every `cause` below it, on the Go backend and on the console fallback alike. An
 `Error` among the extra arguments is written the same way.
 
 ```typescript
-import * as logging from "@eserstack/logging";
+import * as logging from "eser/logging";
 
 const logger = logging.logger.getLogger(["app", "build"]);
 
@@ -197,9 +193,9 @@ and audit records also go as plain text to a file through a writable stream that
 appends each rendered line to `audit.log`.
 
 ```typescript
-import * as logging from "@eserstack/logging";
-import * as streams from "@eserstack/streams";
-import { runtime } from "@eserstack/standards/cross-runtime";
+import * as logging from "eser/logging";
+import * as streams from "eser/core/streams";
+import { runtime } from "eser/core/standards/cross-runtime";
 
 // ANSI-colored output for the terminal
 const terminalOut = streams.output({
@@ -242,8 +238,8 @@ await logging.config.configure({
 ### Filters
 
 ```typescript
-import * as logging from "@eserstack/logging";
-import * as streams from "@eserstack/streams";
+import * as logging from "eser/logging";
+import * as streams from "eser/core/streams";
 
 const out = streams.output({
   renderer: streams.renderers.ansi(),
@@ -263,7 +259,7 @@ await logging.config.configure({
 ### OpenTelemetry Integration
 
 ```typescript
-import * as logging from "@eserstack/logging";
+import * as logging from "eser/logging";
 
 const orderId = "your_order_id";
 // Stands in for your own order handling
@@ -283,7 +279,7 @@ await logging.tracer.withSpan("process-order", async (span) => {
 ### Lazy Evaluation
 
 ```typescript
-import * as logging from "@eserstack/logging";
+import * as logging from "eser/logging";
 
 const logger = logging.logger.getLogger(["app"]);
 
@@ -305,8 +301,8 @@ span formatter returns `Span[]`, and the Output's renderer turns the spans into
 ANSI, Markdown or plain text.
 
 ```typescript
-import * as logging from "@eserstack/logging";
-import * as streams from "@eserstack/streams";
+import * as logging from "eser/logging";
+import * as streams from "eser/core/streams";
 
 // Use a custom span formatter with a plain renderer
 const out = streams.output({
@@ -331,8 +327,8 @@ A string-based formatter (`logging.FormatterFn`) returns one line of text per
 record. Call it from a sink of your own:
 
 ```typescript
-import * as logging from "@eserstack/logging";
-import * as streams from "@eserstack/streams";
+import * as logging from "eser/logging";
+import * as streams from "eser/core/streams";
 
 const out = streams.output({
   renderer: streams.renderers.plain(),
@@ -359,7 +355,7 @@ await logging.config.configure({
 
 ```typescript
 import * as assert from "node:assert/strict";
-import * as logging from "@eserstack/logging";
+import * as logging from "eser/logging";
 
 const { sink, records } = logging.sinks.getRecordCollectorSink();
 
@@ -406,7 +402,7 @@ The library exports these namespaces:
 Configures the logging system with sinks, filters, and loggers.
 
 ```typescript
-import type * as logging from "@eserstack/logging";
+import type * as logging from "eser/logging";
 
 type ConfigureOptions = {
   readonly sinks: logging.SinkConfig; // sinks by name
@@ -432,7 +428,7 @@ Where a record goes:
 - When the category has sinks, a record at or above its level goes to those
   sinks only, after every one of its filters passes it.
 - When the category has no sinks, the record goes to the Go logging backend of
-  `@eserstack/ajan`, or as a line on stderr when the native library is not
+  `eser/ajan`, or as a line on stderr when the native library is not
   available.
 
 `log()` calls the sinks before it returns and does not wait for a sink that
@@ -490,12 +486,12 @@ Runs a function with a category prefix applied to all loggers.
 
 #### `getOutputSink(output, options?): Sink`
 
-Creates a sink that writes log records to a `@eserstack/streams` Output. The
+Creates a sink that writes log records to a `eser/core/streams` Output. The
 Output's renderer determines the final format (ANSI, Markdown, plain text).
 
 ```typescript
-import * as logging from "@eserstack/logging";
-import * as streams from "@eserstack/streams";
+import * as logging from "eser/logging";
+import * as streams from "eser/core/streams";
 
 const out = streams.output({
   renderer: streams.renderers.ansi(),
@@ -550,7 +546,7 @@ Combines filters with AND logic.
 #### `spanFormatter: SpanFormatterFn`
 
 Default span-based formatter. Returns `Span[]` that adapts to any
-`@eserstack/streams` renderer (ANSI colors, Markdown, plain text). Used
+`eser/core/streams` renderer (ANSI colors, Markdown, plain text). Used
 automatically by `getOutputSink()`.
 
 #### `jsonFormatter: FormatterFn`

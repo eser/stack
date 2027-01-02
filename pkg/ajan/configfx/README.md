@@ -599,10 +599,6 @@ To reload, load into a new struct and swap it in.
 
 ## Upgrading from 4.x
 
-These changes since 4.5.2 need a change in code, commands or files that use this
-package. The [changelog](https://github.com/eser/stack/blob/main/CHANGELOG.md)
-lists the changes in every package.
-
 - `Load` returns errors instead of panicking or skipping: a conf-tagged field it
   cannot set (unexported, or behind a nil embedded struct pointer) wraps
   `ErrUnsettableConfigField`; a target that is not a non-nil pointer, or a map

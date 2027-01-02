@@ -1,14 +1,12 @@
 # 🧱 [eser/core/primitives](./)
 
-> Install `eser` for v6. See the [v5 migration guide](../../../docs/migration/v5-to-v6.md).
-
 > **eserstack Foundation** —
 > [eser/stack on GitHub](https://github.com/eser/stack) **Install:**
 > `pnpm add eser`
 
 The type foundation for the eserstack FP ecosystem.
 
-[Working calendars, capacity and graph scheduling](../../../docs/guides/planning.md) in the Eser 6 source tree.
+[Calendars and graph scheduling](#calendars-and-graph-scheduling)
 
 ## Vision
 
@@ -146,3 +144,50 @@ Each module is a namespace on the package root (`primitives.results`,
 
 🔗 For further details, visit the
 [eserstack repository](https://github.com/eser/stack).
+
+## Calendars and graph scheduling
+
+Run the [schedule example](../../../docs/examples/typescript/planning.ts) to calculate
+available minutes and the critical chain. Use one unit throughout a graph.
+Convert local dates to capacity separately.
+
+### Find the next occurrence
+
+Pass a five-field cron expression, `afterMs` and an adapter to `next` from
+`eser/core/calendar`. The result is an epoch millisecond value or null.
+`minimumMs` sets a minimum separation. Use `nextUTC` for UTC without Temporal.
+Named IANA zones need Temporal on the host. A missing local minute is skipped
+and a repeated minute selects the first occurrence. Handle `CalendarError`
+and abort before a call when the result is no longer needed.
+
+### Count capacity
+
+`workingTime` accepts inclusive civil dates and Sunday-first shifts. A shift
+includes its start minute and excludes its end. Overlaps count once. Exclude
+an entire day with `{ start: 0, end: 1440 }`. The answer uses scheduled
+wall-clock minutes even on a DST transition. `capacityPlan` tests allocations
+against an additive, nonnegative capacity function. Its headroom is the
+maximum total amount for the selected allocation. The limit is 512 allocations.
+
+### Read a schedule
+
+`schedule` in `eser/core/graphs` accepts unique IDs and nonnegative durations.
+An FS edge constrains the successor start relative to the predecessor finish.
+SS relates starts, FF relates finishes and SF constrains the successor finish
+relative to the predecessor start. Lag uses the same units as duration.
+
+Read `slack` and `critical` before resource leveling. `leveledStart` serializes
+jobs with the same resource in FIFO topological order. This heuristic may
+leave idle periods. Use `variance` to compare starts and finishes by ID.
+Cycles, unknown endpoints and invalid bounds raise RangeError. See
+[limits and examples](../../../docs/planning-and-transfers.md).
+
+### Set a retry budget
+
+Call `retryDelay` from `eser/core/resilience` with `index` starting at 1.
+With `initialMs: 100`, `capMs: 250` and `retries: 3`, the delays are
+100, 200 and 250 milliseconds. Index 4 returns null. Zero or omitted retries
+allow unlimited retries. An invalid request can throw `RetryError`.
+The caller performs the wait. An optional AbortSignal is checked before
+dispatch and cannot interrupt a running synchronous call. For network
+responses use [HTTP classification](../httpclient/README.md#retry-a-replayable-request).

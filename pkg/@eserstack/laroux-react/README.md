@@ -1,12 +1,8 @@
-# ⚛️ [@eserstack/laroux-react](./)
-
-> **Note:** JSR is frozen at 4.5.x. From 5.0.0, `@eserstack/laroux-react` is
-> published on npm under the same name (`pnpm add @eserstack/laroux-react`); the
-> JSR versions stay available but get no updates.
+# ⚛️ [eser/laroux/react](./)
 
 > **eserstack Product-Candidate** — React integration for laroux ·
 > [eser/stack](https://github.com/eser/stack) **Install:**
-> `pnpm add @eserstack/laroux-react`
+> `pnpm add eser`
 
 React Server Components adapter for laroux.js framework.
 
@@ -23,7 +19,7 @@ laroux server and client bootstrap use its RSC protocol and client parser.
 Render an image and link to another page from a laroux page:
 
 ```tsx
-import * as larouxReact from "@eserstack/laroux-react";
+import * as larouxReact from "eser/laroux/react";
 
 export function HomePage() {
   return (
@@ -51,13 +47,13 @@ export function HomePage() {
 ## Installation
 
 ```bash
-pnpm add @eserstack/laroux-react
+pnpm add eser
 ```
 
 ## Usage
 
 The RSC protocol and client parser are typically used internally by the
-`laroux` commands and `@eserstack/laroux-server`.
+`laroux` commands and `eser/laroux/server`.
 You generally won't need to import them directly unless you're building custom
 tooling. Pages and components import `Link`, `useRouter` and `Image`.
 
@@ -79,7 +75,7 @@ the same rules. `useRouter()` returns `push`, `replace`, `back`, `forward` and
 ```tsx
 "use client";
 
-import * as larouxReact from "@eserstack/laroux-react";
+import * as larouxReact from "eser/laroux/react";
 
 export function BackButton() {
   const router = larouxReact.useRouter();
@@ -102,7 +98,7 @@ those variants of the same path, and `ImageSizes` holds common `sizes` values.
 `ResponsiveImage` wraps the image in an aspect-ratio box:
 
 ```tsx
-import * as larouxReact from "@eserstack/laroux-react";
+import * as larouxReact from "eser/laroux/react";
 
 export function StoryCover(props: { readonly src: string }) {
   return (
@@ -135,7 +131,7 @@ The client parser lives in the `./client` entry point, which the package root
 does not re-export:
 
 ```typescript
-import * as larouxClient from "@eserstack/laroux-react/client";
+import * as larouxClient from "eser/laroux/react/client";
 
 // Hydrate client components from RSC stream
 const RSCTreeRoot = await larouxClient.createFromFetch(fetch("/rsc"));
@@ -154,7 +150,7 @@ React elements come back as themselves. Code in a page calls the action itself;
 this is for custom tooling that posts to `/_rsc`:
 
 ```typescript
-import * as larouxClient from "@eserstack/laroux-react/client";
+import * as larouxClient from "eser/laroux/react/client";
 
 const response = await fetch("/_rsc", {
   method: "POST",
@@ -178,12 +174,12 @@ with `$` with a second `$` in front, and this parser removes it.
 
 ### Span Rendering
 
-Render `@eserstack/streams` Span trees as React elements. The same formatting
+Render `eser/core/streams` Span trees as React elements. The same formatting
 that produces ANSI terminal output or Markdown can produce React components:
 
 ```tsx
-import * as larouxReact from "@eserstack/laroux-react";
-import * as streams from "@eserstack/streams";
+import * as larouxReact from "eser/laroux/react";
+import * as streams from "eser/core/streams";
 
 export function RecipeHeader(props: { readonly name: string }) {
   return (
@@ -199,13 +195,13 @@ Block spans render as HTML elements: a code block as `<pre><code>`, a table as
 `<table>`, a list as `<ul>`, a gauge as a `<meter>` with its percentage, a
 separator as `<hr>` and an alert as a note that names its level in text.
 
-The `reactRenderer()` renderer implements `@eserstack/streams`'s
+The `reactRenderer()` renderer implements `eser/core/streams`'s
 `Renderer<React.ReactElement>` interface — the same interface that `ansi()`,
 `markdown()`, and `plain()` implement for strings:
 
 ```tsx
-import * as larouxReact from "@eserstack/laroux-react";
-import * as streams from "@eserstack/streams";
+import * as larouxReact from "eser/laroux/react";
+import * as streams from "eser/core/streams";
 
 const renderer = larouxReact.reactRenderer();
 const element = renderer.render([
@@ -217,15 +213,15 @@ const element = renderer.render([
 
 ### Running Handlers in Server Components
 
-Use `runFunction()` to run `@eserstack/functions` handlers inside React Server
+Use `runFunction()` to run `eser/core/functions` handlers inside React Server
 Components. A handler that a CLI command runs can fetch data for a web page
 too:
 
 ```tsx
 // src/app/routes/posts/[lang]/page.tsx
-import * as larouxReact from "@eserstack/laroux-react";
-import * as task from "@eserstack/functions/task";
-import * as results from "@eserstack/primitives/results";
+import * as larouxReact from "eser/laroux/react";
+import * as task from "eser/core/functions/task";
+import * as results from "eser/core/primitives/results";
 import * as posts from "../../../../posts.ts";
 
 // Writes progress to ctx.out and returns the data, wherever it runs.
@@ -271,16 +267,16 @@ handle the error.
 
 - `react` ^19.3.0
 - `react-dom` ^19.3.0
-- `@eserstack/laroux` (navigation, image and router helpers, chunk manifest
+- `eser/laroux` (navigation, image and router helpers, chunk manifest
   types)
-- `@eserstack/streams` (Span types, renderers, Output)
-- `@eserstack/functions` (Task, handler execution)
-- `@eserstack/primitives` (Result types)
-- `@eserstack/logging` (client warnings and errors)
+- `eser/core/streams` (Span types, renderers, Output)
+- `eser/core/functions` (Task, handler execution)
+- `eser/core/primitives` (Result types)
+- `eser/logging` (client warnings and errors)
 
 laroux-bundler copies the client bootstrap into the app's `dist/` directory and
 bundles it from there, so its imports resolve from the app: install `react`,
-`react-dom` and `@eserstack/laroux` in the app itself.
+`react-dom` and `eser/laroux` in the app itself.
 
 ## Architecture
 
@@ -290,32 +286,28 @@ server and integrates with the eser stack handler architecture:
 1. **Server**: Renders Server Components to RSC protocol streams
 2. **Client**: Hydrates and renders Client Components in the browser
 3. **Protocol**: Implements RSC wire format for streaming components
-4. **Span Renderer**: Converts `@eserstack/streams` Span trees to React elements
-5. **Function Runner**: Runs `@eserstack/functions` handlers inside server
+4. **Span Renderer**: Converts `eser/core/streams` Span trees to React elements
+5. **Function Runner**: Runs `eser/core/functions` handlers inside server
    components
 
 The client parser and bootstrap log warnings and errors through
-`@eserstack/logging` under the `laroux-bundler` category. Client builds, in
-development and production, replace `@eserstack/logging` with laroux's browser
+`eser/logging` under the `laroux-bundler` category. Client builds, in
+development and production, replace `eser/logging` with laroux's browser
 logger, which keeps the package's logger API (`logger.with(...)` included) and
 writes warnings and errors to the browser console. The app's `browserShims`
-setting can map `@eserstack/logging` to another module.
+setting can map `eser/logging` to another module.
 
 ## Related Packages
 
-- [`@eserstack/laroux`](https://www.npmjs.com/package/@eserstack/laroux) -
+- [`eser/laroux`](../laroux/README.md) -
   Framework-agnostic core utilities (navigation, image, router, config)
 
 ## Documentation
 
-- [npm package](https://www.npmjs.com/package/@eserstack/laroux-react)
+- [npm package](https://www.npmjs.com/package/eser)
 - [React Server Components](https://react.dev/reference/rsc/server-components)
 
 ## Upgrading from 4.x
-
-These changes since 4.5.2 need a change in code, commands or files that use this
-package. The [changelog](https://github.com/eser/stack/blob/main/CHANGELOG.md)
-lists the changes in every package.
 
 - Server action results arrive as an RSC stream (`text/x-component`) instead of
   JSON, and the client bootstrap accepts only that content type. Deploy
@@ -325,7 +317,7 @@ lists the changes in every package.
   body instead:
 
   ```typescript
-  import * as larouxClient from "@eserstack/laroux-react/client";
+  import * as larouxClient from "eser/laroux/react/client";
 
   // Before: const result = await response.json();
   if (response.body !== null) {
@@ -340,7 +332,7 @@ lists the changes in every package.
   `$undefined`, `$NaN`, `$Infinity`, `$-Infinity`, `$-0`; see
   `protocol.RSC_VALUE_TAGS`), and array children are `"$<id>"` references. A
   custom RSC parser strips the extra `$` and decodes the tags, or uses
-  `@eserstack/laroux-react/client`.
+  `eser/laroux/react/client`.
 - `createFromReadableStream` and `createHybridRSCTree` fail every pending chunk
   when the stream fails or ends without it; its Suspense boundary used to wait
   forever. Render an error boundary above Suspense boundaries that stream data.
@@ -361,8 +353,8 @@ lists the changes in every package.
   app that renders `Image` without laroux's bootstrap adds its own error
   listener that reads `data-laroux-fallback`.
 - The client bootstrap that laroux-bundler copies into the build imports
-  `@eserstack/laroux/navigation`, and laroux-react no longer depends on
-  laroux-bundler. Add `@eserstack/laroux` to the app's dependencies.
+  `eser/laroux/navigation`, and laroux-react no longer depends on
+  laroux-bundler. Add `eser/laroux` to the app's dependencies.
 - Client log records carry their fields as logger properties set with
   `with(...)` instead of an `args` attribute. Custom sinks read
   `record.properties` instead of `record.args`.

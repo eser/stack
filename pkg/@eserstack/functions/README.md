@@ -1,14 +1,12 @@
 # ⚡ [eser/core/functions](./)
 
-> Install `eser` for v6. See the [v5 migration guide](../../../docs/migration/v5-to-v6.md).
-
 > **eserstack Foundation** —
 > [eser/stack on GitHub](https://github.com/eser/stack) **Install:**
 > `pnpm add eser`
 
 Higher-level workflow compositions for the eserstack ecosystem.
 
-[Reactors and ordered effects](../../../docs/guides/events.md) in the Eser 6 source tree.
+[Separate decisions from effects](#separate-decisions-from-effects)
 
 ## Vision
 
@@ -903,3 +901,13 @@ const slow = await functions.resources.withTimeout(
 
 🔗 For further details, visit the
 [eserstack repository](https://github.com/eser/stack).
+
+## Separate decisions from effects
+
+In [the reactor example](../../../docs/examples/typescript/reactor.ts), the caller
+owns state. `reactor` from `eser/core/functions` reads wall and monotonic
+clocks once per event. Return a new state and ordered effect descriptions.
+Use wall time for calendar labels and monotonic time for elapsed work.
+`runEffects` awaits each effect before starting the next, checks cancellation
+between effects and propagates failures. Pass its signal to your I/O.
+Feed results back as events when the next transition needs them.

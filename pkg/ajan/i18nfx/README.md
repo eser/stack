@@ -205,10 +205,6 @@ concurrent requests; create it at start-up and share it.
 
 ## Upgrading from 4.x
 
-These changes since 4.5.2 need a change in code, commands or files that use this
-package. The [changelog](https://github.com/eser/stack/blob/main/CHANGELOG.md)
-lists the changes in every package.
-
 - `IsRTL` and `Dir` use the script of the BCP 47 tag, so `he`, `fa`, `ur`,
   `ar-EG`, `dv` and `az-Arab` are right-to-left (only `ar` was). `Localizer.T`
   and `TWithData` return the default locale's text for a message the requested

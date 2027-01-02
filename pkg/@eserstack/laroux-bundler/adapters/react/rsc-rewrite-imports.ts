@@ -8,9 +8,9 @@ import { runtime } from "@eserstack/standards/cross-runtime";
 import * as patterns from "@eserstack/standards/patterns";
 import * as collector from "@eserstack/collector";
 import type { TransformResult } from "./rsc-transform.ts";
-import * as logging from "@eserstack/logging";
+import * as loggers from "@eserstack/logging/logger";
 
-const rewriteLogger = logging.logger.getLogger([
+const rewriteLogger = loggers.getLogger([
   "laroux-bundler",
   "rsc-rewrite-imports",
 ]);

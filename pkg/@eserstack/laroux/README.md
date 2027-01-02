@@ -1,12 +1,8 @@
-# 🌐 [@eserstack/laroux](./)
-
-> **Note:** JSR is frozen at 4.5.x. From 5.0.0, `@eserstack/laroux` is published
-> on npm under the same name (`pnpm add @eserstack/laroux`); the JSR versions
-> stay available but get no updates.
+# 🌐 [eser/laroux](./)
 
 > **eserstack Product-Candidate** — framework-agnostic web core ·
 > [eser/stack](https://github.com/eser/stack) **Install:**
-> `pnpm add @eserstack/laroux`
+> `pnpm add eser`
 
 Framework-agnostic core utilities for **Laroux.js** — a full-stack web framework
 built on React Server Components. This package provides the shared logic used
@@ -14,8 +10,14 @@ across the Laroux ecosystem without any runtime or framework dependencies.
 
 ## 🚀 Quick Start
 
+To preview a folder, run `npx eser laroux dev`. See the
+[CLI guide](../laroux-bin/README.md) for static files, directory listings
+and automatic switching between files and an app.
+
+Use the router in your application code.
+
 ```typescript
-import * as laroux from "@eserstack/laroux";
+import * as laroux from "eser/laroux";
 
 // Navigation analysis: should the client-side router handle this click?
 const analysis = laroux.analyzeNavigation("/about", {
@@ -44,24 +46,24 @@ laroux.isExternalUrl("https://other.com"); // true
 - **Image Optimization** — Responsive images, format detection, srcset building
 - **Configuration** — Default configs for SSR, builds, server, and more
 - **Browser shims**: a browser logger that client bundles use in place of
-  `@eserstack/logging`
+  `eser/logging`
 - **Chunk manifest**: the build output format the bundler, the server and the
   client share
-- **RSC transforms** (`@eserstack/laroux/rsc/transforms`, experimental): the
+- **RSC transforms** (`eser/laroux/rsc/transforms`, experimental): the
   "use client", "use server", island and Defer transforms of laroux R1
-- **Request guard** (`@eserstack/laroux/guard`, experimental): the Fetch
+- **Request guard** (`eser/laroux/guard`, experimental): the Fetch
   Metadata and Origin rules of laroux R1's endpoints
 
 ## 📦 Laroux Ecosystem
 
-`@eserstack/laroux` is the core package in a family of four:
+`eser/laroux` is the core package in a family of four:
 
-| Package                       | Purpose                                               |
-| ----------------------------- | ----------------------------------------------------- |
-| **@eserstack/laroux**         | Framework-agnostic core (this package)                |
-| **@eserstack/laroux-server**  | HTTP server, SSR, and React Server Components runtime |
-| **@eserstack/laroux-react**   | React client runtime, hydration, and protocol         |
-| **@eserstack/laroux-bundler** | Build tooling, CSS, Tailwind, and asset processing    |
+| Package                 | Purpose                                               |
+| ----------------------- | ----------------------------------------------------- |
+| **eser/laroux**         | Framework-agnostic core (this package)                |
+| **eser/laroux/server**  | HTTP server, SSR, and React Server Components runtime |
+| **eser/laroux/react**   | React client runtime, hydration, and protocol         |
+| **eser/laroux/bundler** | Build tooling, CSS, Tailwind, and asset processing    |
 
 ## 📋 Modules
 
@@ -70,7 +72,7 @@ laroux.isExternalUrl("https://other.com"); // true
 Client-side navigation utilities for SPA-style routing.
 
 ```typescript
-import * as laroux from "@eserstack/laroux";
+import * as laroux from "eser/laroux";
 
 // Build link configuration
 const link = laroux.buildLinkConfig({ href: "/dashboard" });
@@ -110,7 +112,7 @@ segments, its bare prefix included: `/docs/[...path]` matches `/docs` and
 same route. laroux-server matches pages and `route.ts` API routes this way.
 
 ```typescript
-import * as laroux from "@eserstack/laroux";
+import * as laroux from "eser/laroux";
 
 const routes: laroux.RouteDefinition[] = [
   { path: "/users/[id]", component: null },
@@ -150,7 +152,7 @@ Pages and layouts receive the request they render for as their `request` prop, a
 is the parser behind `cookies`:
 
 ```typescript
-import * as laroux from "@eserstack/laroux";
+import * as laroux from "eser/laroux";
 
 export function greeting(props: laroux.PageProps): string {
   const name = props.request.cookies.get("display_name");
@@ -170,7 +172,7 @@ browser, HttpOnly cookies included.
 Responsive image utilities for optimized delivery.
 
 ```typescript
-import * as laroux from "@eserstack/laroux";
+import * as laroux from "eser/laroux";
 
 // Build image attributes
 const attrs = laroux.buildImageAttributes({
@@ -216,7 +218,7 @@ format's srcset is inferred from `basePath`.
 Default configuration values for Laroux applications.
 
 ```typescript
-import * as laroux from "@eserstack/laroux";
+import * as laroux from "eser/laroux";
 
 // Access default configurations
 const serverConfig = laroux.DEFAULT_SERVER;
@@ -226,7 +228,7 @@ const imageConfig = laroux.DEFAULT_IMAGES;
 ```
 
 `DEFAULT_BROWSER_SHIMS` lists the modules that client bundles replace, in
-development and production builds alike. `@eserstack/logging` writes through a
+development and production builds alike. `eser/logging` writes through a
 native library a browser cannot load, so it becomes a browser logger with the
 same API: `logger.getLogger(category)` returns a logger with `trace()` through
 `emergency()`, `log()`, `with()` and `getChild()`, records at `Warning` and
@@ -237,7 +239,7 @@ options to change the level or send records to other sinks. Its `context`,
 code does:
 
 ```typescript
-import * as logging from "@eserstack/logging";
+import * as logging from "eser/logging";
 
 const logger = logging.logger.getLogger(["app", "checkout"]);
 
@@ -256,7 +258,7 @@ client reads it to load client components. The types live in this package so the
 three share the format without depending on each other.
 
 ```typescript
-import * as laroux from "@eserstack/laroux";
+import * as laroux from "eser/laroux";
 
 // The chunk files a client component needs, main chunk first
 export function chunksOf(
@@ -274,7 +276,7 @@ export function chunksOf(
 > a minor release until R1 ships. It is framework-internal: laroux-server's
 > build calls it, and apps do not import it.
 
-`@eserstack/laroux/rsc/transforms` turns the modules of an app into the forms
+`eser/laroux/rsc/transforms` turns the modules of an app into the forms
 each build graph needs, on top of the transforms of `@vitejs/plugin-rsc`. Each
 transform takes a module whose TypeScript and JSX are already lowered, the
 ESTree program parsed from it, and the names and resolvers it needs, and
@@ -292,7 +294,7 @@ returns the new code; it reads no files and resolves nothing itself.
 
 ```typescript
 import * as rolldownUtils from "rolldown/utils";
-import * as transforms from "@eserstack/laroux/rsc/transforms";
+import * as transforms from "eser/laroux/rsc/transforms";
 
 const path = "/app/actions.ts";
 const source = '"use server";\nexport async function save() {}\n';
@@ -311,7 +313,7 @@ transforms.analyzeModule(module); // { directive: "use server", ... }
 const server = await transforms.transformServerModule(module, {
   ids,
   register: {
-    module: "@eserstack/laroux/rsc/flight-node",
+    module: "eser/laroux/rsc/flight-node",
     name: "registerServerFunction",
   },
 });
@@ -322,7 +324,8 @@ const browser = await transforms.transformServerReferenceStubs(module, {
     module: "@vitejs/plugin-rsc/vendor/react-server-dom/client.browser",
     name: "createServerReference",
   },
-  callServer: { module: "@eserstack/laroux/browser", name: "callServer" },
+  // Provide the browser transport exported by your application.
+  callServer: { module: "./browser.js", name: "callServer" },
 });
 // server.references and browser.references hold the same ids
 ```
@@ -359,14 +362,14 @@ component or has children or element props, and the import errors of
 > a minor release until R1 ships. It is framework-internal: the rsc entry that
 > laroux-server generates imports it, and apps do not.
 
-`@eserstack/laroux/rsc` is what the rsc graph runs for server functions: the
+`eser/laroux/rsc` is what the rsc graph runs for server functions: the
 reference table, action dispatch, the response envelope, the keyring and
 sealing, the request store, the host port types and the startup checks. The
 Flight runtime is the copy of React's `react-server-dom` that
 `@vitejs/plugin-rsc` vendors, so no webpack package is installed and rolldown
-bundles the graph. `@eserstack/laroux/rsc/flight-node` and
-`@eserstack/laroux/rsc/flight-edge` export it for Node and for Workers; both
-need the `react-server` condition, and `@eserstack/laroux/rsc` itself loads
+bundles the graph. `eser/laroux/rsc/flight-node` and
+`eser/laroux/rsc/flight-edge` export it for Node and for Workers; both
+need the `react-server` condition, and `eser/laroux/rsc` itself loads
 without it. `react` and `react-dom` are peers on `~19.3.1`, the version the
 vendored Flight runtime is built for.
 
@@ -376,9 +379,9 @@ the binding manifest, the client manifest, the page renderer and the
 `x-laroux-build` value):
 
 ```typescript
-import * as flight from "@eserstack/laroux/rsc/flight-node";
-import * as guard from "@eserstack/laroux/guard";
-import * as rsc from "@eserstack/laroux/rsc";
+import * as flight from "eser/laroux/rsc/flight-node";
+import * as guard from "eser/laroux/guard";
+import * as rsc from "eser/laroux/rsc";
 import * as manifests from "./manifests.ts";
 
 const store = rsc.registerRequestStore("rsc");
@@ -456,7 +459,7 @@ canonical base64 of at least 32 bytes, and errors name the kid, never the
 key.
 
 ```typescript
-import * as rsc from "@eserstack/laroux/rsc";
+import * as rsc from "eser/laroux/rsc";
 
 // Runs once per process, or on the first request on Workers.
 export const checkStartup = (
@@ -494,7 +497,7 @@ up; the rsc and ssr graphs each register one.
 > **Experimental.** laroux R1 is built on this entry, and its API may change in
 > a minor release until R1 ships.
 
-`@eserstack/laroux/guard` decides whether an endpoint may serve a request. It
+`eser/laroux/guard` decides whether an endpoint may serve a request. It
 reads the method, the Fetch Metadata headers (`Sec-Fetch-Site`,
 `Sec-Fetch-Mode`, `Sec-Fetch-Dest`), `Origin` and the content type, never the
 body. It holds no state and imports nothing, so dispatch and laroux-server's
@@ -502,7 +505,7 @@ runtime call the same rules. Dispatch runs it after the action id checks and
 before the `onAction` hooks.
 
 ```typescript
-import * as guard from "@eserstack/laroux/guard";
+import * as guard from "eser/laroux/guard";
 
 export const check = (request: Request, actionId: string) => {
   const decision = guard.guardActionRequest(
@@ -717,16 +720,12 @@ for one that trusts cookies alone.
 
 ## Upgrading from 4.x
 
-These changes since 4.5.2 need a change in code, commands or files that use this
-package. The [changelog](https://github.com/eser/stack/blob/main/CHANGELOG.md)
-lists the changes in every package.
-
 - Pages and layouts receive a `request` prop (`PageProps`, `LayoutProps`). Type
   them with the laroux types:
 
   ```typescript
   import type * as React from "react";
-  import type * as laroux from "@eserstack/laroux";
+  import type * as laroux from "eser/laroux";
 
   // Before: export function StoryPage(props: Record<string, unknown>)
   export function StoryPage(props: laroux.PageProps) {
@@ -739,12 +738,12 @@ lists the changes in every package.
   ```
 
 - `matchRoute` and `findMatchingRoute` decode params and let a catch-all match
-  its bare prefix, as in `@eserstack/standards`. Remove your own
+  its bare prefix, as in `eser/core/standards`. Remove your own
   `decodeURIComponent` on params.
 - `buildPictureSources` takes one options object (`PictureSourcesOptions`):
 
   ```typescript
-  import * as laroux from "@eserstack/laroux";
+  import * as laroux from "eser/laroux";
 
   // Before
   laroux.buildPictureSources(basePath, ext, ["avif", "webp"], srcSet, sizes);
@@ -760,14 +759,14 @@ lists the changes in every package.
 - `buildPlaceholderStyles` writes `backgroundImage` as a quoted, escaped
   `url("...")` instead of `url(...)`. Only code that compares the exact string
   changes.
-- `DEFAULT_BROWSER_SHIMS` gives client bundles a real `@eserstack/logging` that
+- `DEFAULT_BROWSER_SHIMS` gives client bundles a real `eser/logging` that
   writes Warning and above to the browser console, instead of a no-op. To keep
   the browser silent, call `config.configure()` with a higher `lowestLevel` in
-  client code, or map `@eserstack/logging` to another module in the app's
+  client code, or map `eser/logging` to another module in the app's
   `browserShims`.
 - The chunk manifest types (`ChunkManifest`, `ComponentChunkInfo`, `FileInfo`)
-  live in `@eserstack/laroux` (root and `./chunk-manifest`);
-  `@eserstack/laroux-bundler` still re-exports them. Before: `ChunkManifest`
+  live in `eser/laroux` (root and `./chunk-manifest`);
+  `eser/laroux/bundler` still re-exports them. Before: `ChunkManifest`
   from laroux-bundler. After: `laroux.ChunkManifest`.
 
 ---

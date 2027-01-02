@@ -25,13 +25,9 @@ import type {
   RSCChunk,
   ServerReference,
 } from "@eserstack/laroux-react/protocol";
-import * as logging from "@eserstack/logging";
+import * as loggers from "@eserstack/logging/logger";
 
-const flightLogger = logging.logger.getLogger([
-  "laroux-server",
-  "react",
-  "flight",
-]);
+const flightLogger = loggers.getLogger(["laroux-server", "react", "flight"]);
 
 /**
  * A node of a React tree as the renderer walks it: an element, props,

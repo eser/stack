@@ -2,7 +2,7 @@
 // API Route Handler for laroux.js
 // Handles file-based API routes (route.ts files)
 
-import * as logging from "@eserstack/logging";
+import * as loggers from "@eserstack/logging/logger";
 import { runtime } from "@eserstack/standards/cross-runtime";
 import type {
   ApiRouteModule,
@@ -12,7 +12,7 @@ import type {
 import * as router from "@eserstack/laroux/router";
 import * as buildModule from "./build-module.ts";
 
-const apiLogger = logging.logger.getLogger(["laroux-server", "api-handler"]);
+const apiLogger = loggers.getLogger(["laroux-server", "api-handler"]);
 
 /**
  * API route definition from the generated registry

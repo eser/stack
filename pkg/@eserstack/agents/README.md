@@ -1,10 +1,6 @@
-# 🤖 [@eserstack/agents](./)
+# 🤖 [eser/ai/agents](./)
 
-> **Note:** JSR is frozen at 4.5.x. From 5.0.0, `@eserstack/agents` is published
-> on npm under the same name (`pnpm add @eserstack/agents`); the JSR versions
-> stay available but get no updates.
-
-`@eserstack/agents` finds interactive coding agents (Claude Code, OpenCode,
+`eser/ai/agents` finds interactive coding agents (Claude Code, OpenCode,
 Codex) on `PATH` and builds the spec to launch one in a terminal pane. The
 terminal multiplexer that runs the pane owns the PTY.
 
@@ -16,7 +12,7 @@ reports its state itself through ACP `session/update` events.
 Look up an adapter and build the spawn spec for it:
 
 ```typescript
-import * as agents from "@eserstack/agents";
+import * as agents from "eser/ai/agents";
 
 const adapter =
   agents.getAgentAdapter("claude-code") ?? agents.defaultAgentAdapter();
@@ -58,7 +54,7 @@ long-running process picks up an agent installed after the first lookup.
 The registry lists them in that order:
 
 ```typescript
-import * as agents from "@eserstack/agents";
+import * as agents from "eser/ai/agents";
 
 agents.listAgentAdapters().map((a) => a.id); // ["claude-code", "opencode", "codex"]
 agents.getAgentAdapter("codex"); // the Codex adapter, or undefined for an unknown id
@@ -71,7 +67,7 @@ agents.defaultAgentAdapter(); // the Claude Code adapter
 names, tried in order:
 
 ```typescript
-import * as agents from "@eserstack/agents";
+import * as agents from "eser/ai/agents";
 
 const aider = agents.createCliAgentAdapter({
   id: "aider",
@@ -88,7 +84,7 @@ const command = await aider.resolveCommand(); // "aider", or null
 ### Binary discovery
 
 ```typescript
-import * as agents from "@eserstack/agents";
+import * as agents from "eser/ai/agents";
 
 await agents.isOnPath("git"); // true when `which git` (`where` on Windows) succeeds
 await agents.resolveFirstOnPath(["claude", "claude-code"]); // first hit, or null
@@ -113,5 +109,5 @@ echo '{"tool_name":"Bash","tool_input":{"command":"git push origin main"}}' |
 - [`noskills`](https://github.com/eser/stack/tree/main/pkg/@eserstack/noskills-bin):
   the orchestrator, whose `invoke-hook pre-tool-use` runs the git guard this
   package once exported
-- [npm package](https://www.npmjs.com/package/@eserstack/agents)
+- [npm package](https://www.npmjs.com/package/eser)
 - [eser/stack on GitHub](https://github.com/eser/stack)

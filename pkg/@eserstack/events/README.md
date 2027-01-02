@@ -1,14 +1,12 @@
 # 📡 [eser/core/events](./)
 
-> Install `eser` for v6. See the [v5 migration guide](../../../docs/migration/v5-to-v6.md).
-
 > **eserstack Foundation** —
 > [eser/stack on GitHub](https://github.com/eser/stack) **Install:**
 > `pnpm add eser`
 
 Type-safe event handling with a fluent API built on top of the DOM EventTarget.
 
-[Reconciliation and projection replay](../../../docs/guides/events.md) in the Eser 6 source tree.
+[Reconcile snapshots and replay events](#reconcile-snapshots-and-replay-events)
 
 ## Features
 
@@ -88,11 +86,24 @@ registry.remove("click", handler);
 | `dispatcher` | Pre-configured global Dispatcher       |
 | `events`     | Factory function for the global system |
 
-## Upgrading from 4.x
+## Reconcile snapshots and replay events
 
-These changes since 4.5.2 need a change in code, commands or files that use this
-package. The [changelog](https://github.com/eser/stack/blob/main/CHANGELOG.md)
-lists the changes in every package.
+Use [the projection example](../../../docs/examples/typescript/events.ts) to compare
+a partial snapshot. `projection.reconcile` from `eser/core/events` takes a
+unique key function, an equality predicate and a removal policy. When
+reading only a time window, permit removals inside that window. Duplicate
+keys throw. Apply the returned creates, updates and removals in your own
+transaction.
+
+### Verify a projection
+
+Pass ordered create, update, erase and delete events to `projection.replay`.
+Check `anomalies` for changes that contradict the previous state, then call
+`projection.drift` with a map keyed by ID. An erased field is ignored until
+a later write restores it. Erasure covers named top-level fields. Supply a
+comparator for nested values because the default is `Object.is`.
+
+## Upgrading from 4.x
 
 - The `default` export (the global `events` factory) is removed from the package
   root and from `eser/core/events/events`. Use the namespace import:

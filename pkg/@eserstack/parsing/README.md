@@ -1,13 +1,9 @@
-# 〰️ [@eserstack/parsing](./)
-
-> **Note:** JSR is frozen at 4.5.x. From 5.0.0, `@eserstack/parsing` is
-> published on npm under the same name (`pnpm add @eserstack/parsing`); the JSR
-> versions stay available but get no updates.
+# 〰️ [eser/core/parsing](./)
 
 > **eserstack Library** — [eser/stack on GitHub](https://github.com/eser/stack)
-> **Install:** `pnpm add @eserstack/parsing`
+> **Install:** `pnpm add eser`
 
-`@eserstack/parsing` is a parsing library for analyzing and tokenizing strings.
+`eser/core/parsing` is a parsing library for analyzing and tokenizing strings.
 While it includes a lexer component, its capabilities extend beyond simple
 lexing, providing a flexible and efficient way to parse strings into meaningful
 tokens or an abstract syntax tree.
@@ -24,7 +20,7 @@ programming languages to understanding natural language.
 A tokenizer is a crucial component in compilers and interpreters. It reads the
 input of raw text and breaks it down into a series of tokens, which are
 sequences of characters with a known meaning. The lexer included in
-`@eserstack/parsing` is designed to be both efficient and versatile, making it
+`eser/core/parsing` is designed to be both efficient and versatile, making it
 suitable for a wide range of input sources.
 
 ### Parser
@@ -45,7 +41,7 @@ used extensively in compilers and source code analysis tools.
 
 ## 🛠 Usage
 
-Here you'll find a list of features provided by `@eserstack/parsing` along with
+Here you'll find a list of features provided by `eser/core/parsing` along with
 brief descriptions and usage examples.
 
 ### Tokenizing from source
@@ -53,7 +49,7 @@ brief descriptions and usage examples.
 **Basic usage:**
 
 ```typescript
-import * as parsing from "@eserstack/parsing";
+import * as parsing from "eser/core/parsing";
 
 const lexer = new parsing.Tokenizer(
   parsing.createTokenizerState(parsing.simpleTokens),
@@ -72,7 +68,7 @@ ones from `simpleTokens`, so `<<` becomes one `T_SHIFT_LEFT` token instead of
 two `T_IS_SMALLER` tokens:
 
 ```typescript
-import * as parsing from "@eserstack/parsing";
+import * as parsing from "eser/core/parsing";
 
 const tokens: parsing.TokenDefinitions = {
   T_SHIFT_LEFT: "<<",
@@ -96,7 +92,7 @@ piped through a `TextDecoderStream`. A token that a pattern function matches may
 span two chunks:
 
 ```typescript
-import * as parsing from "@eserstack/parsing";
+import * as parsing from "eser/core/parsing";
 
 const input = ReadableStream.from(["const total", " = 1 + 2;"]);
 

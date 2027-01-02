@@ -12,13 +12,13 @@
 
 import { runtime } from "@eserstack/standards/cross-runtime";
 import * as collector from "@eserstack/collector";
-import * as logging from "@eserstack/logging";
+import * as loggers from "@eserstack/logging/logger";
 import * as copyPath from "./copy-path.ts";
 
 // Pattern to ignore node_modules and hidden directories
 const IGNORE_PATTERN = /(?:node_modules|\/\.|\\\.)/;
 
-const validatorLogger = logging.logger.getLogger([
+const validatorLogger = loggers.getLogger([
   "laroux-bundler",
   "build-validator",
 ]);

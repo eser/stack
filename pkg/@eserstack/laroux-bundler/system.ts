@@ -9,7 +9,7 @@
 
 import * as crossRuntime from "@eserstack/standards/cross-runtime";
 import type { FsWatcher } from "@eserstack/standards/cross-runtime";
-import * as logging from "@eserstack/logging";
+import * as loggers from "@eserstack/logging/logger";
 import * as directiveAnalysis from "./domain/directive-analysis.ts";
 import * as patterns from "@eserstack/standards/patterns";
 import * as serverActionTransform from "./domain/server-action-transform.ts";
@@ -45,7 +45,7 @@ import * as settings from "./config.ts";
 import * as cssModules from "./css-modules.ts";
 import * as serverExternalsPlugin from "./server-externals-plugin.ts";
 
-const buildLogger = logging.logger.getLogger(["laroux-bundler", "build"]);
+const buildLogger = loggers.getLogger(["laroux-bundler", "build"]);
 
 // Constants
 const MANIFEST_FILENAME = "manifest.json";

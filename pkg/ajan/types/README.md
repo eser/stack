@@ -222,10 +222,6 @@ between goroutines the way you would share an `int64` or a `float64`.
 
 ## Upgrading from 4.x
 
-These changes since 4.5.2 need a change in code, commands or files that use this
-package. The [changelog](https://github.com/eser/stack/blob/main/CHANGELOG.md)
-lists the changes in every package.
-
 - `MetricInt` `UnmarshalText` and `UnmarshalJSON` return an error wrapping
   `ErrMetricIntOutOfRange` for values outside int64, NaN and Inf.
 

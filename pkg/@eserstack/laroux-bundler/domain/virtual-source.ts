@@ -10,12 +10,12 @@
 
 import { runtime } from "@eserstack/standards/cross-runtime";
 import * as patterns from "@eserstack/standards/patterns";
-import * as logging from "@eserstack/logging";
+import * as loggers from "@eserstack/logging/logger";
 
 // Pattern to ignore node_modules and hidden files
 const IGNORE_PATTERN = /(?:node_modules|\/\.|^\.|\\\.)/;
 
-const vsLogger = logging.logger.getLogger(["laroux-bundler", "virtual-source"]);
+const vsLogger = loggers.getLogger(["laroux-bundler", "virtual-source"]);
 
 export const VIRTUAL_SRC_DIR = "_bundle_src";
 

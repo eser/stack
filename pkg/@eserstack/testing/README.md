@@ -1,11 +1,7 @@
-# 🧪 [@eserstack/testing](./)
-
-> **Note:** JSR is frozen at 4.5.x. From 5.0.0, `@eserstack/testing` is
-> published on npm under the same name (`pnpm add @eserstack/testing`); the JSR
-> versions stay available but get no updates.
+# 🧪 [eser/core/testing](./)
 
 > **eserstack Library** — [eser/stack on GitHub](https://github.com/eser/stack)
-> **Install:** `pnpm add @eserstack/testing`
+> **Install:** `pnpm add eser`
 
 Testing utilities for mocking HTTP servers, filesystems, and managing temporary
 directories.
@@ -21,7 +17,7 @@ directories.
 ### Mock HTTP Server
 
 ```typescript
-import * as testing from "@eserstack/testing";
+import * as testing from "eser/core/testing";
 
 const server = new testing.fakeServer.FakeServer((req) => {
   if (req.url.endsWith("/api/users")) {
@@ -37,7 +33,7 @@ const users = await response.json();
 ### Mock Filesystem
 
 ```typescript
-import * as testing from "@eserstack/testing";
+import * as testing from "eser/core/testing";
 
 const fs = testing.fakeFs.createFakeFs({
   "/app/config.json": '{"port": 3000}',
@@ -55,8 +51,8 @@ for await (const entry of fs.walk("/app/src")) {
 ### Temporary Directory
 
 ```typescript
-import * as testing from "@eserstack/testing";
-import { runtime } from "@eserstack/standards/cross-runtime";
+import * as testing from "eser/core/testing";
+import { runtime } from "eser/core/standards/cross-runtime";
 
 // Automatic cleanup with await using
 await using temp = await testing.tempDir.withTmpDir();

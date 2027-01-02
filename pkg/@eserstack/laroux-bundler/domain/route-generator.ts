@@ -4,11 +4,11 @@
 // the scanned route files
 
 import * as crossRuntime from "@eserstack/standards/cross-runtime";
-import * as logging from "@eserstack/logging";
+import * as loggers from "@eserstack/logging/logger";
 import * as patterns from "@eserstack/standards/patterns";
 import type { ScannedRoute, ScanResult } from "./route-scanner.ts";
 
-const generatorLogger = logging.logger.getLogger([
+const generatorLogger = loggers.getLogger([
   "laroux-bundler",
   "route-generator",
 ]);

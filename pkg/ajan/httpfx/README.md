@@ -572,10 +572,6 @@ HTTP/2 is off.
 
 ## Upgrading from 4.x
 
-These changes since 4.5.2 need a change in code, commands or files that use this
-package. The [changelog](https://github.com/eser/stack/blob/main/CHANGELOG.md)
-lists the changes in every package.
-
 - `httpfx.NewRouter(path string)` is `NewRouter(logger *logfx.Logger)` and
   panics on a nil logger. `Router.GetPath` and `Router.Group` are removed; a
   prefix passed to `NewRouter` was never applied. Write the full path in every

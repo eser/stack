@@ -7,16 +7,13 @@
  */
 
 import { runtime } from "@eserstack/standards/cross-runtime";
-import * as logging from "@eserstack/logging";
+import * as loggers from "@eserstack/logging/logger";
 import * as css from "@eserstack/bundler/css";
 import type { CssModuleResult as EserCssModuleResult } from "@eserstack/bundler/css";
 import type { CssPlugin, CssPluginContext } from "./domain/css-plugin.ts";
 import type { BuildCache } from "./domain/build-cache.ts";
 
-const cssModulesLogger = logging.logger.getLogger([
-  "laroux-bundler",
-  "css-modules",
-]);
+const cssModulesLogger = loggers.getLogger(["laroux-bundler", "css-modules"]);
 
 // Re-export types for backward compatibility
 export type CSSModuleResult = EserCssModuleResult;

@@ -2,12 +2,6 @@
   "schemaVersion": 1,
   "tasks": [
     {
-      "task": "Migrate a v5 import",
-      "entry": "eser",
-      "guide": "docs/migration/v5-to-v6.md",
-      "example": "docs/examples/typescript/start.ts"
-    },
-    {
       "task": "Find public workspace packages",
       "entry": "eser/codebase/workspace-discovery",
       "guide": "docs/guides/workspaces.md",
@@ -66,6 +60,12 @@
       "entry": "github.com/eser/stack/pkg/ajan",
       "guide": "docs/guides/go.md",
       "example": "docs/examples/go/planning_test.go"
+    },
+    {
+      "task": "Replace a scoped package import",
+      "entry": "eser",
+      "guide": "docs/migration/v5-to-v6.md",
+      "example": "docs/examples/typescript/start.ts"
     }
   ],
   "modules": {
@@ -984,6 +984,7 @@
     "github.com/eser/stack/pkg/ajan/shellfx/pty": "pkg/ajan/shellfx/pty",
     "github.com/eser/stack/pkg/ajan/shellfx/tui": "pkg/ajan/shellfx/tui",
     "github.com/eser/stack/pkg/ajan/skillsfx": "pkg/ajan/skillsfx",
+    "github.com/eser/stack/pkg/ajan/staticfx": "pkg/ajan/staticfx",
     "github.com/eser/stack/pkg/ajan/streamfx": "pkg/ajan/streamfx",
     "github.com/eser/stack/pkg/ajan/testingfx": "pkg/ajan/testingfx",
     "github.com/eser/stack/pkg/ajan/types": "pkg/ajan/types",

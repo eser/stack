@@ -1,7 +1,5 @@
 # 🔐 [eser/core/config](./)
 
-> Install `eser` for v6. See the [v5 migration guide](../../../docs/migration/v5-to-v6.md).
-
 > **eserstack Library** — [eser/stack on GitHub](https://github.com/eser/stack)
 > **Install:** `pnpm add eser`
 
@@ -9,7 +7,7 @@
 environment variables, a practice based on **The 12-Factor App** methodology
 which recommends separating configuration from code.
 
-[File loader and parser selection](../../../docs/guides/workspaces.md) in the Eser 6 source tree.
+[Load configuration files](#load-configuration-files)
 
 ## 🚀 Getting Started with Environment Variables (ENV)
 
@@ -120,11 +118,15 @@ const options = await dotenv.configure<Options>((reader, acc) => {
 }, {});
 ```
 
-## Upgrading from 4.x
+## Load configuration files
 
-These changes since 4.5.2 need a change in code, commands or files that use this
-package. The [changelog](https://github.com/eser/stack/blob/main/CHANGELOG.md)
-lists the changes in every package.
+The [file loader](./file/loader.ts) delegates file
+discovery and JSON or JSONC parsing to Go. It can call host parsers for richer
+YAML and TOML values. A malformed file can raise `ConfigParseError` with the
+path, format and cause. Keep these details out of user-facing errors if paths
+are sensitive. Test your fallback choices with the same inputs used in production.
+
+## Upgrading from 4.x
 
 - dotenv `load()`, `configure()` and `parseEnvFromFile()` read values as written
   instead of running `decodeURIComponent` over them, and a lone `%` no longer

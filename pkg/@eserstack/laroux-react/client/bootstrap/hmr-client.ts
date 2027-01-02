@@ -139,7 +139,20 @@ export function initializeHMR(): void {
             delayMs: delay,
           })
           .debug("Reconnecting...");
-        setTimeout(connect, delay);
+        // The dev supervisor may have switched to a static directory.
+        setTimeout(() => {
+          void fetch("/", {
+            method: "HEAD",
+            cache: "no-store",
+            headers: { "X-Eser-Reload": "1" },
+          }).then((response) => {
+            if (response.headers.has("X-Eser-Static")) {
+              globalThis.location.reload();
+            } else {
+              connect();
+            }
+          }, connect);
+        }, delay);
       } else {
         hmrLogger.warn(
           "Max reconnect attempts reached. Please reload manually.",

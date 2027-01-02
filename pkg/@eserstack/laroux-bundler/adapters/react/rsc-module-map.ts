@@ -13,12 +13,9 @@ import type {
   ModuleMap as BaseModuleMap,
 } from "@eserstack/bundler";
 import type { ClientComponent } from "./rsc-analyze.ts";
-import * as logging from "@eserstack/logging";
+import * as loggers from "@eserstack/logging/logger";
 
-const moduleMapLogger = logging.logger.getLogger([
-  "laroux-bundler",
-  "rsc-module-map",
-]);
+const moduleMapLogger = loggers.getLogger(["laroux-bundler", "rsc-module-map"]);
 
 // Re-export base types for backward compatibility
 export type { BaseModuleEntry, BaseModuleMap };

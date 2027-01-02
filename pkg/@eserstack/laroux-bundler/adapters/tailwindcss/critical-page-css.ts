@@ -10,10 +10,10 @@
  * @see https://tailwindcss.com/docs/functions-and-directives#layer
  */
 
-import * as logging from "@eserstack/logging";
+import * as loggers from "@eserstack/logging/logger";
 import * as criticalCssConfig from "./critical-css-config.ts";
 
-const criticalPageCssLogger = logging.logger.getLogger([
+const criticalPageCssLogger = loggers.getLogger([
   "laroux-bundler",
   "critical-page-css",
 ]);

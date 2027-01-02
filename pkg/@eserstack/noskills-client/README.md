@@ -1,13 +1,9 @@
-# 🔌 [@eserstack/noskills-client](./)
-
-> **Note:** JSR is frozen at 4.5.x. From 5.0.0, `@eserstack/noskills-client` is
-> published on npm under the same name (`pnpm add @eserstack/noskills-client`);
-> the JSR versions stay available but get no updates.
+# 🔌 [eser/noskills](./)
 
 > **eserstack Tool** · [eser/stack on GitHub](https://github.com/eser/stack) ·
-> **Install:** `pnpm add @eserstack/noskills-client`
+> **Install:** `pnpm add eser`
 
-`@eserstack/noskills-client` connects a browser app or a script to a running
+`eser/noskills` connects a browser app or a script to a running
 [`noskills-server`](../../../cmd/noskills-server/README.md) daemon.
 `NoskillsClient` calls the daemon's REST API: PIN login, projects, sessions and
 Web Push subscriptions. `attachSession` opens a WebTransport stream to one
@@ -20,7 +16,7 @@ Log in with the daemon's PIN, start a session in a registered project and print
 the events it sends:
 
 ```typescript
-import * as noskillsClient from "@eserstack/noskills-client";
+import * as noskillsClient from "eser/noskills";
 
 const config = { baseUrl: "https://localhost:4433" };
 const client = noskillsClient.createNoskillsClient(config);
@@ -90,7 +86,7 @@ cancelled call rejects with the signal's reason. Give a large repository more
 time to clone:
 
 ```typescript
-import * as noskillsClient from "@eserstack/noskills-client";
+import * as noskillsClient from "eser/noskills";
 
 const client = noskillsClient.createNoskillsClient({
   baseUrl: "https://localhost:4433",
@@ -128,7 +124,7 @@ cancels it while it connects; once the session is attached, end it with
 Answer the agent's permission requests as they arrive:
 
 ```typescript
-import * as noskillsClient from "@eserstack/noskills-client";
+import * as noskillsClient from "eser/noskills";
 
 const session = await noskillsClient.attachSession(
   { baseUrl: "https://localhost:4433", token: "your_token" },
@@ -182,7 +178,7 @@ Pass the `lastSeq` of the previous session as `afterSeq`, and the daemon skips
 the events you already received:
 
 ```typescript
-import * as noskillsClient from "@eserstack/noskills-client";
+import * as noskillsClient from "eser/noskills";
 
 const config = { baseUrl: "https://localhost:4433", token: "your_token" };
 const first = await noskillsClient.attachSession(
@@ -241,16 +237,12 @@ next fingerprint, which you would pass to
 
 ## Upgrading from 4.x
 
-These changes since 4.5.2 need a change in code, commands or files that use this
-package. The [changelog](https://github.com/eser/stack/blob/main/CHANGELOG.md)
-lists the changes in every package.
-
 - `storeCertFingerprint` and `loadCertFingerprint` take the daemon's base URL.
   Entries cached under the old `active` key are not read; the next attach
   fetches the fingerprint again:
 
   ```typescript
-  import * as noskillsClient from "@eserstack/noskills-client";
+  import * as noskillsClient from "eser/noskills";
 
   // Before: await noskillsClient.storeCertFingerprint(fingerprint);
   await noskillsClient.storeCertFingerprint(
@@ -280,7 +272,7 @@ lists the changes in every package.
 - [eser/stack on GitHub](https://github.com/eser/stack)
 - [`noskills-server`](../../../cmd/noskills-server/README.md): the daemon this
   client talks to
-- [`@eserstack/webtransport`](../webtransport/README.md): the WebTransport
+- [`eser/core/webtransport`](../webtransport/README.md): the WebTransport
   client `attachSession` uses
 - [`muxfx`](../../ajan/muxfx/README.md): the Go multiplexer whose protocol
   rides inside `mux` events and commands

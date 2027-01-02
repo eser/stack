@@ -218,7 +218,12 @@ export const runBuild = async (
 
   out.writeln(span.cyan("\n📦 Building for production...\n"));
 
-  const logging = await import("@eserstack/logging");
+  const [logging, loggers, logConfig, logSinks] = await Promise.all([
+    import("@eserstack/standards/logging"),
+    import("@eserstack/logging/logger"),
+    import("@eserstack/logging/config"),
+    import("@eserstack/logging/sinks"),
+  ]);
   const crossRuntime = await import("@eserstack/standards/cross-runtime");
   const runtime = crossRuntime.runtime;
 
@@ -237,9 +242,9 @@ export const runBuild = async (
     renderer: streams.renderers.ansi(),
     sink: options.logSink ?? streams.sinks.stdout(),
   });
-  await logging.config.configure({
+  await logConfig.configure({
     sinks: {
-      console: logging.sinks.getOutputSink(loggingOut),
+      console: logSinks.getOutputSink(loggingOut),
     },
     loggers: [
       {
@@ -255,7 +260,7 @@ export const runBuild = async (
     import("../config/load-config.ts"),
   ]);
 
-  const bundlerLogger = logging.logger.getLogger(["laroux-bundler", "cli"]);
+  const bundlerLogger = loggers.getLogger(["laroux-bundler", "cli"]);
 
   const baseConfig = await loadConfig.loadConfig(projectRoot);
 
@@ -291,7 +296,7 @@ export const runBuild = async (
   });
   const buildResult = await system.build(context);
 
-  await logging.config.reset();
+  await logConfig.reset();
   // The log lines reach the output's sink asynchronously; they are all there
   // before the build reports its result.
   await loggingOut.flush();

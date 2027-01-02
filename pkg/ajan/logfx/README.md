@@ -520,10 +520,6 @@ change the handler without locking.
 
 ## Upgrading from 4.x
 
-These changes since 4.5.2 need a change in code, commands or files that use this
-package. The [changelog](https://github.com/eser/stack/blob/main/CHANGELOG.md)
-lists the changes in every package.
-
 - `Logger.EnableOTLP` and the `OTLPConnectionResource` and `OTLPLogExporter`
   interfaces moved to the `logfx/otlp` package, so that logfx links no
   OpenTelemetry SDK. Before: `logger.EnableOTLP(resource)`. After:

@@ -1,7 +1,5 @@
 # 📨 [eser/core/httpclient](./)
 
-> Install `eser` for v6. See the [v5 migration guide](../../../docs/migration/v5-to-v6.md).
-
 `eser/core/httpclient` is an HTTP client for services and CLIs that talk to
 remote APIs. It wraps `fetch` with a base URL, a timeout on every request,
 retries with exponential backoff, rate-limit headers, request and response
@@ -11,7 +9,7 @@ comes in two styles: one that throws, and one that returns a `Result` for
 
 Install it with `pnpm add eser`.
 
-[Bounded response classification](../../../docs/guides/http.md) in the Eser 6 source tree.
+[Retry a replayable request](#retry-a-replayable-request)
 
 ## Quick Start
 
@@ -279,11 +277,20 @@ options use the Go bridge's field names, such as `timeoutMs`, `retryEnabled` and
 
 For tests, pass `fetchFn` to replace `fetch`.
 
-## Upgrading from 4.x
+## Retry a replayable request
 
-These changes since 4.5.2 need a change in code, commands or files that use this
-package. The [changelog](https://github.com/eser/stack/blob/main/CHANGELOG.md)
-lists the changes in every package.
+Use `requestWithPolicy` from `eser/core/httpclient` with a fresh request
+factory and an AbortSignal. The classifier sees the status and a preview of
+at most 4,096 bytes. Inspecting a streaming response may block until the
+prefix fills or the body ends. Choose `return`, `retry` or `default`. Default
+retries 429 and server errors. Inspect a provider-specific reason before
+retrying 403. Retry-After accepts seconds or a date and is capped by
+`maxDelayMs`. Supply an abortable wait and clock. The last attempt returns
+its response. Read or cancel that body. Transport failures propagate.
+
+[Run the HTTP example](../../../docs/examples/typescript/http.ts).
+
+## Upgrading from 4.x
 
 - `request()` and `requestStream()` use `fetch` like the other methods instead
   of switching to the Go client when `eser/ajan` loads. Pass

@@ -17,9 +17,9 @@
  * like .text-white, .bg-primary-600, etc.
  */
 
-import * as logging from "@eserstack/logging";
+import * as loggers from "@eserstack/logging/logger";
 
-const criticalUniversalCssLogger = logging.logger.getLogger([
+const criticalUniversalCssLogger = loggers.getLogger([
   "laroux-bundler",
   "critical-universal-css",
 ]);

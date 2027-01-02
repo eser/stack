@@ -346,6 +346,15 @@ nodeTest.test(
 
       assert.assertStringIncludes(html, "/client.js?v=rebuilt");
       assert.assertEquals(html.includes("?v=started"), false);
+      assert.assertStringIncludes(html, '"hmrEnabled":false');
+
+      const dev = server.createHandler({
+        ...makeDeps(root),
+        bundler: rebuiltBundler,
+        hmrManager: new hmrManager.HMRManager(),
+      });
+      const page = await dev(new Request("http://localhost/"));
+      assert.assertStringIncludes(await page.text(), '"hmrEnabled":true');
     } finally {
       await runtime.fs.remove(root, { recursive: true });
     }

@@ -18,7 +18,7 @@ import type {
   FileInfo,
 } from "../../domain/chunk-manifest.ts";
 import { runtime } from "@eserstack/standards/cross-runtime";
-import * as logging from "@eserstack/logging";
+import * as loggers from "@eserstack/logging/logger";
 import * as larouxConfig from "@eserstack/laroux/config";
 import type { ResolvedBrowserShimsConfig } from "@eserstack/laroux/config";
 import * as bundler from "../../domain/bundler.ts";
@@ -27,10 +27,7 @@ import * as importMapResolverPlugin from "../../import-map-resolver-plugin.ts";
 import * as backends from "@eserstack/bundler/backends";
 import type { BundlerConfig } from "@eserstack/bundler/backends";
 
-const runtimeLogger = logging.logger.getLogger([
-  "laroux-bundler",
-  "runtime-bundler",
-]);
+const runtimeLogger = loggers.getLogger(["laroux-bundler", "runtime-bundler"]);
 
 /**
  * Configuration required by runtime bundler

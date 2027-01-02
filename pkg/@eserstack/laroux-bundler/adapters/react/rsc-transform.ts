@@ -6,12 +6,9 @@
 
 import { runtime } from "@eserstack/standards/cross-runtime";
 import type { ClientComponent } from "./rsc-analyze.ts";
-import * as logging from "@eserstack/logging";
+import * as loggers from "@eserstack/logging/logger";
 
-const transformLogger = logging.logger.getLogger([
-  "laroux-bundler",
-  "rsc-transform",
-]);
+const transformLogger = loggers.getLogger(["laroux-bundler", "rsc-transform"]);
 
 export type TransformResult = {
   originalPath: string;

@@ -1,18 +1,14 @@
-# 🧱 [@eserstack/fp](./)
-
-> **Note:** JSR is frozen at 4.5.x. From 5.0.0, `@eserstack/fp` is published on
-> npm under the same name (`pnpm add @eserstack/fp`); the JSR versions stay
-> available but get no updates.
+# 🧱 [eser/core/fp](./)
 
 > **eserstack Foundation** —
 > [eser/stack on GitHub](https://github.com/eser/stack) **Install:**
-> `pnpm add @eserstack/fp`
+> `pnpm add eser`
 
 Pure functional combinators for the eserstack ecosystem.
 
 ## Vision
 
-`@eserstack/fp` is the **transformation layer** — every function is pure, takes
+`eser/core/fp` is the **transformation layer** — every function is pure, takes
 data in, returns new data out. Like Lodash/Ramda for the `@eser` type system.
 All functions are deterministic, side-effect-free, and independently importable.
 
@@ -20,35 +16,35 @@ All functions are deterministic, side-effect-free, and independently importable.
 
 - **Pure functions only.** Same input always produces the same output, no side
   effects, no mutation.
-- **Operates on primitives.** Types come from `@eserstack/primitives` — this
+- **Operates on primitives.** Types come from `eser/core/primitives` — this
   package provides the operations to work with them.
 - **Single-step transformations.** Each function does one thing:
   `map(result, fn)` transforms a value, `match(result, handlers)` pattern
-  matches. For multi-step workflows, see `@eserstack/functions`.
+  matches. For multi-step workflows, see `eser/core/functions`.
 - **Independently importable.** Every function lives in its own subpath — import
   only what you use.
 
 ## How It Fits
 
 ```
-@eserstack/primitives  →  @eserstack/fp  →  @eserstack/functions
+eser/core/primitives  →  eser/core/fp  →  eser/core/functions
    (types +          (this package)  (higher-level
     constructors)     pure FP         compositions)
                       combinators)
 ```
 
-- **vs `@eserstack/primitives`**: Primitives defines `Result<T, E>` — fp gives
+- **vs `eser/core/primitives`**: Primitives defines `Result<T, E>` — fp gives
   you `map`, `flatMap`, `match` to work with it.
-- **vs `@eserstack/functions`**: fp is `map(result, fn)` — one step. Functions
+- **vs `eser/core/functions`**: fp is `map(result, fn)` — one step. Functions
   is `run(function*() { ... })` — many steps composed into workflows.
 
 ## Result Combinators
 
 ```typescript
-import * as primitives from "@eserstack/primitives";
+import * as primitives from "eser/core/primitives";
 
 const data = '{"name":"eser"}';
-const url = "https://www.npmjs.com/package/@eserstack/fp";
+const url = "https://www.npmjs.com/package/eser";
 
 // Transform values
 const doubled = primitives.results.map(primitives.results.ok(21), (x) => x * 2); // ok(42)
@@ -92,7 +88,7 @@ const first = primitives.results.any([
 ## Option Combinators
 
 ```typescript
-import * as primitives from "@eserstack/primitives";
+import * as primitives from "eser/core/primitives";
 
 const maybeValue: number | null = 21;
 
@@ -135,8 +131,8 @@ const pair = primitives.options.zip(
 Thread a value through a sequence of transformations, left to right:
 
 ```typescript
-import * as fp from "@eserstack/fp";
-import * as primitives from "@eserstack/primitives";
+import * as fp from "eser/core/fp";
+import * as primitives from "eser/core/primitives";
 
 // pipe(value, f1, f2, ...) → result
 const result = fp.pipe(
@@ -155,7 +151,7 @@ Full type inference with overloads for 1–9 steps.
 Compose functions left to right (previously named `pipe`):
 
 ```typescript
-import * as fp from "@eserstack/fp";
+import * as fp from "eser/core/fp";
 
 const slugify = fp.flow(
   (x: string) => x.toLowerCase(),
@@ -189,18 +185,14 @@ All immutable, all pure — arrays, objects, and more:
 
 ## Upgrading from 4.x
 
-These changes since 4.5.2 need a change in code, commands or files that use this
-package. The [changelog](https://github.com/eser/stack/blob/main/CHANGELOG.md)
-lists the changes in every package.
-
 - The default export of every module is removed. Use the namespace import of the
   package root:
 
   ```typescript
   // Before
-  import curry from "@eserstack/fp/curry";
+  import curry from "eser/core/fp/curry";
   // After
-  import * as fp from "@eserstack/fp";
+  import * as fp from "eser/core/fp";
 
   const greet = fp.curry(
     (greeting: string, name: string) => `${greeting} ${name}`,

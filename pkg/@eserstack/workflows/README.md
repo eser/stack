@@ -1,13 +1,9 @@
-# ⚡ [@eserstack/workflows](./)
-
-> **Note:** JSR is frozen at 4.5.x. From 5.0.0, `@eserstack/workflows` is
-> published on npm under the same name (`pnpm add @eserstack/workflows`); the
-> JSR versions stay available but get no updates.
+# ⚡ [eser/workflows](./)
 
 > **eserstack Tool** — [eser/stack on GitHub](https://github.com/eser/stack)
-> **Install:** `pnpm add @eserstack/workflows`
+> **Install:** `pnpm add eser`
 
-`@eserstack/workflows` is an event-driven workflow engine for running tool
+`eser/workflows` is an event-driven workflow engine for running tool
 pipelines. Define workflows declaratively in YAML or build them programmatically
 with the builder API.
 
@@ -36,7 +32,7 @@ workflows:
   - id: default
     on: [precommit, prepush]
     steps:
-      # Built-in validation tools (from @eserstack/codebase)
+      # Built-in validation tools (from eser/codebase)
       - validate-eof
       - validate-json:
           exclude: ["tsconfig.json"]
@@ -61,13 +57,13 @@ workflows:
 ## 🏗 Builder API
 
 Build workflows programmatically without YAML. The package root
-(`@eserstack/workflows`) is the standalone CLI, so the library API is imported
-from `@eserstack/workflows/mod`:
+(`eser/workflows`) is the standalone CLI, so the library API is imported
+from `eser/workflows/mod`:
 
 ```ts
-import * as workflows from "@eserstack/workflows/mod";
-import * as functions from "@eserstack/functions";
-import * as primitives from "@eserstack/primitives";
+import * as workflows from "eser/workflows/mod";
+import * as functions from "eser/core/functions";
+import * as primitives from "eser/core/primitives";
 
 // Create a registry and register tools
 const registry = workflows.createRegistry();
@@ -111,7 +107,7 @@ the step's options plus `root`, `fix`, `dryRun` and `_args` from the run.
 the step ends, so pass them to the work the tool starts:
 
 ```ts
-import * as workflows from "@eserstack/workflows/mod";
+import * as workflows from "eser/workflows/mod";
 
 const registry = workflows.createRegistry();
 registry.register({
@@ -140,7 +136,7 @@ registry.register({
 Or define from a plain object:
 
 ```ts
-import * as workflows from "@eserstack/workflows/mod";
+import * as workflows from "eser/workflows/mod";
 
 const workflow = workflows.defineWorkflow({
   id: "ci",
@@ -175,14 +171,14 @@ workflow on the Go engine. The tools take the port to the native library as an
 argument, so this package loads no native library until you pass one:
 
 ```typescript
-import * as workflows from "@eserstack/workflows/mod";
+import * as workflows from "eser/workflows/mod";
 
-// A caller reaches the native library; `@eserstack/ajan/ffi/functions` has one.
+// A caller reaches the native library; `eser/ajan/ffi/functions` has one.
 const caller: workflows.NativeCaller = () =>
   Promise.resolve({ ok: true, output: { passed: true } });
 
 // The descriptors of the functions a step may name; `listFunctions` of
-// `@eserstack/ajan/ffi/functions` gives them. A function that declares the
+// `eser/ajan/ffi/functions` gives them. A function that declares the
 // `workflow` trigger answers a ToolOutput that fills the result of its step.
 const functions = [{ name: "validate-eof", triggers: ["workflow"] }];
 
@@ -197,7 +193,7 @@ const workflow = workflows
 ```
 
 `createGoWorkflowTool` runs a manifest workflow on the Go engine, and
-`createHandlerTool` runs a `@eserstack/functions` handler. An application
+`createHandlerTool` runs a `eser/core/functions` handler. An application
 registers `native-function` and `go-workflow` on its registry so the steps of
 its workflows can name them; `eser workflows run` runs on the Go engine, which
 runs Go functions as steps itself. Go cannot call TypeScript. [WIRING.md](./WIRING.md#tools-that-reach-go-adr-0011) has the
@@ -292,7 +288,7 @@ workflows:
 ## 📦 Package Structure
 
 ```text
-@eserstack/workflows
+eser/workflows
 ├── mod.ts          Core library (types, registry, engine, builder), the package root
 ├── loader.ts       .eser/manifest.yml file loader
 └── shell-tool.ts   Built-in shell command tool
@@ -302,7 +298,7 @@ The core library (`mod.ts`) has zero I/O dependencies — it's pure functions fo
 composing and running workflows. File loading is a separate entry point.
 
 `runWorkflow()`, `runWorkflowWithConfig()` and `runByEvent()` return lazy `Task`
-values (from `@eserstack/functions`). Use `functions.task.runTask()` to execute
+values (from `eser/core/functions`). Use `functions.task.runTask()` to execute
 one and get a `Result`, then check it with `primitives.results.isOk()` or
 `primitives.results.isFail()`.
 
@@ -325,7 +321,7 @@ the step, as on the Go engine; before, an output shaped like a `ToolOutput`
 ```typescript
 // Before
 registry.register(workflows.createNativeFunctionTool(caller));
-// After: descriptors from listFunctions of @eserstack/ajan/ffi/functions
+// After: descriptors from listFunctions of eser/ajan/ffi/functions
 registry.register(workflows.createNativeFunctionTool(caller, descriptors));
 ```
 
@@ -344,10 +340,6 @@ npx eser workflows run -e precommit
 ```
 
 ## Upgrading from 4.x
-
-These changes since 4.5.2 need a change in code, commands or files that use this
-package. The [changelog](https://github.com/eser/stack/blob/main/CHANGELOG.md)
-lists the changes in every package.
 
 - `WorkflowTool.run` takes a second argument, `context: WorkflowToolContext`
   (`{ timeoutMs, signal }`), and the engine always passes it. Code that calls a

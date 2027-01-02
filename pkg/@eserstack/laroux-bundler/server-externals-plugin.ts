@@ -14,12 +14,9 @@
  */
 
 import type { BundlerPlugin } from "@eserstack/bundler/backends";
-import * as logging from "@eserstack/logging";
+import * as loggers from "@eserstack/logging/logger";
 
-const pluginLogger = logging.logger.getLogger([
-  "laroux-bundler",
-  "server-externals",
-]);
+const pluginLogger = loggers.getLogger(["laroux-bundler", "server-externals"]);
 
 /**
  * Check if a specifier matches any of the external packages.

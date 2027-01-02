@@ -1,18 +1,15 @@
-# 🧪 [@eserstack/test-kit](./)
+# 🧪 [Test helpers](./)
 
-`@eserstack/test-kit` is the one place the repository's tests get their
-assertions and test doubles from (decision-3). It is private: it is never
-published, and it depends on no `@eserstack/*` package, so every package,
-`@eserstack/standards` and `@eserstack/primitives` included, can list it as a
-devDependency without a cycle. It has no dependencies at all: the assertions
-run on `node:assert/strict` and the test doubles on the `node:test` mock, under
-the names and signatures the tests took from `@std/assert` and
-`@std/testing/mock` before.
+Use the test helpers from `eser/core/test-kit/assert`,
+`eser/core/test-kit/mock`, `eser/core/test-kit/capture` and
+`eser/core/test-kit/leaks`. The workspace package has no dependencies.
+The assertions use `node:assert/strict` and the test doubles use
+the `node:test` mock.
 
 ## Assertions
 
 ```typescript
-import * as assert from "@eserstack/test-kit/assert";
+import * as assert from "eser/core/test-kit/assert";
 
 assert.assertEquals({ a: 1 }, { a: 1 });
 assert.assertStringIncludes("hello world", "world");
@@ -34,7 +31,7 @@ value. Every failure is a `node:assert` `AssertionError`.
 ## Test doubles
 
 ```typescript
-import * as mock from "@eserstack/test-kit/mock";
+import * as mock from "eser/core/test-kit/mock";
 
 const onSave = mock.spy((value: number) => value * 2);
 onSave(21);
@@ -59,8 +56,8 @@ stub can only replace a property that holds a function.
 with, for tests that check the error afterwards:
 
 ```typescript
-import * as assert from "@eserstack/test-kit/assert";
-import * as capture from "@eserstack/test-kit/capture";
+import * as assert from "eser/core/test-kit/assert";
+import * as capture from "eser/core/test-kit/capture";
 
 const error = capture.captureThrow(() => JSON.parse("{"));
 assert.assertInstanceOf(error, SyntaxError);
@@ -83,7 +80,7 @@ to check that suite only:
 
 ```typescript
 import * as nodeTest from "node:test";
-import * as leaks from "@eserstack/test-kit/leaks";
+import * as leaks from "eser/core/test-kit/leaks";
 
 leaks.checkLeaks();
 

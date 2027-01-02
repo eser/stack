@@ -1,8 +1,5 @@
 # 🌉 [eser/ajan](./)
 
-> **Note:** From 6.0.0, install `eser` and import `eser/ajan`.
-> JSR stays frozen at 4.5.x.
-
 > **eserstack Library** — [eser/stack on GitHub](https://github.com/eser/stack)
 > **Install:** `pnpm add eser`
 
@@ -586,10 +583,6 @@ node --test --test-force-exit pkg/@eserstack/ajan/
 ```
 
 ## Upgrading from 4.x
-
-These changes since 4.5.2 need a change in code, commands or files that use this
-package. The [changelog](https://github.com/eser/stack/blob/main/CHANGELOG.md)
-lists the changes in every package.
 
 - The library exports the six functions of the dispatcher ABI instead of the 99
   `EserAjan*` exports, and `FFILibrary.symbols` is gone. Before: the

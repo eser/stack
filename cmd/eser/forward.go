@@ -127,6 +127,9 @@ func isExecutable(path string) bool {
 // forward runs `eser <name> <args>` through the resolved plugin and returns
 // its exit code.
 func forward(ctx context.Context, e *env, name string, args []string) int {
+	if name == "laroux" && len(args) > 0 && args[0] == "dev" {
+		return larouxDev(ctx, e, args[1:])
+	}
 	res := resolvePlugin(e, name)
 	if res.program == "" {
 		_, _ = fmt.Fprintln(e.stderr, res.message)

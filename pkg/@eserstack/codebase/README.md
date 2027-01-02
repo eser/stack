@@ -9,7 +9,7 @@ functions. The validators, git hooks, release, changelog, GitHub and commit
 message commands are Go: run them as `eser codebase <command>`, documented in
 [cmd/eser](../../../cmd/eser/README.md).
 
-[Go and JavaScript workspace readers](../../../docs/guides/workspaces.md) in the Eser 6 source tree.
+[Discover workspace packages](#discover-workspace-packages)
 
 ## 🔌 API Usage
 
@@ -36,12 +36,29 @@ const packages = await codebase.discoverPackages(".");
 from the Go functions in `pkg/ajan/codebasefx`; call them through `fromNative`
 of `eser/core/functions/native`.
 
-### Deprecated exports
+### Shared helpers
 
-`./cli-support` re-exports
-[`eser/shell/cli-support`](../shell/README.md#eserstackshellcli-support),
-and `./directive-analysis` is a copy of the one in `eser/laroux/bundler`.
-Import them from those packages; both exports are removed in 6.0.0.
+`eser/codebase/cli-support` re-exports the
+[shell helpers](../shell/README.md#esershellcli-support).
+`eser/codebase/directive-analysis` re-exports the
+[directive analyzer](../standards/directive-analysis.ts).
+
+## Discover workspace packages
+
+Use `eser/codebase/workspace-discovery` when you need a package inventory.
+For a CLI that only needs names, roots and manifests, call
+`await discovery.discoverWorkspaceMetadata(root)`. Ajan resolves the root and
+returns raw npm metadata, including private packages. Filter before displaying
+or publishing results. Handle a bridge loading failure separately from a
+missing workspace.
+
+Use `await discovery.discoverPackages(root)` for the JavaScript configuration
+loaders. Each result includes a path, parsed configuration and entry points.
+Pass the configuration to `extractEntrypoints` if you need to recompute them.
+For source directives, `eser/codebase/directive-analysis` re-exports the
+shared implementation in `eser/core/standards/directive-analysis`.
+
+[Run the workspace example](../../../docs/examples/typescript/workspace.ts).
 
 ## Upgrading from 5.0.0
 

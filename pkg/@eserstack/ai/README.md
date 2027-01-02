@@ -1,11 +1,7 @@
-# 🤖 [@eserstack/ai](./)
-
-> **Note:** JSR is frozen at 4.5.x. From 5.0.0, `@eserstack/ai` is published on
-> npm under the same name (`pnpm add @eserstack/ai`); the JSR versions stay
-> available but get no updates.
+# 🤖 [eser/ai](./)
 
 > **eserstack Tool** — [eser/stack on GitHub](https://github.com/eser/stack)
-> **Install:** `pnpm add @eserstack/ai`
+> **Install:** `pnpm add eser`
 
 Unified AI provider interface for eser stack. Supports cloud APIs (Anthropic,
 OpenAI, Gemini, Vertex AI) and local agents (Claude Code, Ollama, OpenCode,
@@ -58,8 +54,8 @@ The package root runs the CLI, so the library is imported from `./mod`, and the
 provider factories from `./adapters`:
 
 ```typescript
-import * as ai from "@eserstack/ai/mod";
-import * as aiAdapters from "@eserstack/ai/adapters";
+import * as ai from "eser/ai/mod";
+import * as aiAdapters from "eser/ai/adapters";
 ```
 
 ### Registry + Model
@@ -69,8 +65,8 @@ Register the factories you need, then add a model per configuration target. When
 environment.
 
 ```typescript
-import * as ai from "@eserstack/ai/mod";
-import * as aiAdapters from "@eserstack/ai/adapters";
+import * as ai from "eser/ai/mod";
+import * as aiAdapters from "eser/ai/adapters";
 
 const registry = new ai.Registry({
   factories: [aiAdapters.anthropicFactory],
@@ -89,11 +85,11 @@ if (model === null) {
 
 ### Generate Text
 
-`generateText` returns a `Result` from `@eserstack/primitives` instead of
+`generateText` returns a `Result` from `eser/core/primitives` instead of
 throwing. Check it before you read the value:
 
 ```typescript
-import * as primitives from "@eserstack/primitives";
+import * as primitives from "eser/core/primitives";
 
 const result = await model.generateText({
   messages: [ai.textMessage("user", "What is gaslighting?")],
@@ -131,7 +127,7 @@ Leaving the loop early with `break` or `return` ends the request. The Go bridge
 cancels it, and the TypeScript `claude-code`, `kiro` and `opencode` adapters
 stop the CLI process they started.
 
-To print the text as it arrives, pipe it through `@eserstack/streams` as the
+To print the text as it arrives, pipe it through `eser/core/streams` as the
 next section shows.
 
 ### Effort
@@ -175,7 +171,7 @@ model output is untrusted input, so parse it and check its shape before you use
 it:
 
 ```typescript
-import * as primitives from "@eserstack/primitives";
+import * as primitives from "eser/core/primitives";
 
 const result = await model.generateText({
   messages: [
@@ -232,11 +228,11 @@ yields the reply as one `content_delta` once the CLI has finished.
 On every provider, a reply that stops with `refusal` or `max_tokens` may not
 match the schema, so check `stopReason` before you parse it.
 
-### @eserstack/streams Integration
+### eser/core/streams Integration
 
 ```typescript
-import * as streams from "@eserstack/streams";
-import * as aiStreams from "@eserstack/ai/streams";
+import * as streams from "eser/core/streams";
+import * as aiStreams from "eser/ai/streams";
 
 await streams
   .pipeline()
@@ -252,7 +248,7 @@ finishing with a partial reply.
 Layers are also available:
 
 ```typescript
-import * as aiStreams from "@eserstack/ai/streams";
+import * as aiStreams from "eser/ai/streams";
 
 // Extract text from StreamEvent chunks
 const textLayer = aiStreams.extractText();
@@ -344,7 +340,7 @@ and its text, if any, explains the refusal or was cut off by the filter. Check
 the stop reason before using the text as an answer:
 
 ```typescript
-import * as primitives from "@eserstack/primitives";
+import * as primitives from "eser/core/primitives";
 
 const result = await model.generateText({ messages });
 
@@ -372,7 +368,7 @@ returns these errors in a failed `Result`, `streamText` in an `error` event, and
 the batch methods throw them:
 
 ```typescript
-import * as primitives from "@eserstack/primitives";
+import * as primitives from "eser/core/primitives";
 
 const result = await model.generateText({ messages });
 
@@ -395,8 +391,8 @@ if (primitives.results.isFail(result)) {
 every provider the config names; `defaultFactories()` returns all of them:
 
 ```typescript
-import * as ai from "@eserstack/ai/mod";
-import * as aiAdapters from "@eserstack/ai/adapters";
+import * as ai from "eser/ai/mod";
+import * as aiAdapters from "eser/ai/adapters";
 
 const config: ai.Config = {
   targets: {
@@ -434,10 +430,6 @@ npx eser ai ask "summarize this" -p ant
 ```
 
 ## Upgrading from 4.x
-
-These changes since 4.5.2 need a change in code, commands or files that use this
-package. The [changelog](https://github.com/eser/stack/blob/main/CHANGELOG.md)
-lists the changes in every package.
 
 - `ContentBlock` has a `ThinkingBlock` (`kind: "thinking"`), `StreamEvent` a
   `ThinkingEvent`, and `StopReason` the value `"refusal"`. An exhaustive
@@ -491,7 +483,7 @@ lists the changes in every package.
   the OpenAI bridge model `audio`, and the Vertex AI bridge model no longer
   declares `batch_processing`. `getByCapability("batch_processing")` no longer
   returns a Vertex AI bridge model, which never had batch methods.
-- `aiTextSource` (`@eserstack/ai/streams`) fails its stream with the error of a
+- `aiTextSource` (`eser/ai/streams`) fails its stream with the error of a
   `streamText` error event; it used to end normally with partial text. Handle
   the rejection of `pipeline().run()`, or use `aiSource` to receive error events
   as data.

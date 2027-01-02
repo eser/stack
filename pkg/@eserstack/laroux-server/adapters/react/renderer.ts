@@ -15,9 +15,9 @@ import type { BundlerConfig } from "./rsc-handler.ts";
 import * as renderApp from "./render-app.ts";
 import * as inlineRscEmitter from "./inline-rsc-emitter.ts";
 import type { LayoutProps, PageProps } from "@eserstack/laroux/router";
-import * as logging from "@eserstack/logging";
+import * as loggers from "@eserstack/logging/logger";
 
-const rendererLogger = logging.logger.getLogger([
+const rendererLogger = loggers.getLogger([
   "laroux-server",
   "react",
   "renderer",

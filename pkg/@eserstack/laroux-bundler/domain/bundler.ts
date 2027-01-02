@@ -8,7 +8,7 @@
 import type { ChunkManifest } from "./chunk-manifest.ts";
 import type { ClientComponent, ModuleMap } from "./framework-plugin.ts";
 
-import * as logging from "@eserstack/logging";
+import * as loggers from "@eserstack/logging/logger";
 import { runtime } from "@eserstack/standards/cross-runtime";
 import * as patterns from "@eserstack/standards/patterns";
 import * as backends from "@eserstack/bundler/backends";
@@ -19,7 +19,7 @@ import type {
 } from "@eserstack/bundler/backends";
 import type { BundlerBackend } from "../config.ts";
 
-const bundlerLogger = logging.logger.getLogger(["laroux-bundler", "bundler"]);
+const bundlerLogger = loggers.getLogger(["laroux-bundler", "bundler"]);
 
 /**
  * Backend for client bundles. Its import map resolver plugin applies

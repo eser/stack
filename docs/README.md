@@ -5,7 +5,6 @@ These pages describe the repository checkout. An installed release may have fewe
 
 | Task                                             | Entry point                         | Guide                                       | Runnable example                              |
 | ------------------------------------------------ | ----------------------------------- | ------------------------------------------- | --------------------------------------------- |
-| Migrate a v5 import                              | `eser`                              | [Migration](migration/v5-to-v6.md)          | [First import](examples/typescript/start.ts)  |
 | Find public workspace packages                   | `eser/codebase/workspace-discovery` | [Workspace discovery](guides/workspaces.md) | [Workspace](examples/typescript/workspace.ts) |
 | Reject duplicate JSON keys and budget retries    | `eser/formats/json`                 | [Validation](guides/validation.md)          | [Ajan](examples/typescript/bridge.ts)         |
 | Count working minutes and plan dependencies      | `eser/core/graphs`                  | [Planning](guides/planning.md)              | [Schedule](examples/typescript/planning.ts)   |
@@ -16,6 +15,7 @@ These pages describe the repository checkout. An installed release may have fewe
 | Choose native or WASM                            | `eser/ajan`                         | [Runtime support](runtime-support.md)       | [Bridge](examples/typescript/bridge.ts)       |
 | Write a custom implementation                    | `eser/core/calendar`                | [Extension points](extending-eser.md)       | [Adapter](examples/typescript/adapter.ts)     |
 | Use Ajan from Go                                 | `github.com/eser/stack/pkg/ajan`    | [Go packages](guides/go.md)                 | [Go examples](examples/go/planning_test.go)   |
+| Replace a scoped package import                  | `eser`                              | [Migration](migration/v5-to-v6.md)          | [First import](examples/typescript/start.ts)  |
 
 ## Run an example
 

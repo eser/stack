@@ -8,7 +8,7 @@
  */
 
 import { runtime } from "@eserstack/standards/cross-runtime";
-import * as logging from "@eserstack/logging";
+import * as loggers from "@eserstack/logging/logger";
 import * as deepMerge from "@eserstack/fp/deep-merge";
 import * as nodeUrl from "node:url";
 import type { AppConfig, LogLevel, UserConfig } from "@eserstack/laroux/config";
@@ -42,7 +42,7 @@ export type {
   SSRStreamMode,
 } from "@eserstack/laroux/config";
 
-const configLogger = logging.logger.getLogger(["laroux-server", "config"]);
+const configLogger = loggers.getLogger(["laroux-server", "config"]);
 
 /**
  * Convert a filesystem path to a proper file:// URL with `pathToFileURL` from

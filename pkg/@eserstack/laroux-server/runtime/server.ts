@@ -5,7 +5,7 @@
  */
 
 import * as scriptJson from "../adapters/react/script-json.ts";
-import * as logging from "@eserstack/logging";
+import * as loggers from "@eserstack/logging/logger";
 import * as react from "../adapters/react/mod.ts";
 import * as htmlShell from "./html-shell.ts";
 import * as crossRuntime from "@eserstack/standards/cross-runtime";
@@ -25,8 +25,8 @@ import type { AppComponents } from "../domain/server-modules.ts";
 import * as buildModule from "../domain/build-module.ts";
 
 // Loggers
-const serverLogger = logging.logger.getLogger(["laroux-server", "server"]);
-const rscLogger = logging.logger.getLogger(["laroux-server", "rsc"]);
+const serverLogger = loggers.getLogger(["laroux-server", "server"]);
+const rscLogger = loggers.getLogger(["laroux-server", "rsc"]);
 
 /**
  * Options for creating a streaming-optimal response
@@ -815,8 +815,13 @@ async function handlePageRequest(
 
   // The manifest is read from disk for each request, so its build id is the
   // current one, also after a dev rebuild.
-  const manifest = bundle.chunkManifest;
-  manifest.logLevel = config.logLevel;
+  // Prebuilt manifests also serve production. Only a running HMR manager
+  // can accept a browser connection, regardless of how the app was built.
+  const manifest = {
+    ...bundle.chunkManifest,
+    logLevel: config.logLevel,
+    hmrEnabled: deps.hmrManager !== undefined && deps.hmrManager !== null,
+  };
 
   // Load optimized font data
   let fontPreloads: string[] | undefined;

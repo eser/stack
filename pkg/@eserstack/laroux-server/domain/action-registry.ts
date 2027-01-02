@@ -35,12 +35,9 @@
  * ```
  */
 
-import * as logging from "@eserstack/logging";
+import * as loggers from "@eserstack/logging/logger";
 
-const actionLogger = logging.logger.getLogger([
-  "laroux-server",
-  "server-actions",
-]);
+const actionLogger = loggers.getLogger(["laroux-server", "server-actions"]);
 
 /**
  * Server action function signature

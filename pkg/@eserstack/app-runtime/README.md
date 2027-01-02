@@ -1,11 +1,7 @@
-# ⚙️ [@eserstack/app-runtime](./)
-
-> **Note:** JSR is frozen at 4.5.x. From 5.0.0, `@eserstack/app-runtime` is
-> published on npm under the same name (`pnpm add @eserstack/app-runtime`); the
-> JSR versions stay available but get no updates.
+# ⚙️ [eser/core/runtime](./)
 
 > **eserstack Tool** — [eser/stack on GitHub](https://github.com/eser/stack)
-> **Install:** `pnpm add @eserstack/app-runtime`
+> **Install:** `pnpm add eser`
 
 Application lifecycle runtime for the eserstack ecosystem. Manages modules,
 channels, events, dependency injection, and run modes — providing a unified
@@ -14,7 +10,7 @@ container for composing application components.
 ## 🚀 Quick Start
 
 ```typescript
-import * as appRuntime from "@eserstack/app-runtime";
+import * as appRuntime from "eser/core/runtime";
 
 // Create a new application runtime
 const app = new appRuntime.AppRuntime();
@@ -40,8 +36,8 @@ await app.awaitAll();
 
 - **Module System** — Register and manage application modules
 - **Channel System** — Named communication channels between modules
-- **Event System** — Built-in event bus via `@eserstack/events`
-- **Dependency Injection** — Integrated DI container via `@eserstack/di`
+- **Event System** — Built-in event bus via `eser/core/events`
+- **Dependency Injection** — Integrated DI container via `eser/core/di`
 - **Run Modes** — Environment-aware configuration (development, production,
   test)
 - **Async Coordination** — Track and await pending async operations
@@ -53,7 +49,7 @@ await app.awaitAll();
 The main runtime container class.
 
 ```typescript
-import * as appRuntime from "@eserstack/app-runtime";
+import * as appRuntime from "eser/core/runtime";
 
 const app = new appRuntime.AppRuntime();
 ```
@@ -83,7 +79,7 @@ const app = new appRuntime.AppRuntime();
 Create a fresh runtime state with default values.
 
 ```typescript
-import * as appRuntime from "@eserstack/app-runtime";
+import * as appRuntime from "eser/core/runtime";
 
 const state = appRuntime.createAppRuntimeState();
 const app = new appRuntime.AppRuntime(state);
@@ -94,7 +90,7 @@ const app = new appRuntime.AppRuntime(state);
 The module interface for registering components with the runtime.
 
 ```typescript
-import * as appRuntime from "@eserstack/app-runtime";
+import * as appRuntime from "eser/core/runtime";
 
 class MyService {}
 
@@ -118,10 +114,6 @@ const myModule: appRuntime.Module = {
 | `entrypoint` | `() => void`             | Module initialization function       |
 
 ## Upgrading from 4.x
-
-These changes since 4.5.2 need a change in code, commands or files that use this
-package. The [changelog](https://github.com/eser/stack/blob/main/CHANGELOG.md)
-lists the changes in every package.
 
 - `AppRuntime.awaitAll()` empties the queue before it waits: a rejected
   operation is reported once instead of on every later call, and work queued

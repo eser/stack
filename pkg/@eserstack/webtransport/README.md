@@ -1,17 +1,13 @@
-# 🚇 [@eserstack/webtransport](./)
-
-> **Note:** JSR is frozen at 4.5.x. From 5.0.0, `@eserstack/webtransport` is
-> published on npm under the same name (`pnpm add @eserstack/webtransport`); the
-> JSR versions stay available but get no updates.
+# 🚇 [eser/core/webtransport](./)
 
 > **eserstack Tool** · [eser/stack on GitHub](https://github.com/eser/stack) ·
-> **Install:** `pnpm add @eserstack/webtransport`
+> **Install:** `pnpm add eser`
 
-`@eserstack/webtransport` wraps the `WebTransport` API in a client for
+`eser/core/webtransport` wraps the `WebTransport` API in a client for
 bidirectional streams, unidirectional streams and datagrams over HTTP/3. It
-follows the factory pattern of `@eserstack/httpclient`: you create a client with
+follows the factory pattern of `eser/core/httpclient`: you create a client with
 a `baseUrl`, then connect to paths under it. It adds certificate pinning for
-self-signed servers and a dial timeout. Use `@eserstack/httpclient` for REST
+self-signed servers and a dial timeout. Use `eser/core/httpclient` for REST
 requests and this package for long-lived streams.
 
 The client needs a runtime that provides a global `WebTransport`, such as a
@@ -22,7 +18,7 @@ current browser.
 Connect to a server, open a bidirectional stream and write one line to it:
 
 ```typescript
-import * as webtransport from "@eserstack/webtransport";
+import * as webtransport from "eser/core/webtransport";
 
 const client = webtransport.createWebTransportClient({
   baseUrl: "https://localhost:4433",
@@ -55,7 +51,7 @@ Returns a `WebTransportClient`. Every option is optional:
 in the operating system. Pass the hash the server publishes:
 
 ```typescript
-import * as webtransport from "@eserstack/webtransport";
+import * as webtransport from "eser/core/webtransport";
 
 const hex = "your_sha256_fingerprint_hex";
 const hash = new Uint8Array(
@@ -94,7 +90,7 @@ way to set request headers, so pass values such as tokens in the query string.
 Read the server's replies from a stream with its `readable` side:
 
 ```typescript
-import * as webtransport from "@eserstack/webtransport";
+import * as webtransport from "eser/core/webtransport";
 
 const client = webtransport.createWebTransportClient({
   baseUrl: "https://localhost:4433",
@@ -112,9 +108,9 @@ session.close();
 ## 🔗 Links
 
 - [eser/stack on GitHub](https://github.com/eser/stack)
-- [`@eserstack/httpclient`](../httpclient/): the HTTP client this package
+- [`eser/core/httpclient`](../httpclient/): the HTTP client this package
   mirrors, for REST requests
-- [`@eserstack/noskills-client`](../noskills-client/README.md): attaches to
+- [`eser/noskills`](../noskills-client/README.md): attaches to
   `noskills-server` sessions over this client
 - [WebTransport on MDN](https://developer.mozilla.org/en-US/docs/Web/API/WebTransport):
   the browser API underneath

@@ -1,14 +1,10 @@
-# ⚙️ [@eserstack/di](./)
-
-> **Note:** JSR is frozen at 4.5.x. From 5.0.0, `@eserstack/di` is published on
-> npm under the same name (`pnpm add @eserstack/di`); the JSR versions stay
-> available but get no updates.
+# ⚙️ [eser/core/di](./)
 
 > **eserstack Foundation** —
 > [eser/stack on GitHub](https://github.com/eser/stack) **Install:**
-> `pnpm add @eserstack/di`
+> `pnpm add eser`
 
-`@eserstack/di` is a crucial component of `eserstack` that provides simple and
+`eser/core/di` is a crucial component of `eserstack` that provides simple and
 efficient dependency injection solutions.
 
 ## 🚀 Getting Started with Dependency Injection (DI)
@@ -27,9 +23,9 @@ instantiation and distribution of services or objects in your code. It
 simplifies the management of dependencies by serving as a central registry for
 all services.
 
-## 🤔 What @eserstack/di offers?
+## 🤔 What eser/core/di offers?
 
-`@eserstack/di` helps you handle these dependencies by providing a structured,
+`eser/core/di` helps you handle these dependencies by providing a structured,
 scalable and proper way to manage dependencies in your application. While its
 dependency injection container is focused on simplicity and efficiency, it also
 provides a set of decorators to make managing your application's services and
@@ -37,7 +33,7 @@ dependencies even easier.
 
 ## 🛠 Usage
 
-Here you'll find a list of features provided by `@eserstack/di` along with brief
+Here you'll find a list of features provided by `eser/core/di` along with brief
 descriptions and usage examples.
 
 ### Registering services
@@ -46,7 +42,7 @@ Start by creating a registry and registering your services using the `set`,
 `setLazy`, `setScoped` and `setTransient` methods.
 
 ```js
-import * as di from "@eserstack/di";
+import * as di from "eser/core/di";
 
 // Register the mailService as a singleton service
 di.registry.set("mailService", new MailService());
@@ -68,7 +64,7 @@ di.registry.setLazy("userList", (container) =>
 Alternatively, you can chain the registration methods:
 
 ```js
-import * as di from "@eserstack/di";
+import * as di from "eser/core/di";
 
 di.registry
   .set("mailService", new MailService())
@@ -86,7 +82,7 @@ Once you have the services container, you may retrieve your services using the
 literal tag to retrieve services.
 
 ```js
-import * as di from "@eserstack/di";
+import * as di from "eser/core/di";
 
 // Retrieve registered services
 const dns = di.di`mailService`;
@@ -98,7 +94,7 @@ const users = di.di`userList`;
 Alternatively, retrieve multiple services at once:
 
 ```js
-import * as di from "@eserstack/di";
+import * as di from "eser/core/di";
 
 const [dns, mns, db, users] = di.services.getMany(
   "mailService",
@@ -112,7 +108,7 @@ You can directly call your functions using the registered services as
 parameters:
 
 ```js
-import * as di from "@eserstack/di";
+import * as di from "eser/core/di";
 
 di.registry.set("serviceA", () => console.log("Service A"));
 di.registry.set("serviceB", () => console.log("Service B"));
@@ -132,7 +128,7 @@ template strings. This provides a more readable and concise way to access your
 dependencies.
 
 ```js
-import * as di from "@eserstack/di";
+import * as di from "eser/core/di";
 
 di.registry.set("serviceA", () => console.log("Service A"));
 di.registry.set("serviceB", () => console.log("Service B"));
@@ -143,7 +139,7 @@ di.di`first: ${"serviceA"} second: ${"serviceB"}`; // This will log "first: Serv
 ### Decorators
 
 ```js
-import * as di from "@eserstack/di";
+import * as di from "eser/core/di";
 
 @di.injectable()
 class PrinterClass {
@@ -162,7 +158,7 @@ transforming decorators and has no decorator syntax, so under Node call the
 decorator as a function:
 
 ```js
-import * as di from "@eserstack/di";
+import * as di from "eser/core/di";
 
 class PrinterClass {
   print() {
@@ -212,18 +208,14 @@ their references as if they were never instantiated.
 
 ## Upgrading from 4.x
 
-These changes since 4.5.2 need a change in code, commands or files that use this
-package. The [changelog](https://github.com/eser/stack/blob/main/CHANGELOG.md)
-lists the changes in every package.
-
 - The `default` export (the global `di` factory) is removed from the package
-  root and from `@eserstack/di/services`. Use the namespace import:
+  root and from `eser/core/di/services`. Use the namespace import:
 
   ```typescript
   // Before
-  import di from "@eserstack/di";
+  import di from "eser/core/di";
   // After
-  import * as di from "@eserstack/di";
+  import * as di from "eser/core/di";
 
   const db = di.di`dbConnection`;
   ```

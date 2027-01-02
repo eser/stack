@@ -1,14 +1,12 @@
 # 🌐 [eser/core/http](./)
 
-> Install `eser` for v6. See the [v5 migration guide](../../../docs/migration/v5-to-v6.md).
-
 > **eserstack Library** — [eser/stack on GitHub](https://github.com/eser/stack)
 > **Install:** `pnpm add eser`
 
 HTTP utilities with security middleware for CORS, CSP, CSRF protection, and rate
 limiting.
 
-[Static assets and browser violation reports](../../../docs/guides/http.md) in the Eser 6 source tree.
+[Serve a representation](#serve-a-representation)
 
 ## Features
 
@@ -324,11 +322,26 @@ A `maxBodyBytes` that is not a non-negative integer throws a `RangeError`.
 | `stop()`                            | Stop cleanup interval                   |
 | `getStoreSize()`                    | Get current store size (for monitoring) |
 
-## Upgrading from 4.x
+## Serve a representation
 
-These changes since 4.5.2 need a change in code, commands or files that use this
-package. The [changelog](https://github.com/eser/stack/blob/main/CHANGELOG.md)
-lists the changes in every package.
+Use `assets.assetResponse` from `eser/core/http` with a reader that returns
+null for unavailable encodings. Laroux checks .br and .gz variants for
+distribution assets. Keep sidecars synchronized with the identity file.
+Quality weights determine preference and Brotli wins a tie with gzip.
+The response varies by Accept-Encoding, hashes the chosen bytes and supports
+conditional GET and HEAD. No acceptable variant yields 406.
+
+### Collect browser reports
+
+Limit the body before reading it into memory. `reports.parseReports` accepts
+up to 65,536 bytes and 32 reports in the legacy CSP or Reporting API shape.
+`collectReports` calls your admission function before each emission.
+Send normalized directives and origins to a structured sink. Avoid logging
+the original payload. For Go ingress policies see [httpfx](../../ajan/httpfx/README.md).
+
+[Run the HTTP example](../../../docs/examples/typescript/http.ts).
+
+## Upgrading from 4.x
 
 - `adapter.fromRequest` limits bodies to 1 MiB by default. A larger body returns
   `results.fail(RequestBodyTooLargeError)` with status 413, and an invalid

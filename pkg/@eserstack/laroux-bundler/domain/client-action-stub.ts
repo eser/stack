@@ -17,13 +17,10 @@
  */
 
 import { runtime } from "@eserstack/standards/cross-runtime";
-import * as logging from "@eserstack/logging";
+import * as loggers from "@eserstack/logging/logger";
 import * as directiveAnalysis from "./directive-analysis.ts";
 
-const stubLogger = logging.logger.getLogger([
-  "laroux-bundler",
-  "client-action-stub",
-]);
+const stubLogger = loggers.getLogger(["laroux-bundler", "client-action-stub"]);
 
 /**
  * Result of stub generation for a single file.

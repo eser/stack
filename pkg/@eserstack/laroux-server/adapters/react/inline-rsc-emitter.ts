@@ -15,9 +15,9 @@ import * as protocol from "@eserstack/laroux-react/protocol";
 import type { RSCChunk } from "@eserstack/laroux-react/protocol";
 import * as rscFlightRenderer from "./rsc-flight-renderer.ts";
 import type { BundlerConfig } from "./rsc-flight-renderer.ts";
-import * as logging from "@eserstack/logging";
+import * as loggers from "@eserstack/logging/logger";
 
-const inlineLogger = logging.logger.getLogger([
+const inlineLogger = loggers.getLogger([
   "laroux-server",
   "react",
   "inline-rsc",

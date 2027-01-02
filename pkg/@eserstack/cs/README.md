@@ -1,13 +1,9 @@
-# ⚙️ [@eserstack/cs](./)
-
-> **Note:** JSR is frozen at 4.5.x. From 5.0.0, `@eserstack/cs` is published on
-> npm under the same name (`pnpm add @eserstack/cs`); the JSR versions stay
-> available but get no updates.
+# ⚙️ [eser/core/cs](./)
 
 > **eserstack Library** — [eser/stack on GitHub](https://github.com/eser/stack)
-> **Install:** `pnpm add @eserstack/cs`
+> **Install:** `pnpm add eser`
 
-`@eserstack/cs` is a Kubernetes ConfigMap and Secret synchronization tool that
+`eser/core/cs` is a Kubernetes ConfigMap and Secret synchronization tool that
 simplifies the management of configuration data and secrets in Kubernetes
 environments. It works with both environment files and Kubernetes resources and
 includes a CLI.
@@ -30,13 +26,13 @@ confidential data such as passwords, OAuth tokens, and SSH keys.
 
 ### The Cloud Native Approach
 
-Following cloud-native best practices, `@eserstack/cs` helps you manage
+Following cloud-native best practices, `eser/core/cs` helps you manage
 configurations using the **12-Factor App** methodology, particularly the
 principle of storing configuration in environment variables.
 
-## 🤔 What @eserstack/cs offers?
+## 🤔 What eser/core/cs offers?
 
-`@eserstack/cs` manages Kubernetes configuration resources:
+`eser/core/cs` manages Kubernetes configuration resources:
 
 - **Environment File Integration**: Load configuration from `.env` files and
   environment variables
@@ -69,7 +65,7 @@ in `cmd/eser` takes the same commands and flags.
 
 ## 🛠 Usage
 
-Here you'll find examples of how to use `@eserstack/cs` for different scenarios.
+Here you'll find examples of how to use `eser/core/cs` for different scenarios.
 
 ### CLI Usage
 
@@ -115,7 +111,7 @@ kubectl patch secret api-keys --type=merge --patch-file=patch.json
 **Generate ConfigMap programmatically:**
 
 ```typescript
-import * as cs from "@eserstack/cs";
+import * as cs from "eser/core/cs";
 
 const configMapYaml = await cs.generate({
   resource: { type: "configmap", name: "my-app-config" },
@@ -133,7 +129,7 @@ console.log(configMapYaml);
 `kubectl patch` command that sets those keys from the environment.
 
 ```typescript
-import * as cs from "@eserstack/cs";
+import * as cs from "eser/core/cs";
 
 const command = await cs.sync({
   resource: {
@@ -156,7 +152,7 @@ Kubernetes client or a fixed list in a test, and `cwd` to read the `.env` files
 from another directory.
 
 ```typescript
-import * as cs from "@eserstack/cs";
+import * as cs from "eser/core/cs";
 
 const patch = await cs.sync({
   resource: { type: "configmap", name: "app-config" },
@@ -241,16 +237,12 @@ npx eser cs generate cm/app-config -e production
 
 ## Upgrading from 4.x
 
-These changes since 4.5.2 need a change in code, commands or files that use this
-package. The [changelog](https://github.com/eser/stack/blob/main/CHANGELOG.md)
-lists the changes in every package.
-
 - `sync()` no longer writes a console warning for a key the environment lacks,
   and no longer goes through the Go `csSync` path. Pass `onMissingKey`
   to be told:
 
   ```typescript
-  import * as cs from "@eserstack/cs";
+  import * as cs from "eser/core/cs";
 
   const command = await cs.sync({
     resource: { type: "configmap", name: "app-config" },

@@ -1,12 +1,8 @@
-# 🏗️ [@eserstack/laroux-bundler](./)
-
-> **Note:** JSR is frozen at 4.5.x. From 5.0.0, `@eserstack/laroux-bundler` is
-> published on npm under the same name (`pnpm add @eserstack/laroux-bundler`);
-> the JSR versions stay available but get no updates.
+# 🏗️ [eser/laroux/bundler](./)
 
 > **eserstack Product-Candidate** — build pipeline for laroux ·
 > [eser/stack](https://github.com/eser/stack) **Install:**
-> `pnpm add @eserstack/laroux-bundler`
+> `pnpm add eser`
 
 Build system and bundler for [laroux.js](https://github.com/eser/stack), a React
 Server Components framework. It turns the `src/` directory of a laroux app into
@@ -41,21 +37,21 @@ This package provides the build system for laroux.js:
 ## Installation
 
 ```bash
-pnpm add @eserstack/laroux-bundler
+pnpm add eser
 ```
 
 ## Quick Start
 
 Build a laroux app once. The project needs `src/app/routes/` and, for Tailwind,
 `src/app/styles/global.css`. The default values for images, browser shims and
-server externals come from `@eserstack/laroux`.
+server externals come from `eser/laroux`.
 
 ```typescript
-import * as laroux from "@eserstack/laroux";
-import * as larouxBundler from "@eserstack/laroux-bundler";
-import * as react from "@eserstack/laroux-bundler/adapters/react";
-import * as tailwindcss from "@eserstack/laroux-bundler/adapters/tailwindcss";
-import { runtime } from "@eserstack/standards/cross-runtime";
+import * as laroux from "eser/laroux";
+import * as larouxBundler from "eser/laroux/bundler";
+import * as react from "eser/laroux/bundler/adapters/react";
+import * as tailwindcss from "eser/laroux/bundler/adapters/tailwindcss";
+import { runtime } from "eser/core/standards/cross-runtime";
 
 const projectRoot = runtime.process.cwd();
 const config: larouxBundler.BuildConfig = {
@@ -164,7 +160,7 @@ URL.
 code is `null` because the server serves the built files as static assets:
 
 ```typescript
-import * as prebuilt from "@eserstack/laroux-bundler/adapters/prebuilt-bundler";
+import * as prebuilt from "eser/laroux/bundler/adapters/prebuilt-bundler";
 
 const bundler = new prebuilt.PrebuiltBundler({ distDir: config.distDir });
 const bundle = await bundler.getBundle();
@@ -180,7 +176,7 @@ chunk manifest. It bundles with rolldown and applies `browserShims` like a
 production build; without the option it uses `laroux.DEFAULT_BROWSER_SHIMS`:
 
 ```typescript
-import * as runtimeBundler from "@eserstack/laroux-bundler/adapters/runtime-bundler";
+import * as runtimeBundler from "eser/laroux/bundler/adapters/runtime-bundler";
 
 const devBundler = new runtimeBundler.RuntimeBundler({
   srcDir: config.srcDir,
@@ -201,9 +197,9 @@ Each adapter has its own entry point, and the build uses only the adapters you
 pass to `createBuildContext()`. This is the set `eser laroux build` passes:
 
 ```typescript
-import * as fonts from "@eserstack/laroux-bundler/adapters/fonts";
-import * as lightningcss from "@eserstack/laroux-bundler/adapters/lightningcss";
-import * as sharp from "@eserstack/laroux-bundler/adapters/sharp";
+import * as fonts from "eser/laroux/bundler/adapters/fonts";
+import * as lightningcss from "eser/laroux/bundler/adapters/lightningcss";
+import * as sharp from "eser/laroux/bundler/adapters/sharp";
 
 const fullContext = larouxBundler.createBuildContext(config, {
   framework: react.reactPlugin,
@@ -217,15 +213,15 @@ const fullContext = larouxBundler.createBuildContext(config, {
 const fullResult = await larouxBundler.build(fullContext);
 ```
 
-| Entry point                                           | Provides                                                                   |
-| ----------------------------------------------------- | -------------------------------------------------------------------------- |
-| `@eserstack/laroux-bundler/adapters/react`            | `reactPlugin`, the React Server Components framework plugin                |
-| `@eserstack/laroux-bundler/adapters/tailwindcss`      | `createTailwindPlugin()`, Tailwind CSS v4 and critical CSS                 |
-| `@eserstack/laroux-bundler/adapters/lightningcss`     | `lightningCssProcessor`, Lightning CSS lowering and minification           |
-| `@eserstack/laroux-bundler/adapters/sharp`            | `sharpImageOptimizer`, WebP, AVIF, responsive widths and blur placeholders |
-| `@eserstack/laroux-bundler/adapters/fonts`            | `googleFontOptimizer`, self-hosted Google Fonts                            |
-| `@eserstack/laroux-bundler/adapters/runtime-bundler`  | `RuntimeBundler`, in-memory development bundles                            |
-| `@eserstack/laroux-bundler/adapters/prebuilt-bundler` | `PrebuiltBundler`, bundles read from `dist/`                               |
+| Entry point                                     | Provides                                                                   |
+| ----------------------------------------------- | -------------------------------------------------------------------------- |
+| `eser/laroux/bundler/adapters/react`            | `reactPlugin`, the React Server Components framework plugin                |
+| `eser/laroux/bundler/adapters/tailwindcss`      | `createTailwindPlugin()`, Tailwind CSS v4 and critical CSS                 |
+| `eser/laroux/bundler/adapters/lightningcss`     | `lightningCssProcessor`, Lightning CSS lowering and minification           |
+| `eser/laroux/bundler/adapters/sharp`            | `sharpImageOptimizer`, WebP, AVIF, responsive widths and blur placeholders |
+| `eser/laroux/bundler/adapters/fonts`            | `googleFontOptimizer`, self-hosted Google Fonts                            |
+| `eser/laroux/bundler/adapters/runtime-bundler`  | `RuntimeBundler`, in-memory development bundles                            |
+| `eser/laroux/bundler/adapters/prebuilt-bundler` | `PrebuiltBundler`, bundles read from `dist/`                               |
 
 The Lightning CSS, sharp and fonts entry points also export the functions their
 adapters are built on (`processCss()`, `optimizeImages()` and
@@ -265,7 +261,7 @@ handle, and an image optimizer returns `null` when it optimizes nothing.
 The second argument picks the plugins and the adapters. Both bundles use
 Rolldown (`bundlerBackend` accepts only `"rolldown"`); `browserShims` and the
 import map resolution run as Rolldown plugins on the client bundle, so
-server-only packages such as the native `@eserstack/logging` stay out of the
+server-only packages such as the native `eser/logging` stay out of the
 browser.
 
 ## Build Modes
@@ -308,9 +304,9 @@ A full `build()` runs these steps:
    header through the client bootstrap's `__callServer`, and the client bundle
    is built from the copy, so `src/` is never modified. The laroux-react client
    bootstrap is copied to `dist/_laroux-react/` and bundled from there, so the
-   packages it imports (`react`, `react-dom` and `@eserstack/laroux`) resolve
+   packages it imports (`react`, `react-dom` and `eser/laroux`) resolve
    from the app, as its own client components' imports do. `browserShims`
-   replace server-only packages: by default `@eserstack/logging` becomes
+   replace server-only packages: by default `eser/logging` becomes
    laroux's browser logger.
 7. Assets: the font optimizer self-hosts the configured fonts, the image
    optimizer processes `public/images/`, translation files are copied, and
@@ -323,10 +319,6 @@ A full `build()` runs these steps:
 
 ## Upgrading from 4.x
 
-These changes since 4.5.2 need a change in code, commands or files that use this
-package. The [changelog](https://github.com/eser/stack/blob/main/CHANGELOG.md)
-lists the changes in every package.
-
 - A `page.tsx`, `layout.tsx`, `route.ts` or `proxy.ts` in or below a directory
   whose name starts with `_` is no longer routed; only `_` file names were
   skipped. Rename `src/app/routes/_private/` to `src/app/routes/private/` if it
@@ -338,10 +330,10 @@ lists the changes in every package.
   not expanded:
 
   ```typescript
-  import * as fonts from "@eserstack/laroux-bundler/adapters/fonts";
-  import * as lightningcss from "@eserstack/laroux-bundler/adapters/lightningcss";
-  import * as sharp from "@eserstack/laroux-bundler/adapters/sharp";
-  import * as tailwind from "@eserstack/laroux-bundler/adapters/tailwindcss";
+  import * as fonts from "eser/laroux/bundler/adapters/fonts";
+  import * as lightningcss from "eser/laroux/bundler/adapters/lightningcss";
+  import * as sharp from "eser/laroux/bundler/adapters/sharp";
+  import * as tailwind from "eser/laroux/bundler/adapters/tailwindcss";
 
   // After: add these to the plugins you pass to build()
   const plugins = {
@@ -362,7 +354,7 @@ lists the changes in every package.
   `setRouteScan(routesDir, scan, mtime)`):
 
   ```typescript
-  import * as larouxBundler from "@eserstack/laroux-bundler";
+  import * as larouxBundler from "eser/laroux/bundler";
 
   // Before
   invalidateRouteCache();
@@ -403,14 +395,14 @@ lists the changes in every package.
   specifier, or `@/` alias is no longer resolved. A change to `deno.json` no
   longer makes a build stale.
 - `createClientEntry` copies the laroux-react bootstrap only from an installed
-  `@eserstack/laroux-react` in `node_modules`; fetching it from JSR is removed.
+  `eser/laroux/react` in `node_modules`; fetching it from JSR is removed.
 - `ImportMapEntry` is `{ specifier, target, version }`, where `target` is the
   bare specifier itself, and `ImportMap` has no `hasDenoJson`.
   `resolveSpecifier()` returns the specifier for a declared package instead of
   an `npm:` target. `ImportMapResolverOptions` has no `importMap` field:
 
   ```typescript
-  import * as larouxBundler from "@eserstack/laroux-bundler";
+  import * as larouxBundler from "eser/laroux/bundler";
 
   const map = await larouxBundler.loadImportMap(projectRoot);
   const react = map.entries.get("react");
@@ -422,11 +414,11 @@ lists the changes in every package.
 
 - [laroux](https://www.npmjs.com/package/laroux): the `laroux` CLI, which
   `eser laroux` runs
-- [@eserstack/laroux-server](https://www.npmjs.com/package/@eserstack/laroux-server):
+- [eser/laroux/server](../laroux-server/README.md):
   server runtime (SSR, routing, actions)
-- [@eserstack/laroux](https://www.npmjs.com/package/@eserstack/laroux):
+- [eser/laroux](../laroux/README.md):
   framework-agnostic core utilities
-- [npm package](https://www.npmjs.com/package/@eserstack/laroux-bundler)
+- [npm package](https://www.npmjs.com/package/eser)
 - [Architecture decision records](https://github.com/eser/stack/tree/main/docs/adr)
 
 Apache-2.0 © [Eser Ozvataf](https://github.com/eser)

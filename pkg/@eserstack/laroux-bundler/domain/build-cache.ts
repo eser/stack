@@ -4,11 +4,11 @@
  * Provides mtime-based caching for expensive build operations
  */
 
-import * as logging from "@eserstack/logging";
+import * as loggers from "@eserstack/logging/logger";
 import * as buildValidator from "./build-validator.ts";
 import type { RouteScanCache, ScanResult } from "./route-scanner.ts";
 
-const cacheLogger = logging.logger.getLogger(["laroux-bundler", "build-cache"]);
+const cacheLogger = loggers.getLogger(["laroux-bundler", "build-cache"]);
 
 /**
  * Cached client component analysis result

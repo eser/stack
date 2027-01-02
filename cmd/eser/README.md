@@ -308,6 +308,13 @@ API otherwise, and prints the conventional-commit line it answers with, a
 `git commit -m` command and a `pbcopy` command. A refusal fails instead of
 becoming the message.
 
+## Preview a directory
+
+Run `eser laroux dev [directory]` to preview a folder on port 8000.
+The [Laroux CLI guide](../../pkg/@eserstack/laroux-bin/README.md) explains
+when the Go server hands the port to the framework and how to stay in
+static mode.
+
 ## Plugin forwarding
 
 Any other `eser <name> [args]` runs, in this order (decision-10):

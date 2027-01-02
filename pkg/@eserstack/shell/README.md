@@ -1,13 +1,9 @@
-# 🐚 [@eserstack/shell](./)
-
-> **Note:** JSR is frozen at 4.5.x. From 5.0.0, `@eserstack/shell` is published
-> on npm under the same name (`pnpm add @eserstack/shell`); the JSR versions
-> stay available but get no updates.
+# 🐚 [eser/shell](./)
 
 > **eserstack Tool** — [eser/stack on GitHub](https://github.com/eser/stack)
-> **Install:** `pnpm add @eserstack/shell`
+> **Install:** `pnpm add eser`
 
-`@eserstack/shell` is a shell utilities library for building CLI applications.
+`eser/shell` is a shell utilities library for building CLI applications.
 Import the package root once and reach every part through its namespace:
 
 - **`shell.completions`** - Shell completion script generation for bash, zsh,
@@ -17,13 +13,13 @@ Import the package root once and reach every part through its namespace:
 - **`shell.env`** - Shell and environment detection, plus `resolveExecutable` /
   `hasExecutable` for finding a binary on PATH
 - **`shell.tui`** - Terminal UI: interactive prompts, spinners, progress bars,
-  and styled output (built on `@eserstack/streams/span`)
+  and styled output (built on `eser/core/streams/span`)
 - **`shell.Module`** - Module definitions for composing command trees
 - **`shell.vterm`** - Virtual terminal emulation
 - **`shell.goExec`** - Execution through the Go native library
 
-Each part is also published as a sub-path (`@eserstack/shell/exec`,
-`@eserstack/shell/env`, `@eserstack/shell/module`, `@eserstack/shell/tui/types`
+Each part is also published as a sub-path (`eser/shell/exec`,
+`eser/shell/env`, `eser/shell/module`, `eser/shell/tui/types`
 and the others in `package.json`) for code that wants a smaller module graph.
 The root costs little extra: `tui` already loads `vterm` for its terminal
 widget, and `exec` already loads the Go bridge client that `goExec` uses.
@@ -33,8 +29,8 @@ widget, and `exec` already loads the Go bridge client that `goExec` uses.
 A command with one flag that runs a shell command and prints its output:
 
 ```typescript
-import * as primitives from "@eserstack/primitives";
-import * as shell from "@eserstack/shell";
+import * as primitives from "eser/core/primitives";
+import * as shell from "eser/shell";
 
 const app = new shell.args.Command("greet")
   .description("Greet someone from the shell")
@@ -54,7 +50,7 @@ const app = new shell.args.Command("greet")
 await app.parse();
 ```
 
-Every command handler returns a `CliResult` from `@eserstack/primitives`:
+Every command handler returns a `CliResult` from `eser/core/primitives`:
 `results.ok(...)` on success, `results.fail({ message, exitCode })` on failure.
 
 ## 💫 Key features
@@ -68,19 +64,19 @@ Every command handler returns a `CliResult` from `@eserstack/primitives`:
 - **Template Literal Execution:** Execute shell commands using intuitive
   template strings.
 
-- **Node.js:** Runs on Node.js through `@eserstack/standards/cross-runtime`.
+- **Node.js:** Runs on Node.js through `eser/core/standards/cross-runtime`.
 
 - **Type-Safe:** Written in TypeScript with full type support.
 
 ## 📦 Submodules
 
-### @eserstack/shell/completions
+### eser/shell/completions
 
 Low-level shell completion script generators. These generate native shell
 scripts that can be sourced or evaluated.
 
 ```typescript
-import * as shell from "@eserstack/shell";
+import * as shell from "eser/shell";
 
 const tree: shell.completions.CompletionNode = {
   name: "myapp",
@@ -110,14 +106,14 @@ const zshScript = shell.completions.generate("zsh", "myapp", tree);
 const fishScript = shell.completions.generate("fish", "myapp", tree);
 ```
 
-### @eserstack/shell/args
+### eser/shell/args
 
 A Hierarchical CLI framework for building command trees with flags, subcommands,
 and automatic help/completion generation.
 
 ```typescript
-import * as primitives from "@eserstack/primitives";
-import * as shell from "@eserstack/shell";
+import * as primitives from "eser/core/primitives";
+import * as shell from "eser/shell";
 
 const app = new shell.args.Command("myapp")
   .description("My CLI application")
@@ -201,11 +197,11 @@ A module's `main(args)` reads its flags without a `Command` through
 for a plain `{ values, positionals }` result. Both run `parseArgs` from
 `node:util` in its lenient mode: an unknown flag is kept instead of failing, a
 string flag given without a value reads as `""`, and `--flag=false` turns a
-boolean flag off. `@eserstack/shell/args/flags` publishes them without the
+boolean flag off. `eser/shell/args/flags` publishes them without the
 rest of the framework.
 
 ```typescript
-import * as shell from "@eserstack/shell";
+import * as shell from "eser/shell";
 
 const { values, positionals } = shell.args.parseArgs(["-n", "patch"], {
   options: { "dry-run": { type: "boolean", short: "n" } },
@@ -213,7 +209,7 @@ const { values, positionals } = shell.args.parseArgs(["-n", "patch"], {
 // values["dry-run"] is true, positionals is ["patch"]
 ```
 
-### @eserstack/shell/module
+### eser/shell/module
 
 A command module that loads each of its commands only when that command runs,
 available as `shell.Module`. Run a module as its own CLI with
@@ -222,8 +218,8 @@ available as `shell.Module`. Run a module as its own CLI with
 modules of its packages this way.
 
 ```typescript
-import * as primitives from "@eserstack/primitives";
-import * as shell from "@eserstack/shell";
+import * as primitives from "eser/core/primitives";
+import * as shell from "eser/shell";
 
 const greetings = new shell.Module({
   description: "Greeting commands",
@@ -253,12 +249,12 @@ it is usually `() => import("./hello.ts")`, so a command's code loads only when
 someone runs it. `greetings.toCommand("greet").parse()` runs the same commands
 without the group prefix: `greet hello Ada`.
 
-### @eserstack/shell/exec
+### eser/shell/exec
 
 A lightweight template-literal API for shell execution using template literals.
 
 ```typescript
-import * as shell from "@eserstack/shell";
+import * as shell from "eser/shell";
 
 // Basic command execution
 const result = await shell.exec.exec`echo hello world`.text();
@@ -340,7 +336,7 @@ Two error types tell the failures apart:
   return.
 
 ```typescript
-import * as shell from "@eserstack/shell";
+import * as shell from "eser/shell";
 
 try {
   await shell.exec.exec`git fetch origin`.timeout(30_000).spawn();
@@ -361,14 +357,14 @@ through the runtime's own spawn otherwise. A command with piped stdin
 way the command runs once: an error from the native library is thrown, never
 retried through the runtime.
 
-### @eserstack/shell/env
+### eser/shell/env
 
 Shell and environment detection, available as `shell.env`.
 
 #### Finding an executable
 
 ```typescript
-import * as shell from "@eserstack/shell";
+import * as shell from "eser/shell";
 
 const path = await shell.env.resolveExecutable("claude"); // string | null
 const ok = await shell.env.hasExecutable("claude"); // boolean
@@ -383,14 +379,14 @@ cannot see a PATH exported afterwards. The execute bit is checked via
 
 This is the implementation `eser`'s `eser-<name>` plugin lookup uses.
 
-### @eserstack/shell/tui
+### eser/shell/tui
 
 Terminal UI — interactive prompts, spinners, progress bars, and styled output.
-Built on `@eserstack/streams/span` for multi-target rendering (ANSI, Markdown,
+Built on `eser/core/streams/span` for multi-target rendering (ANSI, Markdown,
 plain).
 
 ```typescript
-import * as shell from "@eserstack/shell";
+import * as shell from "eser/shell";
 
 // Create a TUI context (production: real terminal)
 const ctx = shell.tui.createTuiContext();
@@ -431,7 +427,7 @@ shell.tui.log.success(ctx, "All done!");
 takes the same values and is deprecated:
 
 ```typescript
-import * as shell from "@eserstack/shell";
+import * as shell from "eser/shell";
 
 // Interactive mode (the default): ANSI output to stdout, reads from stdin
 const humanCtx = shell.tui.createTuiContext({ interaction: "interactive" });
@@ -460,11 +456,11 @@ for cases where you need to write diagnostics regardless of mode.
 with `cols` and `rows`), read by Node. Each key goes to exactly one reader, the
 one opened last. Stdin is read only while a reader waits, so once the readers
 end it does not keep the process alive. Go and Node cannot share a terminal in
-one process (see the `@eserstack/ajan` README, "Terminal input under Node"),
+one process (see the `eser/ajan` README, "Terminal input under Node"),
 so the terminal belongs to Node.
 
 ```typescript
-import * as shell from "@eserstack/shell";
+import * as shell from "eser/shell";
 
 await shell.tui.withRawMode(async () => {
   for await (const event of shell.tui.readTerminalEvents()) {
@@ -477,7 +473,7 @@ await shell.tui.withRawMode(async () => {
 });
 ```
 
-### @eserstack/shell/vterm
+### eser/shell/vterm
 
 A virtual terminal backed by Go's `muxfx/vt` via Ajan, available as `shell.vterm`. Feed
 it raw PTY output and render the screen as ANSI for a TUI panel. The default
@@ -488,7 +484,7 @@ Each read of `activeBuffer` returns a snapshot of the current screen. Use
 `using` or call `close()` to release the handle.
 
 ```typescript
-import * as shell from "@eserstack/shell";
+import * as shell from "eser/shell";
 
 using screen = new shell.vterm.VTerminal(24, 80);
 await screen.writeAsync("\x1b[1mbuild\x1b[0m finished\r\n");
@@ -501,7 +497,7 @@ const frame = shell.vterm.renderScreen(screen, {
 });
 ```
 
-### @eserstack/shell/go-exec
+### eser/shell/go-exec
 
 Runs a command through the Go native library and returns its captured output,
 available as `shell.goExec`. It throws when the native library is not available;
@@ -511,7 +507,7 @@ unset, and a `RangeError` for 0. A command that cannot start or runs past its
 timeout throws `shell.exec.CommandRunError`.
 
 ```typescript
-import * as shell from "@eserstack/shell";
+import * as shell from "eser/shell";
 
 const result = await shell.goExec.goExec("git", {
   args: ["log", "--oneline", "-5"],
@@ -521,7 +517,7 @@ const result = await shell.goExec.goExec("git", {
 console.log(result.code, result.stdout);
 ```
 
-### @eserstack/shell/cli-support
+### eser/shell/cli-support
 
 The entry point of every TypeScript CLI: `createCliContext` and `getCliContext`
 for the terminal context and output, `parseCliEvent` and `toCliEvent` to turn
@@ -535,7 +531,7 @@ and `info`. They are built once in `cli-system/` and parameterised by a
 themselves.
 
 ```typescript
-import * as cliSupport from "@eserstack/shell/cli-support";
+import * as cliSupport from "eser/shell/cli-support";
 // The binary's own command module and package manifest.
 import * as module from "./module.ts";
 import config from "./package.json" with { type: "json" };
@@ -561,7 +557,7 @@ Build flexible panel layouts with a subset of CSS Flexbox (direction,
 grow/shrink, gap, padding):
 
 ```typescript
-import * as shell from "@eserstack/shell";
+import * as shell from "eser/shell";
 
 const root: shell.tui.layoutTypes.FlexNode = {
   direction: "row",
@@ -580,7 +576,7 @@ const main = shell.tui.flexLayout.findPanel(panels, "main");
 Generic scrollable viewport for any content:
 
 ```typescript
-import * as shell from "@eserstack/shell";
+import * as shell from "eser/shell";
 
 const panel = { x: 0, y: 0, width: 40, height: 10 };
 
@@ -594,7 +590,7 @@ const bar = shell.tui.scrollContainer.renderScrollbar(panel, state);
 Reusable tab strip with badge support:
 
 ```typescript
-import * as shell from "@eserstack/shell";
+import * as shell from "eser/shell";
 
 const output = shell.tui.tabBar.renderTabBar({
   tabs: [
@@ -611,7 +607,7 @@ const output = shell.tui.tabBar.renderTabBar({
 Multi-line text editor with undo/redo and selection:
 
 ```typescript
-import * as shell from "@eserstack/shell";
+import * as shell from "eser/shell";
 
 let state = shell.tui.textarea.createTextareaState("Hello\nWorld");
 let undo = shell.tui.textarea.createUndoStack();
@@ -627,7 +623,7 @@ let undo = shell.tui.textarea.createUndoStack();
 Skip re-rendering unchanged panels:
 
 ```typescript
-import * as shell from "@eserstack/shell";
+import * as shell from "eser/shell";
 
 const renderSidebar = (): void => {
   /* draw the sidebar panel */
@@ -645,8 +641,8 @@ if (shell.tui.dirtyTracker.isDirty(tracker, "sidebar")) {
 ### Building a Complete CLI
 
 ```typescript
-import * as primitives from "@eserstack/primitives";
-import * as shell from "@eserstack/shell";
+import * as primitives from "eser/core/primitives";
+import * as shell from "eser/shell";
 
 const cli = new shell.args.Command("devtool")
   .description("Development toolkit")
@@ -723,10 +719,6 @@ myapp completions --shell fish > ~/.config/fish/completions/myapp.fish
 
 ## Upgrading from 4.x
 
-These changes since 4.5.2 need a change in code, commands or files that use this
-package. The [changelog](https://github.com/eser/stack/blob/main/CHANGELOG.md)
-lists the changes in every package.
-
 - A command that does not run to an exit code throws
   `shell.exec.CommandRunError`, even with `noThrow()`: a missing program or
   working directory, a request the native library rejects, or a timeout. On the
@@ -736,7 +728,7 @@ lists the changes in every package.
   killed process's exit code. Catch the new class:
 
   ```typescript
-  import * as shell from "@eserstack/shell";
+  import * as shell from "eser/shell";
 
   try {
     await shell.exec.exec`git fetch origin`.timeout(30_000).spawn();

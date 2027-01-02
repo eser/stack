@@ -1,12 +1,8 @@
-# 📑 [@eserstack/standards](./)
-
-> **Note:** JSR is frozen at 4.5.x. From 5.0.0, `@eserstack/standards` is
-> published on npm under the same name (`pnpm add @eserstack/standards`); the
-> JSR versions stay available but get no updates.
+# 📑 [eser/core/standards](./)
 
 > **eserstack Foundation** —
 > [eser/stack on GitHub](https://github.com/eser/stack) **Install:**
-> `pnpm add @eserstack/standards`
+> `pnpm add eser`
 
 Cross-runtime standards and utilities for TypeScript applications. Provides
 common interfaces, type declarations, and utility functions for building
@@ -15,7 +11,7 @@ portable applications.
 ## 🚀 Quick Start
 
 ```typescript
-import * as standards from "@eserstack/standards";
+import * as standards from "eser/core/standards";
 
 // Runtime abstraction on Node.js, with fallbacks for Workers and browsers
 const { runtime } = standards.crossRuntime;
@@ -56,7 +52,7 @@ const relative = standards.datetimes.getRelativeTime(
 OpenTelemetry severity levels for consistent logging across applications.
 
 ```typescript
-import * as standards from "@eserstack/standards";
+import * as standards from "eser/core/standards";
 
 standards.logging.Severities.Trace; // 1  - Most fine-grained diagnostic
 standards.logging.Severities.Debug; // 5  - Detailed troubleshooting
@@ -80,7 +76,7 @@ functions take an optional second argument, the reference time, which defaults
 to now.
 
 ```typescript
-import * as standards from "@eserstack/standards";
+import * as standards from "eser/core/standards";
 
 // Format dates
 standards.datetimes.toISODate(new Date("2024-12-29T10:30:00Z")); // "2024-12-29"
@@ -105,7 +101,7 @@ standards.datetimes.isFuture(tomorrow); // true
 Template-based string formatting with placeholder replacement.
 
 ```typescript
-import * as standards from "@eserstack/standards";
+import * as standards from "eser/core/standards";
 
 // Simple interpolation
 standards.strings.interpolate("Hello {name}!", { name: "World" });
@@ -128,7 +124,7 @@ standards.strings.extractPlaceholders(
 Human-readable formatting for durations, sizes, numbers, and percentages.
 
 ```typescript
-import * as standards from "@eserstack/standards";
+import * as standards from "eser/core/standards";
 
 // Duration formatting
 standards.formatters.formatDuration(500); // "500ms"
@@ -155,7 +151,7 @@ standards.formatters.formatPercent(0.75, 1, true); // "75.0%" (ratio mode)
 Locale detection, RTL handling, and i18n utilities.
 
 ```typescript
-import * as standards from "@eserstack/standards";
+import * as standards from "eser/core/standards";
 
 // Check if locale is supported
 standards.i18n.isCommonLocale("en"); // true
@@ -187,10 +183,10 @@ One runtime API for Node.js, with limited fallbacks for Cloudflare Workers and
 browsers. Architecture: `adapters/shared.ts` (base layer) composed with the
 adapters `node.ts`, `browser.ts` and `workerd.ts`. The module imports them
 statically and has no top-level await, so `require()` loads it too. Client
-bundles import `@eserstack/standards/cross-runtime/browser` instead.
+bundles import `eser/core/standards/cross-runtime/browser` instead.
 
 ```typescript
-import * as standards from "@eserstack/standards";
+import * as standards from "eser/core/standards";
 
 const { runtime } = standards.crossRuntime;
 
@@ -238,7 +234,7 @@ File operations throw typed errors: `NotFoundError` for a missing path,
 `path`; `PermissionDeniedError` keeps the runtime's error as `cause`.
 
 ```typescript
-import * as standards from "@eserstack/standards";
+import * as standards from "eser/core/standards";
 
 const { runtime, PermissionDeniedError } = standards.crossRuntime;
 
@@ -342,7 +338,7 @@ The `Forwarded` header (RFC 7239) is not read. The headers stay readable on
 passes them through unchanged hands the client control of them.
 
 ```typescript
-import * as standards from "@eserstack/standards";
+import * as standards from "eser/core/standards";
 
 const { runtime } = standards.crossRuntime;
 
@@ -385,7 +381,7 @@ signals such as `SIGINT`. Node accepts every name, and a listener for a signal
 the platform never sends never runs.
 
 ```typescript
-import * as standards from "@eserstack/standards";
+import * as standards from "eser/core/standards";
 
 const { runtime } = standards.crossRuntime;
 const controller = new AbortController();
@@ -430,7 +426,7 @@ script, as in a workspace that runs `pnpm cli`, and `binary` inside a single
 executable application.
 
 ```typescript
-import * as standards from "@eserstack/standards";
+import * as standards from "eser/core/standards";
 
 const cliOptions = {
   command: "eser",
@@ -471,7 +467,7 @@ catch-all matches zero or more segments, its bare prefix included, so a path and
 its `normalizePath()` form reach the same route.
 
 ```typescript
-import * as standards from "@eserstack/standards";
+import * as standards from "eser/core/standards";
 
 standards.routes.matchRoute("/stories/hello", "/stories/[slug]");
 // { slug: "hello" }
@@ -501,7 +497,7 @@ Immutable, indexed data structures for efficient lookups. A builder collects
 entries, and `build()` seals them into a read-only registry.
 
 ```typescript
-import * as standards from "@eserstack/standards";
+import * as standards from "eser/core/standards";
 
 type User = { name: string };
 
@@ -539,7 +535,7 @@ formats.getByIndex("byExtension", "yml"); // the yaml format
 ### HTTP Errors
 
 ```typescript
-import * as standards from "@eserstack/standards";
+import * as standards from "eser/core/standards";
 
 const error = new standards.httpError.HttpError(404, "User not found");
 error.status; // 404
@@ -557,7 +553,7 @@ standards.httpError.isHttpError(error); // true
 `RunModes` holds bit flags; the helpers test a mode value against them.
 
 ```typescript
-import * as standards from "@eserstack/standards";
+import * as standards from "eser/core/standards";
 
 const mode = standards.runModes.RunModes.Development;
 
@@ -572,7 +568,7 @@ standards.runModes.inTestMode(mode); // false
 ### Versions
 
 ```typescript
-import * as standards from "@eserstack/standards";
+import * as standards from "eser/core/standards";
 
 // true when the target version is newer than the current one
 standards.versions.compareTextVersions("4.1.22", "4.1.23"); // true
@@ -588,7 +584,7 @@ standards.versions.maxVersion("minor", "patch"); // "minor"
 ### File Patterns
 
 ```typescript
-import * as standards from "@eserstack/standards";
+import * as standards from "eser/core/standards";
 
 standards.patterns.JS_FILE_PATTERN.test("app/page.tsx"); // true
 standards.patterns.replaceJsExtension("app/counter.tsx", ".js"); // "app/counter.js"
@@ -597,10 +593,6 @@ standards.patterns.hasExtension("styles.css", ["css", "scss"]); // true
 
 ## Upgrading from 4.x
 
-These changes since 4.5.2 need a change in code, commands or files that use this
-package. The [changelog](https://github.com/eser/stack/blob/main/CHANGELOG.md)
-lists the changes in every package.
-
 - `routes.matchPattern`, `matchRoute` and `findMatchingRoute` return params
   percent-decoded, and a catch-all also matches its bare prefix. Pass the
   pathname percent-encoded, as `URL.pathname` gives it, and remove your own
@@ -608,7 +600,7 @@ lists the changes in every package.
   `/docs` before the catch-all if `/docs` should reach another route:
 
   ```typescript
-  import * as standards from "@eserstack/standards";
+  import * as standards from "eser/core/standards";
 
   const params = standards.routes.matchRoute(
     "/stories/hello%20world",
@@ -626,7 +618,7 @@ lists the changes in every package.
   literals, or build the mock with `await createRuntime({ ... })`:
 
   ```typescript
-  import * as standards from "@eserstack/standards";
+  import * as standards from "eser/core/standards";
 
   const { runtime } = standards.crossRuntime;
 

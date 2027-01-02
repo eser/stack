@@ -5,7 +5,7 @@
  */
 
 import { runtime } from "@eserstack/standards/cross-runtime";
-import * as logging from "@eserstack/logging";
+import * as loggers from "@eserstack/logging/logger";
 import * as collector from "@eserstack/collector";
 import * as patterns from "@eserstack/standards/patterns";
 import * as oxide from "@tailwindcss/oxide";
@@ -20,7 +20,7 @@ import * as compile from "./compile.ts";
 import * as criticalPageCss from "./critical-page-css.ts";
 import * as criticalUniversalCss from "./critical-universal-css.ts";
 
-const logger = logging.logger.getLogger(["laroux-bundler", "tailwindcss"]);
+const logger = loggers.getLogger(["laroux-bundler", "tailwindcss"]);
 
 /** Extensions of the source files scanned for utility class candidates. */
 const SCANNED_EXTENSIONS: readonly string[] = ["tsx", "ts", "jsx", "js"];

@@ -20,9 +20,9 @@ import * as ReactDOMServer from "react-dom/server";
 import * as protocol from "@eserstack/laroux-react/protocol";
 import type { RSCChunk } from "@eserstack/laroux-react/protocol";
 import type { BundlerConfig } from "./rsc-flight-renderer.ts";
-import * as logging from "@eserstack/logging";
+import * as loggers from "@eserstack/logging/logger";
 
-const ssrLogger = logging.logger.getLogger(["laroux-server", "react", "ssr"]);
+const ssrLogger = loggers.getLogger(["laroux-server", "react", "ssr"]);
 
 /**
  * A node of a React tree as the preprocessor walks it: an element, props,

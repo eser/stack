@@ -6,7 +6,7 @@
 
 import { runtime } from "@eserstack/standards/cross-runtime";
 import * as patterns from "@eserstack/standards/patterns";
-import * as logging from "@eserstack/logging";
+import * as loggers from "@eserstack/logging/logger";
 import type {
   ImageManifest,
   ImageOptimizationRequest,
@@ -15,7 +15,7 @@ import type {
   OptimizedImage,
 } from "../../domain/image-optimizer.ts";
 
-const imageLogger = logging.logger.getLogger(["laroux", "image-optimizer"]);
+const imageLogger = loggers.getLogger(["laroux", "image-optimizer"]);
 
 // sharp is a native module, so it loads on first use instead of at import.
 // The dynamic import is untyped; typing it would need sharp's types here.

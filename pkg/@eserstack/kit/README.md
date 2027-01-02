@@ -1,8 +1,4 @@
-# 🧰 [@eserstack/kit](./)
-
-> **Note:** JSR is frozen at 4.5.x. From 5.0.0, `@eserstack/kit` is published on
-> npm under the same name (`pnpm add @eserstack/kit`); the JSR versions stay
-> available but get no updates.
+# 🧰 [eser/kit](./)
 
 Recipe-based project scaffolding for the eser stack. `kit clone` copies any
 GitHub repository (or subpath) into your working directory, with optional
@@ -14,7 +10,7 @@ the eser registry.
 
 The Go `eser` runs these commands
 ([cmd/eser](../../../cmd/eser/README.md#recipes-eser-kit)); this package holds
-the TypeScript recipe library (`@eserstack/kit/recipes`).
+the TypeScript recipe library (`eser/kit/recipes`).
 
 | Command                      | What it does                                          |
 | ---------------------------- | ----------------------------------------------------- |
@@ -179,25 +175,13 @@ the add, list, clone and update handlers (`./recipes/handlers` and its
 (`./recipes`), and `./recipes/handlers/new-project` stays for
 `laroux init`.
 
-```typescript
-// Before
-import * as handlers from "@eserstack/kit/recipes/handlers";
-const addWidget = handlers.addRecipe.addRecipe({
-  recipeName: "widget",
-  cwd: ".",
-});
-```
+Replace calls to the old `addRecipe` handler with the CLI.
 
 ```bash
-# After
 npx eser kit add widget
 ```
 
 ## Upgrading from 4.x
-
-These changes since 4.5.2 need a change in code, commands or files that use this
-package. The [changelog](https://github.com/eser/stack/blob/main/CHANGELOG.md)
-lists the changes in every package.
 
 - `eser kit clone` in whole-repo mode fails when the GitHub tarball expands past
   256 MiB or holds more than 20,000 entries, counting entries outside a subpath.
@@ -214,7 +198,7 @@ lists the changes in every package.
   that needs longer passes a larger limit:
 
   ```typescript
-  import * as recipes from "@eserstack/kit/recipes";
+  import * as recipes from "eser/kit/recipes";
 
   await recipes.applier.applyRecipe(recipe, {
     cwd: ".",

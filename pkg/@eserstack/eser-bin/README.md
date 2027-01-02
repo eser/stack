@@ -14,23 +14,15 @@ eser --help
 
 `npx eser <command>` works too.
 
-The command is the Go build of eser ([cmd/eser](../../../cmd/eser)). This
-package holds only a launcher: it runs the binary of the optional dependency
-`@eserstack/eser-<platform>` that npm installs for this machine, for macOS
-(ARM64 and x64), Linux (ARM64 and x64) and Windows x64. It depends on
-[`noskills`](../noskills-bin/README.md) at its own version, so `eser noskills`,
-and the `npx eser@latest noskills` hooks that eser 4.5 wrote into
-repositories, run noskills with no other install.
+The launcher downloads the matching Go binary on first use. It verifies
+the binary against the signed asset manifest and reuses the verified copy
+on later runs. Use `npx eser prefetch eser` before going offline.
 
-Without npm, install the same binary with
-`curl -fsSL https://raw.githubusercontent.com/eser/stack/main/etc/scripts/install.sh | sh`,
-`brew install eser/tap/eser` or `nix profile install github:eser/stack`; on
-Windows use `install.ps1`. An eser installed with npm is updated with npm
-(`npm install -g eser@latest`), not with `eser update`.
+See [installation options](../../../README.md#install-the-cli) for standalone
+binaries and [CLI commands](../../../cmd/eser/README.md) for updates.
 
 ## 🔗 Links
 
 - [cmd/eser](../../../cmd/eser/README.md): the Go eser CLI and its commands
-- [noskills](../noskills-bin/README.md): the noskills command this package
-  depends on
+- [noskills](../noskills-bin/README.md): the `eser noskills` command
 - [eser/stack on GitHub](https://github.com/eser/stack)

@@ -9,8 +9,12 @@ import * as skills from "./skills/command.ts";
 import * as cli from "./dispatch.ts";
 import * as launcher from "./launcher.ts";
 
-const launch = (binary: string, args: readonly string[]): number => {
-  const result = child.spawnSync(binary, args, { stdio: "inherit" });
+const launch = (
+  binary: string,
+  args: readonly string[],
+  env = process.env,
+): number => {
+  const result = child.spawnSync(binary, args, { stdio: "inherit", env });
   if (result.error !== undefined) throw result.error;
   return launcher.exitCodeOf(result.status, result.signal);
 };
@@ -46,14 +50,17 @@ for (const [name, file] of [
   ["laroux", "laroux-server/cli.js"],
   ["posts", "posts/main.js"],
 ] as const) {
-  commands.set(name, (args) =>
-    Promise.resolve(
-      launch(process.execPath, [
-        path.resolve(import.meta.dirname, "..", file),
-        ...args,
-      ]),
-    ),
-  );
+  commands.set(name, async (args) => {
+    const entry = path.resolve(import.meta.dirname, "..", file);
+    if (name === "laroux" && args[0] === "dev") {
+      return launch(await fetchAsset("eser"), [name, ...args], {
+        ...process.env,
+        ESER_LAROUX_NODE: process.execPath,
+        ESER_LAROUX_ENTRY: entry,
+      });
+    }
+    return launch(process.execPath, [entry, ...args]);
+  });
 }
 const forward: cli.Command = async (args) =>
   launch(await fetchAsset("eser"), args);

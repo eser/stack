@@ -1,14 +1,8 @@
-# 🛰️ [@eserstack/laroux-server](./)
-
-> **Note:** JSR is frozen at 4.5.x. From 5.0.0, `@eserstack/laroux-server` is
-> published on npm under the same name, and the `laroux` command as the npm
-> package `laroux`, which an app lists as a dev dependency
-> (`npm install --save-dev laroux`); the JSR versions stay available but get no
-> updates.
+# 🛰️ [eser/laroux/server](./)
 
 > **eserstack Product-Candidate** — SSR runtime for laroux ·
 > [eser/stack](https://github.com/eser/stack) **Install:**
-> `pnpm add @eserstack/laroux-server`
+> `pnpm add eser`
 
 Core runtime and utilities for [laroux.js](https://github.com/eser/stack) - A
 React Server Components framework for Node.js. The server renders pages and RSC
@@ -34,23 +28,22 @@ including:
 
 ## 🚀 Quick Start
 
-The `laroux` bin comes from the npm package `laroux`, whose one dependency is
-this package at the same version. The CLI creates a project, and the project's
-own scripts start the development server once its dependencies are installed:
+For a folder without a Laroux app, `npx eser laroux dev` starts the
+[static file server](../laroux-bin/README.md#preview-a-directory).
 
-```bash
-npx laroux init my-app
+Create a project and start its development server.
+
+```sh
+npx eser laroux init my-app
 cd my-app
 npm install
 npm run dev
 ```
 
-An app imports the `@eserstack` packages and lists `laroux` as a dev
-dependency, so the bin runs the app's own copy of this package and of React:
+To add Laroux to an existing app, install the package and React.
 
 ```bash
-npm install @eserstack/laroux @eserstack/laroux-react react react-dom
-npm install --save-dev laroux
+npm install eser react react-dom
 ```
 
 Its scripts call the bin, and the app needs no `laroux.config.ts` to run them:
@@ -58,22 +51,20 @@ Its scripts call the bin, and the app needs no `laroux.config.ts` to run them:
 ```json
 {
   "scripts": {
-    "dev": "laroux dev",
-    "build": "laroux build",
-    "serve": "laroux serve"
+    "dev": "eser laroux dev",
+    "build": "eser laroux build",
+    "serve": "eser laroux serve"
   }
 }
 ```
-
-The same commands run as `eser laroux <command>`, which runs the `laroux` bin.
 
 To start the server from code, pass the renderer and HTML shell of a framework
 adapter. Without a bundler plugin, `startServer` serves the build already in
 `dist/`:
 
 ```typescript
-import * as larouxServer from "@eserstack/laroux-server";
-import * as reactAdapter from "@eserstack/laroux-server/adapters/react";
+import * as larouxServer from "eser/laroux/server";
+import * as reactAdapter from "eser/laroux/server/adapters/react";
 
 await larouxServer.startServer({
   mode: "serve",
@@ -92,13 +83,13 @@ plugin is given, and starts the HTTP server. The build uses only the bundler
 adapters you pass. This is what `laroux dev` runs:
 
 ```typescript
-import * as larouxServer from "@eserstack/laroux-server";
-import * as reactAdapter from "@eserstack/laroux-server/adapters/react";
-import * as fonts from "@eserstack/laroux-bundler/adapters/fonts";
-import * as lightningcss from "@eserstack/laroux-bundler/adapters/lightningcss";
-import * as reactBundler from "@eserstack/laroux-bundler/adapters/react";
-import * as sharp from "@eserstack/laroux-bundler/adapters/sharp";
-import * as tailwind from "@eserstack/laroux-bundler/adapters/tailwindcss";
+import * as larouxServer from "eser/laroux/server";
+import * as reactAdapter from "eser/laroux/server/adapters/react";
+import * as fonts from "eser/laroux/bundler/adapters/fonts";
+import * as lightningcss from "eser/laroux/bundler/adapters/lightningcss";
+import * as reactBundler from "eser/laroux/bundler/adapters/react";
+import * as sharp from "eser/laroux/bundler/adapters/sharp";
+import * as tailwind from "eser/laroux/bundler/adapters/tailwindcss";
 
 await larouxServer.startServer({
   mode: "dev",
@@ -125,8 +116,8 @@ await larouxServer.startServer({
 | `logLevel`        | `LogLevel`           | `trace`, `debug`, `info`, `warn`, `error` or `fatal` (default `info`)                                                                                    |
 | `renderer`        | `Renderer`           | Framework renderer adapter; without one, pages render empty                                                                                              |
 | `htmlShell`       | `HtmlShellBuilder`   | HTML shell adapter; without one, the shell is empty                                                                                                      |
-| `frameworkPlugin` | `FrameworkPlugin`    | Bundler plugin from `@eserstack/laroux-bundler`; without it nothing is built                                                                             |
-| `cssPlugin`       | `CssPlugin`          | CSS plugin from `@eserstack/laroux-bundler`, such as `createTailwindPlugin(...)`                                                                         |
+| `frameworkPlugin` | `FrameworkPlugin`    | Bundler plugin from `eser/laroux/bundler`; without it nothing is built                                                                                   |
+| `cssPlugin`       | `CssPlugin`          | CSS plugin from `eser/laroux/bundler`, such as `createTailwindPlugin(...)`                                                                               |
 | `cssProcessor`    | `CssProcessor`       | Stylesheet processor, such as `lightningCssProcessor`, for a stylesheet the CSS plugin does not compile; without it that stylesheet is written unchanged |
 | `fontOptimizer`   | `FontOptimizer`      | Font optimizer, such as `googleFontOptimizer`; without it no fonts are self-hosted                                                                       |
 | `imageOptimizer`  | `ImageOptimizer`     | Image optimizer, such as `sharpImageOptimizer`; without it images are served as they are                                                                 |
@@ -169,7 +160,7 @@ adapter of your own without importing the bundler.
 
 ### React Adapter
 
-`@eserstack/laroux-server/adapters/react` implements the renderer and HTML shell
+`eser/laroux/server/adapters/react` implements the renderer and HTML shell
 ports for React.
 
 | Export                                                     | Description                                         |
@@ -191,7 +182,7 @@ the same `correlationId`, so a visitor's report leads to the log entry.
 ### Request Data in Pages
 
 The server passes each page `params`, `pathname` and `request`, and the layout
-`children` and `request`. `request` is a `PageRequest` from `@eserstack/laroux`
+`children` and `request`. `request` is a `PageRequest` from `eser/laroux`
 with the decoded `cookies` (a `ReadonlyMap`), `host` (the Host header) and
 `locale` (the page URL's `locale` parameter), each of the last two `null` when
 the request has none. It is built for each render and never kept in module
@@ -199,7 +190,7 @@ scope, so concurrent requests cannot read each other's cookies:
 
 ```tsx
 // src/app/routes/account/page.tsx
-import type * as laroux from "@eserstack/laroux";
+import type * as laroux from "eser/laroux";
 
 export function AccountPage(props: laroux.PageProps) {
   const name = props.request.cookies.get("display_name");
@@ -262,10 +253,10 @@ as the document request for that page does.
 Type-safe configuration loading with 3-layer merging (defaults → user config →
 `startServer` options). `loadConfig(projectRoot?)` reads `laroux.config.ts` from
 the project root (the working directory by default) and deep-merges it over the
-defaults from `@eserstack/laroux`:
+defaults from `eser/laroux`:
 
 ```typescript
-import * as larouxConfig from "@eserstack/laroux-server/config";
+import * as larouxConfig from "eser/laroux/server/config";
 
 const config = await larouxConfig.loadConfig("./my-app");
 
@@ -275,7 +266,7 @@ console.log(config.server.port); // 8000 unless laroux.config.ts sets it
 **Example `laroux.config.ts`:**
 
 ```typescript
-import type { UserConfig } from "@eserstack/laroux";
+import type { UserConfig } from "eser/laroux";
 
 export default {
   srcDir: "src",
@@ -289,7 +280,7 @@ export default {
 } satisfies UserConfig;
 ```
 
-See `UserConfig` in `@eserstack/laroux` for the full schema.
+See `UserConfig` in `eser/laroux` for the full schema.
 
 ### CLI
 
@@ -316,7 +307,7 @@ tree for the `eser` CLI to mount.
 
 ### Server Action Registry (deprecated)
 
-`@eserstack/laroux-server/action-registry` keeps the old manual registry
+`eser/laroux/server/action-registry` keeps the old manual registry
 (`registerAction`, `invokeAction`, `getRegisteredActions`, `clearActions`). New
 code marks its action modules with `"use server"` instead, and the bundler wires
 them up. `invokeAction` does not log failures; it rejects with a
@@ -325,17 +316,13 @@ error the action threw, so the caller logs it once.
 
 ## Upgrading from 4.x
 
-These changes since 4.5.2 need a change in code, commands or files that use this
-package. The [changelog](https://github.com/eser/stack/blob/main/CHANGELOG.md)
-lists the changes in every package.
-
 - `startServer` throws `BuildFailedError` when its pre-serve build fails, and
   `laroux build`, `dev` and `serve` exit with code 1; they used to serve a stale
   or empty `dist/`. Fix the build, or catch the error where you must keep
   running:
 
   ```typescript
-  import * as larouxServer from "@eserstack/laroux-server";
+  import * as larouxServer from "eser/laroux/server";
 
   try {
     await larouxServer.startServer(options);
@@ -401,11 +388,11 @@ Apache-2.0 © [Eser Ozvataf](https://github.com/eser)
 
 - [laroux](https://www.npmjs.com/package/laroux) - The `laroux` CLI, which
   `eser laroux` runs
-- [@eserstack/laroux-bundler](https://www.npmjs.com/package/@eserstack/laroux-bundler) -
+- [eser/laroux/bundler](../laroux-bundler/README.md) -
   Build system and HMR
-- [@eserstack/laroux](https://www.npmjs.com/package/@eserstack/laroux) -
+- [eser/laroux](../laroux/README.md) -
   Framework-agnostic core: router, configuration types and defaults
-- [@eserstack/laroux-react](https://www.npmjs.com/package/@eserstack/laroux-react) -
+- [eser/laroux/react](../laroux-react/README.md) -
   React integration for laroux
-- [npm package](https://www.npmjs.com/package/@eserstack/laroux-server)
+- [npm package](https://www.npmjs.com/package/eser)
 - [eserstack repository](https://github.com/eser/stack)

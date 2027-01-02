@@ -16,10 +16,10 @@
  */
 
 import { runtime } from "@eserstack/standards/cross-runtime";
-import * as logging from "@eserstack/logging";
+import * as loggers from "@eserstack/logging/logger";
 import * as directiveAnalysis from "./directive-analysis.ts";
 
-const transformLogger = logging.logger.getLogger([
+const transformLogger = loggers.getLogger([
   "laroux-bundler",
   "server-action-transform",
 ]);

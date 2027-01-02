@@ -1,11 +1,7 @@
-# ⚙️ [@eserstack/collector](./)
-
-> **Note:** JSR is frozen at 4.5.x. From 5.0.0, `@eserstack/collector` is
-> published on npm under the same name (`pnpm add @eserstack/collector`); the
-> JSR versions stay available but get no updates.
+# ⚙️ [eser/core/collector](./)
 
 > **eserstack Library** — [eser/stack on GitHub](https://github.com/eser/stack)
-> **Install:** `pnpm add @eserstack/collector`
+> **Install:** `pnpm add eser`
 
 Module export collector and manifest generator. Walks a directory tree,
 dynamically imports modules, collects their exports, and generates a typed
@@ -15,7 +11,7 @@ convention-based module system.
 ## 🚀 Quick Start
 
 ```typescript
-import * as collector from "@eserstack/collector";
+import * as collector from "eser/core/collector";
 
 // Collect all exports from a directory
 const exports = await collector.collectExports({
@@ -43,7 +39,7 @@ for (const [file, moduleExports] of exports) {
 Walk a directory tree, import each module, and return its exports.
 
 ```typescript
-import * as collector from "@eserstack/collector";
+import * as collector from "eser/core/collector";
 
 const exports = await collector.collectExports({
   baseDir: "./src/handlers",
@@ -75,7 +71,7 @@ the same walk runs in TypeScript on the runtime's file system, so no native
 library is required.
 
 ```typescript
-import * as collector from "@eserstack/collector";
+import * as collector from "eser/core/collector";
 
 for await (const file of collector.walkFiles("./src", "**/*.ts", /test/)) {
   console.log(file);
@@ -87,7 +83,7 @@ for await (const file of collector.walkFiles("./src", "**/*.ts", /test/)) {
 Collect exports and write a manifest file to disk.
 
 ```typescript
-import * as collector from "@eserstack/collector";
+import * as collector from "eser/core/collector";
 
 await collector.buildManifestFile("./src/manifest.gen.ts", {
   baseDir: "./src/routes",
@@ -102,7 +98,7 @@ Collect exports and write a manifest to a `WritableStream`.
 ```typescript
 import * as fs from "node:fs";
 import * as stream from "node:stream";
-import * as collector from "@eserstack/collector";
+import * as collector from "eser/core/collector";
 
 const file = stream.Writable.toWeb(fs.createWriteStream("manifest.gen.ts"));
 await collector.buildManifest(file, {
@@ -120,7 +116,7 @@ numbers compared by value and lower case before upper case. The source is not
 formatted; run it through a formatter such as oxfmt for canonical style.
 
 ```typescript
-import * as collector from "@eserstack/collector";
+import * as collector from "eser/core/collector";
 
 const source = await collector.writeManifestToString(
   await collector.collectExports({ baseDir: "./src/routes" }),
@@ -134,7 +130,7 @@ imports, and add it to `used`. A name already in `used` gets a `_1`, `_2`, ...
 suffix.
 
 ```typescript
-import * as collector from "@eserstack/collector";
+import * as collector from "eser/core/collector";
 
 const used = new Set<string>();
 collector.specifierToIdentifier("routes/[id].ts", used); // "routes_id_"
@@ -144,7 +140,7 @@ collector.specifierToIdentifier("routes/[id].js", used); // "routes_id__1"
 ### Where the work runs
 
 Go writes the manifest and the identifiers (`pkg/ajan/collectorfx`), reached
-through `@eserstack/ajan`: the native library, or its WASM build where the
+through `eser/ajan`: the native library, or its WASM build where the
 native library cannot load. `writeManifestToString`, `buildManifest`,
 `buildManifestFile` and `specifierToIdentifier` throw the bridge's load error
 when neither loads, for example with `ESER_AJAN=disabled`.

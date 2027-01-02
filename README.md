@@ -1,24 +1,5 @@
 # eserstack
 
-Use one npm package for the CLI, TypeScript libraries and the Ajan bridge.
-Start with [the task guide](docs/README.md) or search the
-[API catalog](docs/api/index.json). The catalog describes this checkout.
-Check the exports of your installed version before using a new API.
-
-## Install eser 6
-
-Install with `pnpm add eser`. Try the CLI with `npx eser --help`, open the
-website with `npx eser web` or read a skill with `npx eser skills read workflow-practices`.
-
-| I want to                            | Start here                                                  |
-| ------------------------------------ | ----------------------------------------------------------- |
-| Move a project from v5               | [Migration and import map](docs/migration/v5-to-v6.md)      |
-| Plan shifts or dependent jobs        | [Working hours and critical paths](docs/guides/planning.md) |
-| Resume a transfer or recover a queue | [Transfers](docs/guides/transfers.md)                       |
-| Choose JavaScript, native or WASM    | [Runtime support](docs/runtime-support.md)                  |
-| Supply my own implementation         | [Extension points](docs/extending-eser.md)                  |
-| Use Go packages directly             | [Go examples](docs/guides/go.md)                            |
-
 [![npm eser](https://img.shields.io/npm/v/eser)](https://www.npmjs.com/package/eser)
 [![codecov](https://codecov.io/gh/eser/stack/branch/main/graph/badge.svg?token=7TIL2XPJB6)](https://codecov.io/gh/eser/stack)
 [![Build Pipeline](https://github.com/eser/stack/actions/workflows/build.yml/badge.svg)](https://github.com/eser/stack/actions/workflows/build.yml)
@@ -36,6 +17,117 @@ Read the [project philosophy](./PHILOSOPHY.md) and
 [skills catalog](docs/agents/skills-catalog.md) for the practices we use
 across the project.
 
+## Why eserstack?
+
+Built for developers who:
+
+- **Think in layers** — foundation first, tools on top, products last
+- **Believe in explicit constraints** — quality is encoded at the start, not
+  gated at the end
+- **Want human-in-the-loop AI** — tools that think but don't decide
+- **Build to ship** — real products, not perpetual side projects
+
+## Packages
+
+Install `eser` once and import the modules you use. Each module links to
+its own README.
+
+```sh
+pnpm add eser
+```
+
+```ts
+import * as functions from "eser/core/functions";
+import * as primitives from "eser/core/primitives";
+
+const result = await functions.run(async function* () {
+  const user = yield* primitives.results.ok({ id: 1, name: "Ada" });
+  return user.name;
+});
+
+primitives.results.match(result, {
+  ok: (name) => console.log(name),
+  fail: (error) => console.error(error),
+});
+```
+
+### Foundation
+
+| Module                                                                               | Description                                                  |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------ |
+| [`eser/core/primitives`](pkg/@eserstack/primitives/README.md)                        | Results, options and type guards                             |
+| [`eser/core/calendar`](pkg/@eserstack/primitives/README.md#find-the-next-occurrence) | Recurring schedules and working time                         |
+| [`eser/core/graphs`](pkg/@eserstack/primitives/README.md#read-a-schedule)            | Task dependencies and critical paths                         |
+| [`eser/core/resilience`](pkg/@eserstack/primitives/README.md#set-a-retry-budget)     | Retry delays and budgets                                     |
+| [`eser/core/fp`](pkg/@eserstack/fp/README.md)                                        | Functional combinators                                       |
+| [`eser/core/di`](pkg/@eserstack/di/README.md)                                        | Dependency injection, registries and scopes                  |
+| [`eser/core/standards`](pkg/@eserstack/standards/README.md)                          | Cross-runtime APIs, localization and formatters              |
+| [`eser/core/functions`](pkg/@eserstack/functions/README.md)                          | Generator composition, middleware, reactors and effects      |
+| [`eser/core/events`](pkg/@eserstack/events/README.md)                                | Publish and subscribe, reconcile snapshots and replay events |
+
+### Libraries
+
+| Module                                                                                | Description                                          |
+| ------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| [`eser/core/streams`](pkg/@eserstack/streams/README.md)                               | Pipelines, multipart transfers and persistent queues |
+| [`eser/core/formats`](pkg/@eserstack/formats/README.md)                               | Conversion between data formats                      |
+| [`eser/formats/json`](pkg/@eserstack/formats/README.md#validate-json-before-decoding) | Strict JSON validation                               |
+| [`eser/core/parsing`](pkg/@eserstack/parsing/README.md)                               | Tokenizers, lexers and syntax trees                  |
+| [`eser/logging`](pkg/@eserstack/logging/README.md)                                    | Hierarchical logging and OpenTelemetry               |
+| [`eser/core/http`](pkg/@eserstack/http/README.md)                                     | HTTP middleware, static assets and browser reports   |
+| [`eser/core/httpclient`](pkg/@eserstack/httpclient/README.md)                         | HTTP requests, timeouts and retry policies           |
+| [`eser/core/webtransport`](pkg/@eserstack/webtransport/README.md)                     | WebTransport sessions and streams                    |
+| [`eser/core/crypto`](pkg/@eserstack/crypto/README.md)                                 | Web Crypto utilities                                 |
+| [`eser/core/cache`](pkg/@eserstack/cache/README.md)                                   | Cache directories and storage                        |
+| [`eser/core/config`](pkg/@eserstack/config/README.md)                                 | Configuration files and environment variables        |
+| [`eser/core/runtime`](pkg/@eserstack/app-runtime/README.md)                           | Application lifecycle                                |
+| [`eser/core/testing`](pkg/@eserstack/testing/README.md)                               | Test servers, temporary directories and file systems |
+| [`eser/core/test-kit/assert`](pkg/@eserstack/test-kit/README.md)                      | Assertions and test doubles                          |
+| [`eser/core/collector`](pkg/@eserstack/collector/README.md)                           | Export manifest generation                           |
+| [`eser/ajan`](pkg/@eserstack/ajan/README.md)                                          | Native Go and WebAssembly adapters                   |
+| [`eser/ai`](pkg/@eserstack/ai/README.md)                                              | Language models and AI providers                     |
+| [`eser/ai/agents`](pkg/@eserstack/agents/README.md)                                   | Coding agent discovery and Git safeguards            |
+| [`eser/posts`](pkg/@eserstack/posts/README.md)                                        | Social publishing and platform adapters              |
+
+### Tools
+
+| Module                                                 | Description                                               |
+| ------------------------------------------------------ | --------------------------------------------------------- |
+| [`eser`](pkg/@eserstack/eser-bin/README.md)            | Command-line launcher                                     |
+| [`eser/shell`](pkg/@eserstack/shell/README.md)         | Arguments, completions, processes and terminal interfaces |
+| [`eser/codebase`](pkg/@eserstack/codebase/README.md)   | Git, package configuration and workspace discovery        |
+| [`eser/workflows`](pkg/@eserstack/workflows/README.md) | Event-driven workflows                                    |
+| [`eser/kit`](pkg/@eserstack/kit/README.md)             | Project templates and recipes                             |
+| [`eser/core/cs`](pkg/@eserstack/cs/README.md)          | Kubernetes ConfigMaps and Secrets                         |
+| [`eser/bundler`](pkg/@eserstack/bundler/README.md)     | Bundling and ahead-of-time snapshots                      |
+| [`eser/skills`](pkg/@eserstack/directives/README.md)   | Social and engineering practices for people and agents    |
+
+### Products
+
+| Module                                                           | Description                               |
+| ---------------------------------------------------------------- | ----------------------------------------- |
+| [`eser noskills`](pkg/@eserstack/noskills-bin/README.md)         | AI development orchestrator and dashboard |
+| [`eser/noskills`](pkg/@eserstack/noskills-client/README.md)      | Client for the noskills server            |
+| [`eser/laroux`](pkg/@eserstack/laroux/README.md)                 | Web framework                             |
+| [`eser/laroux/react`](pkg/@eserstack/laroux-react/README.md)     | React integration                         |
+| [`eser/laroux/server`](pkg/@eserstack/laroux-server/README.md)   | Server-side rendering                     |
+| [`eser/laroux/bundler`](pkg/@eserstack/laroux-bundler/README.md) | Application build pipeline                |
+| [`eser laroux`](pkg/@eserstack/laroux-bin/README.md)             | Project CLI                               |
+
+### Go packages
+
+The Go packages live under `github.com/eser/stack/pkg/ajan`.
+
+- **Core** [types](pkg/ajan/types/README.md), [results](pkg/ajan/results/README.md), [functionsfx](pkg/ajan/functionsfx/README.md), [eventfx](pkg/ajan/eventfx/README.md), [streamfx](pkg/ajan/streamfx/README.md), [graphfx](pkg/ajan/graphfx/README.md), [workerfx](pkg/ajan/workerfx/README.md), [clockfx](pkg/ajan/clockfx/README.md)
+- **Application services** [aifx](pkg/ajan/aifx/README.md), [configfx](pkg/ajan/configfx/README.md), [i18nfx](pkg/ajan/i18nfx/README.md), [logfx](pkg/ajan/logfx/README.md), [kitfx](pkg/ajan/kitfx/README.md), [noskillsserverfx](pkg/ajan/noskillsserverfx/README.md)
+- **HTTP and networking** [httpfx](pkg/ajan/httpfx/README.md), [httpclient](pkg/ajan/httpclient/README.md), [connfx](pkg/ajan/connfx/README.md), [lib/netlib](pkg/ajan/lib/netlib/README.md)
+- **Files and formats** [archivefx](pkg/ajan/archivefx/README.md), [fsfx](pkg/ajan/fsfx/README.md), [formatfx](pkg/ajan/formatfx/README.md)
+- **CLI and processes** [clifx](pkg/ajan/clifx/README.md), [shellfx](pkg/ajan/shellfx/README.md), [processfx](pkg/ajan/processfx/README.md), [muxfx](pkg/ajan/muxfx/README.md), [lib](pkg/ajan/lib/README.md)
+
+See the [CLI reference](cmd/eser/README.md) for commands and flags.
+The [API catalog](docs/api/index.json) maps imports to source files for
+editors and agents.
+
 ## Skills for people and agents
 
 You can read the [same skills our coding agents use](./.agents/skills/) as
@@ -51,7 +143,7 @@ For community expectations, read the [Code of Conduct](./pkg/@eserstack/directiv
 and [how to contribute](./pkg/@eserstack/directives/03-contributing.md).
 The [skills catalog](./docs/agents/skills-catalog.md) includes social guides
 and engineering practices. In this checkout, run `go run ./cmd/eser skills list`.
-With eser 6 installed, try these commands.
+You can also run these commands with `npx`.
 
 ```sh
 npx eser skills list
@@ -66,61 +158,45 @@ writing to `.agents/skills/`. For automation, pass explicit names and `--yes`.
 Local edits are preserved. The [public API](./docs/adr/0013-skills-for-people-and-agents.md)
 is available from `eser/skills`.
 
-## Why eserstack?
-
-Built for developers who:
-
-- **Think in layers** — foundation first, tools on top, products last
-- **Believe in explicit constraints** — quality is encoded at the start, not
-  gated at the end
-- **Want human-in-the-loop AI** — tools that think but don't decide
-- **Build to ship** — real products, not perpetual side projects
-
-## Libraries and tools
-
-Find imports by task in the [documentation index](docs/README.md).
-Use the [workspace map](docs/api/imports.md) when reading source examples
-that import sibling packages by their workspace names.
-
-- Compose a computation with `eser/core/functions` and `eser/core/primitives`.
-- Connect producers and consumers with `eser/core/streams` and `eser/core/events`.
-- Read project metadata with `eser/codebase` and run automation with `eser/workflows`.
-- Build a web application with [Laroux](pkg/@eserstack/laroux/README.md).
-- Inspect the [CLI command tree](cmd/eser/README.md) or run `npx eser skills list`.
-
 ## noskills
 
 Run `npx eser noskills init` inside a project to configure the orchestrator.
 Use `npx eser noskills spec new "description"` to start a specification.
 Read [how it works](./pkg/@eserstack/noskills-bin/README-HOW.md).
 
+## laroux
+
+Run `npx eser laroux init my-app` to create a web application.
+Inside `my-app`, run `npx eser laroux dev` to start the development server.
+Read [how it works](./pkg/@eserstack/laroux/README.md).
+
 ## 🚀 Jumpstart
 
-The install script, Homebrew and Nix install Go binaries that need no other
-runtime. The npm package needs [Node.js](https://nodejs.org/) 26.9 or later.
+The standalone CLI runs without Node.js. The npm package requires
+[Node.js](https://nodejs.org/) 26.9 or later.
 
 ### Install the CLI
 
-```bash
-# macOS / Linux — install script
+Run `npx eser --help` to try the CLI. To install it, choose one method.
+
+| Method   | Command                                 |
+| -------- | --------------------------------------- |
+| npm      | `npm install -g eser`                   |
+| Homebrew | `brew install eser/tap/eser`            |
+| Nix      | `nix profile install github:eser/stack` |
+
+For a standalone binary, review the installer for your platform before running it.
+
+**[macOS and Linux](etc/scripts/install.sh)**
+
+```sh
 curl -fsSL https://raw.githubusercontent.com/eser/stack/main/etc/scripts/install.sh | sh
-# Downloads the eser binary to ~/.local/bin. Inspect the script before running:
-# https://raw.githubusercontent.com/eser/stack/main/etc/scripts/install.sh
-# A specific release instead of the latest one:
-curl -fsSL https://raw.githubusercontent.com/eser/stack/main/etc/scripts/install.sh | ESER_INSTALL_VERSION=4.5.2 sh
+```
 
-# Windows (PowerShell); set $env:VERSION = "4.5.2" first for a specific release
+**[Windows PowerShell](etc/scripts/install.ps1)**
+
+```powershell
 irm https://raw.githubusercontent.com/eser/stack/main/etc/scripts/install.ps1 | iex
-
-# Homebrew
-brew install eser/tap/eser
-
-# Nix
-nix run github:eser/stack
-
-# npm / npx
-npm install -g eser
-# or: npx eser <command>
 ```
 
 ### Framework and agent commands
@@ -129,39 +205,18 @@ Run `npx eser laroux --help`, `npx eser noskills --help` or
 `npx eser posts --help`. Use `npx eser system doctor` to inspect the installation.
 See [the CLI guide](cmd/eser/README.md) for platform-specific options.
 
-### Browse available recipes
+### Project recipes
 
-```bash
-$ eser kit list
+Use [eser kit](pkg/@eserstack/kit/README.md) to browse recipes and start a
+project.
 
-PROJECTS
-  library-pkg          Workspace library package with tests and README
-  laroux-app           Laroux.js web application with SSR and React
-  go-service           Go microservice with hexagonal architecture
-  ...
-
-UTILITIES
-  fp-pipe              Functional pipe and compose utilities
-  ajan-httpfx          Ajan HTTP server framework
-  ...
+```sh
+eser kit list
+eser kit new laroux-app --name my-site
 ```
 
-### Create a new project
-
-```bash
-$ eser kit new laroux-app --name my-site
-
-✓ Created my-site with 13 file(s)
-```
-
-### Add a recipe to an existing project
-
-```bash
-$ eser kit add fp-pipe
-
-✓ Added 1 file(s) from fp-pipe
-  → lib/fp/pipe.ts
-```
+To add a recipe to an existing project, run `eser kit add fp-pipe` from
+the project directory.
 
 ## Contributors
 

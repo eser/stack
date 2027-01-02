@@ -1,7 +1,5 @@
 # 🔄 [eser/core/formats](./)
 
-> Install `eser` for v6. See the [v5 migration guide](../../../docs/migration/v5-to-v6.md).
-
 `eser/core/formats` converts data to and from JSON, JSONL, YAML, CSV and TOML
 through one API. Each format is a plain object with a writer and a streaming
 reader, kept in a registry you can extend with your own formats. When the
@@ -11,7 +9,7 @@ reader always runs in Go, through the native library or its WASM build.
 
 Install it with `pnpm add eser`.
 
-[Strict JSON and retry budgets](../../../docs/guides/validation.md) in the Eser 6 source tree.
+[Validate JSON before decoding](#validate-json-before-decoding)
 
 ## Quick Start
 
@@ -212,11 +210,19 @@ const toml = await formats.encodeDocumentWith(formats.ffiFormats, "toml", [
 const supported = await formats.listFormatsWith(formats.ffiFormats);
 ```
 
-## Upgrading from 4.x
+## Validate JSON before decoding
 
-These changes since 4.5.2 need a change in code, commands or files that use this
-package. The [changelog](https://github.com/eser/stack/blob/main/CHANGELOG.md)
-lists the changes in every package.
+Pass the original text to `validateJSON` from `eser/formats/json`.
+Calling `JSON.parse` first can discard a duplicate key. Set `maxBytes` and
+`maxDepth` for your workload. Set `canonical: true` only if the input must
+already match the canonical encoding. The function returns void on success
+and throws `JSONValidationError` for an adapter-reported error. Decode into
+your application schema separately. Go callers can combine validation and
+typed decoding with [formatfx.DecodeStrict](../../ajan/formatfx/strict_json.go).
+
+[Run the validation example](../../../docs/examples/typescript/bridge.ts).
+
+## Upgrading from 4.x
 
 - `serialize()` with a value that is not an array writes one document instead of
   a one-item list: JSON `{"a":1}\n` instead of `[{"a":1}\n]\n`, and YAML a

@@ -11,12 +11,9 @@
  */
 
 import { runtime } from "@eserstack/standards/cross-runtime";
-import * as logging from "@eserstack/logging";
+import * as loggers from "@eserstack/logging/logger";
 
-const importMapLogger = logging.logger.getLogger([
-  "laroux-bundler",
-  "import-map",
-]);
+const importMapLogger = loggers.getLogger(["laroux-bundler", "import-map"]);
 
 /** Protocol prefixes of specifiers that are never bundled. */
 const EXTERNAL_PROTOCOLS = new Set(["node:"]);

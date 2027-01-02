@@ -9,7 +9,7 @@
  * every later request use the rebuilt modules without a restart.
  */
 
-import * as logging from "@eserstack/logging";
+import * as loggers from "@eserstack/logging/logger";
 import { runtime } from "@eserstack/standards/cross-runtime";
 import * as patterns from "@eserstack/standards/patterns";
 import * as router from "@eserstack/laroux/router";
@@ -18,10 +18,7 @@ import * as buildModule from "./build-module.ts";
 import * as middlewareDispatcher from "./middleware-dispatcher.ts";
 import * as routeDispatcher from "./route-dispatcher.ts";
 
-const modulesLogger = logging.logger.getLogger([
-  "laroux-server",
-  "server-modules",
-]);
+const modulesLogger = loggers.getLogger(["laroux-server", "server-modules"]);
 
 /** Directory under distDir that holds the server output of a build. */
 const SERVER_DIR = "server";

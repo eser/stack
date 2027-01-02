@@ -8,9 +8,9 @@ import * as rscFlightRenderer from "./rsc-flight-renderer.ts";
 import type { BundlerConfig } from "./rsc-flight-renderer.ts";
 import * as crossRuntime from "@eserstack/standards/cross-runtime";
 import type { AppConfig } from "@eserstack/laroux/config";
-import * as logging from "@eserstack/logging";
+import * as loggers from "@eserstack/logging/logger";
 
-const rscRenderer = logging.logger.getLogger([
+const rscRenderer = loggers.getLogger([
   "laroux-server",
   "react",
   "rsc-handler",

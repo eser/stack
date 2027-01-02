@@ -20,12 +20,9 @@ import type {
 } from "@eserstack/laroux";
 import type { LogLevel } from "@eserstack/laroux/config";
 import * as virtualSource from "./virtual-source.ts";
-import * as logging from "@eserstack/logging";
+import * as loggers from "@eserstack/logging/logger";
 
-const manifestLogger = logging.logger.getLogger([
-  "laroux-bundler",
-  "chunk-manifest",
-]);
+const manifestLogger = loggers.getLogger(["laroux-bundler", "chunk-manifest"]);
 
 // Re-export base types for reference
 export type { BaseChunkInfo, BaseChunkManifest };

@@ -1,4 +1,4 @@
-# Move a consumer to Eser 6
+# Migrate from scoped packages to `eser`
 
 Install `eser` with your package manager. Keep the old dependencies until the
 converted code passes your test suite. Use the [workspace import map](../api/imports.md)

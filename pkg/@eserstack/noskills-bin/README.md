@@ -3,15 +3,9 @@
 > **eserstack Product**: AI development orchestrator ·
 > [eser/stack](https://github.com/eser/stack)
 
-The `noskills` command, published to npm as the package `noskills`: a
-state-machine orchestrator for AI coding agents, which hands the agent one
-instruction at a time and blocks it from skipping discovery, tests or proof of
-done.
-
-```bash
-npm install -g noskills
-noskills init
-```
+Run `npx eser noskills init` in your project. The orchestrator gives
+coding agents one instruction at a time and tracks discovery, tests
+and evidence of completion.
 
 [Install](#install) lists the other ways to get the command, without npm.
 
@@ -263,20 +257,9 @@ and delegation system are built for you.
 
 ## Install
 
-Install the command from npm:
-
-```bash
-npm install -g noskills
-```
-
-`npx noskills <command>` runs it without a global install.
-
-The npm package holds only a launcher. It runs the Go build of noskills
-([cmd/noskills](../../../cmd/noskills)) from the optional dependency
-`@eserstack/noskills-<platform>` that npm installs for your machine: macOS
-(ARM64 and x64), Linux (ARM64 and x64) or Windows x64. The launcher passes on
-the arguments, the standard streams and the exit code. The npm package needs
-[Node.js](https://nodejs.org/) 26.9 or later.
+Run `npx eser noskills <command>` or install `eser` globally with
+`npm install -g eser` and run `eser noskills <command>`. The npm launcher
+verifies the matching [Go binary](../../../cmd/noskills) for your platform.
 
 Without npm, install the same binary, which needs no other runtime, with one of
 these commands:
@@ -384,7 +367,7 @@ they see the specs landing correctly.
 ### Without an agent (agentless CLI mode)
 
 The examples in this section run noskills through the eser CLI
-(`eser noskills`); `noskills` and `npx noskills` take the same arguments.
+(`eser noskills`). You can also run `npx eser noskills` with the same arguments.
 
 ```bash
 eser noskills init
@@ -638,8 +621,7 @@ PreToolUse call in about 4 ms on an Apple M-series laptop
 and needs neither Node nor the network. `noskills init` sets `command` to the
 binary that runs it, so every hook and the git wrapper it generates call that
 binary; run it again in a project that the npx command set up. The 30-second
-timeout matters only for configs that still start noskills through npx, such as
-the ones v4.5.x wrote.
+timeout matters only for configs that still start noskills through npx.
 
 When a spec's iteration count reaches `maxIterationsBeforeRestart` (default 15),
 the Stop hook prints a notice for you on stderr and `noskills next` sets
@@ -965,10 +947,6 @@ directory structure and configuration are in
 **[README-HOW.md](./README-HOW.md)**.
 
 ## Upgrading from 4.x
-
-These changes since 4.5.2 need a change in the commands, scripts or files that
-use noskills. The [changelog](https://github.com/eser/stack/blob/main/CHANGELOG.md)
-lists the changes in every package.
 
 Run `noskills init` (or `eser noskills init`) once after upgrading. It rewrites
 the hook files, the generated rule files and the copies of the built-in concerns

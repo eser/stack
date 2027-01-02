@@ -14,14 +14,11 @@ import type {
 } from "../../domain/directive-analysis.ts";
 import { runtime } from "@eserstack/standards/cross-runtime";
 import * as patterns from "@eserstack/standards/patterns";
-import * as logging from "@eserstack/logging";
+import * as loggers from "@eserstack/logging/logger";
 import * as collector from "@eserstack/collector";
 import type { ClientComponentCache } from "../../domain/build-cache.ts";
 
-const analyzeLogger = logging.logger.getLogger([
-  "laroux-bundler",
-  "rsc-analyze",
-]);
+const analyzeLogger = loggers.getLogger(["laroux-bundler", "rsc-analyze"]);
 
 // Re-export types for backward compatibility
 export type { DirectiveAnalysisOptions, DirectiveMatch };

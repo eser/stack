@@ -5,7 +5,7 @@
  */
 
 import { runtime } from "@eserstack/standards/cross-runtime";
-import * as logging from "@eserstack/logging";
+import * as loggers from "@eserstack/logging/logger";
 import * as types from "../../types.ts";
 import * as lightningcss from "lightningcss";
 import type { CssPlugin } from "../../domain/css-plugin.ts";
@@ -15,7 +15,7 @@ import type {
   CssProcessorOptions,
 } from "../../domain/css-processor.ts";
 
-const cssLogger = logging.logger.getLogger(["laroux-bundler", "css"]);
+const cssLogger = loggers.getLogger(["laroux-bundler", "css"]);
 
 export type CssProcessOptions = {
   /** Input CSS file path */

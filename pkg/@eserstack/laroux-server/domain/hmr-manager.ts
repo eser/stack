@@ -4,9 +4,9 @@
  * Handles WebSocket connections and notifies clients of updates
  */
 
-import * as logging from "@eserstack/logging";
+import * as loggers from "@eserstack/logging/logger";
 
-const hmrLogger = logging.logger.getLogger(["laroux-server", "hmr"]);
+const hmrLogger = loggers.getLogger(["laroux-server", "hmr"]);
 
 /**
  * HMR message types

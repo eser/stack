@@ -4,7 +4,7 @@
  * Re-exports @eserstack/bundler/css font optimization utilities with logging.
  */
 
-import * as logging from "@eserstack/logging";
+import * as loggers from "@eserstack/logging/logger";
 import * as css from "@eserstack/bundler/css";
 import type { FontFile, FontOptimizationResult } from "@eserstack/bundler/css";
 import type {
@@ -15,10 +15,7 @@ import type {
 import type { FontDefinition } from "../../types.ts";
 import * as fontUrls from "./index.ts";
 
-const fontLogger = logging.logger.getLogger([
-  "laroux-bundler",
-  "font-optimizer",
-]);
+const fontLogger = loggers.getLogger(["laroux-bundler", "font-optimizer"]);
 
 // Re-export types
 export type { FontFile, FontOptimizationResult };

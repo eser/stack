@@ -5,12 +5,12 @@
  */
 
 import { runtime } from "@eserstack/standards/cross-runtime";
-import * as logging from "@eserstack/logging";
+import * as loggers from "@eserstack/logging/logger";
 import type { BundleData, Bundler } from "../../domain/bundler.ts";
 import type { ChunkManifest } from "../../domain/chunk-manifest.ts";
 import type { ModuleMap } from "../../domain/framework-plugin.ts";
 
-const prebuiltLogger = logging.logger.getLogger([
+const prebuiltLogger = loggers.getLogger([
   "laroux-bundler",
   "prebuilt-bundler",
 ]);

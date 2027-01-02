@@ -2,15 +2,12 @@
 // Middleware Dispatcher for laroux.js
 // Handles file-based proxy/middleware (proxy.ts files)
 
-import * as logging from "@eserstack/logging";
+import * as loggers from "@eserstack/logging/logger";
 import { runtime } from "@eserstack/standards/cross-runtime";
 import type { Proxy, ProxyResult } from "../proxy/types.ts";
 import * as buildModule from "./build-module.ts";
 
-const proxyLogger = logging.logger.getLogger([
-  "laroux-server",
-  "proxy-handler",
-]);
+const proxyLogger = loggers.getLogger(["laroux-server", "proxy-handler"]);
 
 /**
  * Proxy entry from the generated registry

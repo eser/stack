@@ -9,7 +9,10 @@
  * @module
  */
 
-import * as logging from "@eserstack/logging";
+import * as loggers from "@eserstack/logging/logger";
+import * as logConfig from "@eserstack/logging/config";
+import * as logSinks from "@eserstack/logging/sinks";
+import * as logging from "@eserstack/standards/logging";
 import * as crossRuntime from "@eserstack/standards/cross-runtime";
 import * as system from "@eserstack/laroux-bundler/system";
 import type { BuildPlugins } from "@eserstack/laroux-bundler/system";
@@ -112,8 +115,8 @@ const mapLogLevel = (level: LogLevel): logging.Severity => {
 };
 
 // Loggers (initialized in configureLogging)
-let serverLogger: logging.logger.Logger;
-let bundlerLogger: logging.logger.Logger;
+let serverLogger: loggers.Logger;
+let bundlerLogger: loggers.Logger;
 
 /**
  * Configure logging with the specified level
@@ -125,9 +128,9 @@ async function configureLogging(logLevel: LogLevel): Promise<void> {
     renderer: streams.renderers.ansi(),
     sink: streams.sinks.stdout(),
   });
-  await logging.config.configure({
+  await logConfig.configure({
     sinks: {
-      console: logging.sinks.getOutputSink(out),
+      console: logSinks.getOutputSink(out),
     },
     loggers: [
       { category: ["laroux-server"], lowestLevel: level, sinks: ["console"] },
@@ -136,8 +139,8 @@ async function configureLogging(logLevel: LogLevel): Promise<void> {
     ],
   });
 
-  serverLogger = logging.logger.getLogger(["laroux-server", "server"]);
-  bundlerLogger = logging.logger.getLogger(["laroux-server", "bundler"]);
+  serverLogger = loggers.getLogger(["laroux-server", "server"]);
+  bundlerLogger = loggers.getLogger(["laroux-server", "bundler"]);
 }
 
 /**

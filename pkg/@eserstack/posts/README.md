@@ -1,13 +1,9 @@
-# 📣 [@eserstack/posts](./)
-
-> **Note:** JSR is frozen at 4.5.x. From 5.0.0, `@eserstack/posts` is published
-> on npm under the same name (`pnpm add @eserstack/posts`); the JSR versions
-> stay available but get no updates.
+# 📣 [eser/posts](./)
 
 > **eserstack Tool** · [eser/stack on GitHub](https://github.com/eser/stack) ·
-> **Install:** `pnpm add @eserstack/posts`
+> **Install:** `pnpm add eser`
 
-`@eserstack/posts` publishes, reads and manages posts on Twitter/X and Bluesky.
+`eser/posts` publishes, reads and manages posts on Twitter/X and Bluesky.
 It powers the `eser posts` commands and an interactive terminal menu, and it
 exposes the platform rules (character limits, handles, threads) and the
 application layer (`PostService`, handlers and their ports) for programs that
@@ -36,7 +32,7 @@ eser posts timeline --unified
 In code, check a post against a platform's character limit before you send it:
 
 ```typescript
-import * as posts from "@eserstack/posts";
+import * as posts from "eser/posts";
 
 const check = posts.validatePostLength("Hello from eserstack", {
   platform: "bluesky",
@@ -47,27 +43,8 @@ const check = posts.validatePostLength("Hello from eserstack", {
 
 ## Command Line
 
-The [`eser` CLI](../cli/README.md) runs these commands as `eser posts`. The
-package also installs them as its own `eser-posts` bin, so they run without the
-`eser` CLI: `eser-posts <command>` takes the same commands and flags as
-`eser posts <command>`.
-
-```bash
-# Through the eser CLI
-eser posts status
-
-# The package's own bin, without a global install
-npx -p @eserstack/posts eser-posts status
-
-# Or install the bin once
-npm install -g @eserstack/posts
-eser-posts status
-```
-
-The Go `eser` runs `eser posts` through the `eser-posts` bin: the one on PATH
-or in `ESER_PLUGIN_PATH` when there is one, otherwise
-`npx --yes --package @eserstack/posts@<eser version> eser-posts`. The npm
-package with the bin is published from 5.0.0.
+Run the [CLI](../../../cmd/eser/README.md) with `npx eser posts status`
+or use `eser posts status` after installing `eser` globally.
 
 Platform names are `twitter` and `bluesky`. A command that works on one platform
 uses the platform you name with `--platform`; where the flag is optional and you
@@ -190,7 +167,7 @@ limits:
   AT-URI), without any normalization
 
 ```typescript
-import * as posts from "@eserstack/posts";
+import * as posts from "eser/posts";
 
 const limit = posts.getMinCharacterLimit([
   { platform: "twitter", subscriptionTier: "free" },
@@ -208,8 +185,8 @@ const handle = posts.toHandle("@EserOzvataf"); // "eserozvataf"
 credentials:
 
 ```typescript
-import * as posts from "@eserstack/posts";
-import * as primitives from "@eserstack/primitives";
+import * as posts from "eser/posts";
+import * as primitives from "eser/core/primitives";
 
 const config = await posts.loadPostsConfig();
 const validated = posts.validateConfig(config);
@@ -238,9 +215,9 @@ refreshes them when they expire within 60 seconds, and saves them back even when
 the call fails:
 
 ```typescript
-import * as posts from "@eserstack/posts";
-import * as functions from "@eserstack/functions";
-import * as primitives from "@eserstack/primitives";
+import * as posts from "eser/posts";
+import * as functions from "eser/core/functions";
+import * as primitives from "eser/core/primitives";
 
 export async function publish(ctx: posts.PostsCtx, text: string) {
   const triggers = posts.createBoundTriggers(ctx);
@@ -291,19 +268,15 @@ into its auth provider and reports the platforms whose tokens could not be read.
 The terminal menu and `eser posts status` call it to show who is logged in; API
 calls do not need it, since `withFreshTokens` loads the tokens itself.
 
-The `@eserstack/posts/go-posts` export offers a smaller posting and reading
-service backed by the Go implementation in `@eserstack/ajan`.
+The `eser/posts/go-posts` export offers a smaller posting and reading
+service backed by the Go implementation in `eser/ajan`.
 
-The `@eserstack/posts/testing` export holds in-memory mocks of every port, such
+The `eser/posts/testing` export holds in-memory mocks of every port, such
 as `createMockSocialApi` and `createMockTokenStore`, and test data factories.
 Each mock records its calls and takes per-method overrides, so a test can make
 one platform fail and check what your code did next.
 
 ## Upgrading from 4.x
-
-These changes since 4.5.2 need a change in code, commands or files that use this
-package. The [changelog](https://github.com/eser/stack/blob/main/CHANGELOG.md)
-lists the changes in every package.
 
 - `eser posts login --password=...` (and a bare `--password`) fails with exit
   code 1, and `login` rejects unknown flags and positional arguments. Put the
@@ -346,9 +319,9 @@ lists the changes in every package.
 - [eser/stack on GitHub](https://github.com/eser/stack)
 - [`eser`](../../../cmd/eser/README.md): the `eser` command, whose
   `eser posts` runs the `eser-posts` bin of this package
-- [`@eserstack/functions`](../functions/README.md): `Task`, handlers and
+- [`eser/core/functions`](../functions/README.md): `Task`, handlers and
   `bracket`, which the application layer builds on
-- [`@eserstack/primitives`](../primitives/README.md): the `Result` type every
+- [`eser/core/primitives`](../primitives/README.md): the `Result` type every
   operation returns
 - [Bluesky app passwords](https://bsky.app/settings/app-passwords)
 - [X developer documentation](https://docs.x.com)
